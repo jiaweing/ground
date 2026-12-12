@@ -1,0 +1,247 @@
+"use client";
+
+import type { PageValue } from "@ground/core/model/content";
+import {
+	type EditorValue,
+	GroundEditor,
+} from "@ground/editor/react/ground-editor";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	fileUrl,
+	type OpenedPage,
+	openPage,
+	pageText,
+	renamePage,
+	type Workspace,
+	writeText,
+} from "@/lib/workspace";
+
+export type SaveState = "error" | "saved" | "saving";
+
+const SAVE_DELAY = 400;
+
+/** One page: its title (the file name) and its body, saved to the Markdown file as you type. */
+export function PageView({
+	childTitles,
+	focusTitle,
+	onOpenTitle,
+	onRenamed,
+	onSaveState,
+	path,
+	workspace,
+}: {
+	childTitles: readonly string[];
+	focusTitle: boolean;
+	onOpenTitle: (title: string) => void;
+	onRenamed: (from: string, to: string) => void;
+	onSaveState: (state: SaveState) => void;
+	path: string;
+	workspace: Workspace;
+}) {
+	const [page, setPage] = useState<OpenedPage | null>(null);
+	/** Changes on each page load, so the editor remounts for a new page but not on rename. */
+	const [loads, setLoads] = useState(0);
+	const [error, setError] = useState<string | null>(null);
+	const pageRef = useRef<OpenedPage | null>(null);
+	const value = useRef<PageValue | null>(null);
+	const lastText = useRef("");
+	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const saving = useRef<Promise<void>>(Promise.resolve());
+
+	const save = useCallback(() => {
+		if (timer.current) {
+			clearTimeout(timer.current);
+			timer.current = null;
+		}
+		const { current } = pageRef;
+		const next = value.current;
+		if (!(current && next)) {
+			return saving.current;
+		}
+		const text = pageText(current, next);
+		if (text === lastText.current) {
+			return saving.current;
+		}
+		lastText.current = text;
+		onSaveState("saving");
+		saving.current = saving.current
+			.then(() => writeText(workspace.root, current.path, text))
+			.then(
+				() => onSaveState("saved"),
+				() => onSaveState("error")
+			);
+		return saving.current;
+	}, [onSaveState, workspace]);
+
+	useEffect(() => {
+		if (pageRef.current?.path === path) {
+			return;
+		}
+		// Write the page being left before its value is replaced.
+		save();
+		let live = true;
+		setError(null);
+		openPage(workspace, path, childTitles).then(
+			(opened) => {
+				if (!live) {
+					return;
+				}
+				pageRef.current = opened;
+				value.current = opened.file.value;
+				lastText.current = opened.text;
+				setPage(opened);
+				setLoads((count) => count + 1);
+			},
+			() => {
+				if (live) {
+					setError("This page could not be read from the folder.");
+				}
+			}
+		);
+		return () => {
+			live = false;
+		};
+	}, [workspace, path, childTitles, save]);
+
+	// Pick up edits made in another app when Ground comes back into focus.
+	useEffect(() => {
+		const reread = async () => {
+			const { current } = pageRef;
+			if (!current || timer.current || document.visibilityState !== "visible") {
+				return;
+			}
+			await saving.current;
+			const opened = await openPage(workspace, current.path, childTitles).catch(
+				() => null
+			);
+			if (
+				opened &&
+				opened.text !== lastText.current &&
+				!timer.current &&
+				pageRef.current === current
+			) {
+				pageRef.current = opened;
+				value.current = opened.file.value;
+				lastText.current = opened.text;
+				setPage(opened);
+				setLoads((count) => count + 1);
+			}
+		};
+		window.addEventListener("focus", reread);
+		document.addEventListener("visibilitychange", reread);
+		return () => {
+			window.removeEventListener("focus", reread);
+			document.removeEventListener("visibilitychange", reread);
+		};
+	}, [workspace, childTitles]);
+
+	// Write what is pending when leaving the page.
+	useEffect(
+		() => () => {
+			save();
+		},
+		[save]
+	);
+
+	const resolveFile = useCallback(
+		(url: string) => fileUrl(workspace, path, url),
+		[workspace, path]
+	);
+
+	const rename = async (title: string) => {
+		const { current } = pageRef;
+		if (!current || title.trim() === current.title) {
+			return;
+		}
+		await save();
+		onSaveState("saving");
+		try {
+			const renamed = await renamePage(
+				workspace,
+				current,
+				value.current ?? current.file.value,
+				title
+			);
+			pageRef.current = renamed;
+			lastText.current = renamed.text;
+			setPage(renamed);
+			onSaveState("saved");
+			onRenamed(current.path, renamed.path);
+		} catch {
+			onSaveState("error");
+		}
+	};
+
+	if (error) {
+		return <p className="px-5 pt-8 text-muted-foreground md:px-24">{error}</p>;
+	}
+	if (!page) {
+		return null;
+	}
+	return (
+		<article className="mx-auto w-full max-w-[912px] px-5 pt-8 md:px-24 md:pt-20">
+			<TitleInput
+				autoFocus={focusTitle}
+				key={`title-${loads}`}
+				onCommit={rename}
+				title={page.title}
+			/>
+			<GroundEditor
+				key={`editor-${loads}`}
+				onChange={(next) => {
+					value.current = next as PageValue;
+					if (timer.current) {
+						clearTimeout(timer.current);
+					}
+					timer.current = setTimeout(save, SAVE_DELAY);
+				}}
+				openPage={onOpenTitle}
+				resolveFile={resolveFile}
+				value={page.file.value as EditorValue}
+			/>
+		</article>
+	);
+}
+
+function TitleInput({
+	autoFocus,
+	onCommit,
+	title,
+}: {
+	autoFocus: boolean;
+	onCommit: (title: string) => void;
+	title: string;
+}) {
+	const [draft, setDraft] = useState(title);
+	/** A new page opens with its starting name selected, so typing replaces it. */
+	const selectOnFocus = useRef(autoFocus);
+	return (
+		<input
+			aria-label="Page title"
+			autoFocus={autoFocus}
+			className="mb-2 w-full bg-transparent font-bold text-[30px] leading-[1.2] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/60 md:text-[40px]"
+			onBlur={() => onCommit(draft)}
+			onChange={(event) => setDraft(event.target.value)}
+			onFocus={(event) => {
+				if (selectOnFocus.current) {
+					selectOnFocus.current = false;
+					event.currentTarget.select();
+				}
+			}}
+			onKeyDown={(event) => {
+				if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+					event.preventDefault();
+					// Enter saves the title and moves on to the first block.
+					const body = event.currentTarget
+						.closest("article")
+						?.querySelector<HTMLElement>('[contenteditable="true"]');
+					event.currentTarget.blur();
+					body?.focus();
+				}
+			}}
+			placeholder="Untitled"
+			value={draft}
+		/>
+	);
+}

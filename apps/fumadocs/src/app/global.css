@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+/* Drawers float as cards: one gap from the screen edges, one corner radius.
+   The phone sidebar is a side sheet, so it stays full height on its side and
+   scrolls inside; the half-screen cap is for bottom drawers only. */
+:root {
+	--drawer-gap: 8px;
+	--drawer-radius: 0.75rem;
+}
+
+@media (min-width: 768px) {
+	:root {
+		--drawer-gap: 12px;
+	}
+}
+
+html {
+	scrollbar-gutter: stable;
+}
+
+#nd-sidebar-mobile {
+	--fd-sidebar-drawer-offset: calc(
+		100% +
+		var(--drawer-gap) +
+		env(safe-area-inset-right)
+	);
+	inset-inline-end: calc(var(--drawer-gap) + env(safe-area-inset-right));
+	top: calc(var(--drawer-gap) + env(safe-area-inset-top));
+	bottom: calc(var(--drawer-gap) + env(safe-area-inset-bottom));
+	/* Grid rows keep the header and footer pinned while the page list
+	   scrolls in the middle row. */
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr);
+	overflow: hidden;
+	overscroll-behavior: contain;
+	border-width: 1px;
+	border-radius: var(--drawer-radius);
+}
+
+[dir="rtl"] #nd-sidebar-mobile {
+	--fd-sidebar-drawer-offset: calc(
+		-100% -
+		var(--drawer-gap) -
+		env(safe-area-inset-left)
+	);
+	inset-inline-end: calc(var(--drawer-gap) + env(safe-area-inset-left));
+}
+
+/* The sidebar footer strip holds icon links and the theme switch. Ground has
+   no icon links, so fit the strip to the switch instead of an empty bar. */
+:is(#nd-sidebar, #nd-sidebar-mobile) div:has(> [data-theme-toggle]:only-child) {
+	width: fit-content;
+	padding-inline-end: 0.125rem;
+	margin-inline-start: auto;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-theme-toggle]:only-child {
+	border-inline-start-width: 0;
+}
+
+html > body[data-scroll-locked] {
+	--removed-body-scroll-bar-size: 0px !important;
+	margin-right: 0px !important;
+}

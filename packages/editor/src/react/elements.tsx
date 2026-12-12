@@ -1,0 +1,490 @@
+"use client";
+
+import { Checkbox } from "@ground/ui/components/checkbox";
+import { cn } from "@ground/ui/lib/utils";
+import { isOrderedList } from "@platejs/list";
+import {
+	useTodoListElement,
+	useTodoListElementState,
+} from "@platejs/list/react";
+import { useToggleButton, useToggleButtonState } from "@platejs/toggle/react";
+import { ChevronRightIcon, FileTextIcon, PaperclipIcon } from "lucide-react";
+import type { TElement } from "platejs";
+import {
+	PlateElement,
+	type PlateElementProps,
+	PlateLeaf,
+	type PlateLeafProps,
+	type RenderNodeWrapper,
+	useReadOnly,
+} from "platejs/react";
+import { createContext, type ReactNode, use, useEffect, useState } from "react";
+
+/**
+ * Block and inline components for the Ground editor, sized to
+ * docs/design/app-ui.md (Editor blocks).
+ */
+
+/** Turns a file's link (relative to the page) into a URL the page can load. */
+export type ResolveFile = (url: string) => Promise<string | null>;
+
+export interface EditorLinks {
+	/** Opens a page by title, from a mention or a subpage block. */
+	openPage?: (title: string) => void;
+	resolveFile?: ResolveFile;
+}
+
+export const EditorLinksContext = createContext<EditorLinks>({});
+
+const stringOf = (element: TElement, key: string): string | undefined => {
+	const value = element[key];
+	return typeof value === "string" ? value : undefined;
+};
+
+/** 3 px inside each block and 2 px between blocks. */
+const BLOCK = "mx-0 mt-0 mb-0.5 px-0 py-[3px]";
+
+/** Links the page can load as they are; other links are files in the workspace. */
+const LOADABLE_URL = /^(https?:|data:|blob:)/;
+
+const textBlock = (
+	as: "blockquote" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p",
+	className: string
+) =>
+	function TextBlock(props: PlateElementProps) {
+		return <PlateElement {...props} as={as} className={className} />;
+	};
+
+export const ParagraphElement = textBlock("p", BLOCK);
+export const H1Element = textBlock(
+	"h1",
+	"mt-8 mb-1 font-semibold text-[26px] leading-[1.3] md:text-[30px]"
+);
+export const H2Element = textBlock(
+	"h2",
+	"mt-6 mb-1 font-semibold text-[22px] leading-[1.3] md:text-2xl"
+);
+export const H3Element = textBlock(
+	"h3",
+	"mt-4 mb-1 font-semibold text-xl leading-[1.35]"
+);
+export const H4Element = textBlock(
+	"h4",
+	"mt-3 mb-1 font-semibold text-lg leading-[1.4]"
+);
+export const H5Element = textBlock("h5", "mt-3 mb-1 font-semibold text-base");
+export const H6Element = textBlock(
+	"h6",
+	"mt-3 mb-1 font-semibold text-muted-foreground text-base"
+);
+export const BlockquoteElement = textBlock(
+	"blockquote",
+	"my-1 border-foreground border-l-[3px] py-[3px] pl-3.5 text-lg"
+);
+
+export function HrElement(props: PlateElementProps) {
+	return (
+		<PlateElement {...props} className="py-2">
+			<div contentEditable={false}>
+				<hr className="m-0 border-border border-t" />
+			</div>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+export function CodeBlockElement(props: PlateElementProps) {
+	return (
+		<PlateElement
+			{...props}
+			className="my-1 overflow-x-auto rounded-md bg-muted p-4 font-mono text-sm leading-[1.55]"
+		>
+			<pre className="m-0 font-mono">
+				<code>{props.children}</code>
+			</pre>
+		</PlateElement>
+	);
+}
+
+export function CodeLineElement(props: PlateElementProps) {
+	return <PlateElement {...props} />;
+}
+
+export function CalloutElement(props: PlateElementProps) {
+	const icon = stringOf(props.element, "icon");
+	return (
+		<PlateElement
+			{...props}
+			className="my-1 flex gap-3 rounded-md bg-muted p-4"
+		>
+			{icon ? (
+				<span
+					className="select-none text-xl leading-[1.6]"
+					contentEditable={false}
+				>
+					{icon}
+				</span>
+			) : null}
+			<div className="min-w-0 flex-1">{props.children}</div>
+		</PlateElement>
+	);
+}
+
+export function ToggleElement(props: PlateElementProps) {
+	const state = useToggleButtonState(props.element.id as string);
+	const { buttonProps, open } = useToggleButton(state);
+	return (
+		<PlateElement {...props} className={cn(BLOCK, "relative pl-6")}>
+			<button
+				aria-label={open ? "Collapse" : "Expand"}
+				className="absolute top-[5px] left-0 flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
+				contentEditable={false}
+				type="button"
+				{...buttonProps}
+			>
+				<ChevronRightIcon
+					className={cn(
+						"size-4 transition-transform duration-100",
+						open && "rotate-90"
+					)}
+				/>
+			</button>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+export function LinkElement(props: PlateElementProps) {
+	const url = stringOf(props.element, "url");
+	return (
+		<PlateElement
+			{...props}
+			as="a"
+			attributes={{ ...props.attributes, href: url }}
+			className="text-foreground underline decoration-muted-foreground/40 underline-offset-2 hover:decoration-foreground"
+		/>
+	);
+}
+
+export function TableElement(props: PlateElementProps) {
+	return (
+		<PlateElement {...props} className="my-2 overflow-x-auto">
+			<table className="w-full border-collapse text-[15px]">
+				<tbody>{props.children}</tbody>
+			</table>
+		</PlateElement>
+	);
+}
+
+export function TableRowElement(props: PlateElementProps) {
+	return <PlateElement {...props} as="tr" />;
+}
+
+export function TableCellElement(props: PlateElementProps) {
+	return (
+		<PlateElement
+			{...props}
+			as="td"
+			className="min-w-24 border border-border px-2 py-1 align-top"
+		/>
+	);
+}
+
+export function TableHeaderCellElement(props: PlateElementProps) {
+	return (
+		<PlateElement
+			{...props}
+			as="th"
+			className="min-w-24 border border-border bg-muted px-2 py-1 text-left align-top font-semibold"
+		/>
+	);
+}
+
+/** Resolves a local file link through the workspace; external links load as they are. */
+const useFileUrl = (url: string | undefined): string | null => {
+	const { resolveFile } = use(EditorLinksContext);
+	const [resolved, setResolved] = useState<string | null>(null);
+	useEffect(() => {
+		if (!url) {
+			setResolved(null);
+			return;
+		}
+		if (LOADABLE_URL.test(url) || !resolveFile) {
+			setResolved(url);
+			return;
+		}
+		let live = true;
+		resolveFile(url).then(
+			(next) => {
+				if (live) {
+					setResolved(next);
+				}
+			},
+			() => {
+				if (live) {
+					setResolved(null);
+				}
+			}
+		);
+		return () => {
+			live = false;
+		};
+	}, [url, resolveFile]);
+	return resolved;
+};
+
+const captionOf = (element: TElement): string => {
+	const { caption } = element;
+	if (!Array.isArray(caption)) {
+		return "";
+	}
+	return caption
+		.map((node) =>
+			typeof node === "object" && node && "text" in node
+				? String(node.text)
+				: ""
+		)
+		.join("");
+};
+
+export function ImageElement(props: PlateElementProps) {
+	const url = stringOf(props.element, "url");
+	const src = useFileUrl(url);
+	const caption = captionOf(props.element);
+	const { width } = props.element;
+	return (
+		<PlateElement {...props} className="py-2">
+			<figure className="m-0" contentEditable={false}>
+				{src ? (
+					// biome-ignore lint/performance/noImgElement: workspace files load from blob URLs
+					// biome-ignore lint/correctness/useImageSize: the size comes from the file, or from the page's width
+					<img
+						alt={caption}
+						className="max-w-full rounded-md"
+						src={src}
+						style={typeof width === "number" ? { width } : undefined}
+					/>
+				) : (
+					<FileRow label={url ?? ""} />
+				)}
+				{caption ? (
+					<figcaption className="pt-1 text-muted-foreground text-sm">
+						{caption}
+					</figcaption>
+				) : null}
+			</figure>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+function FileRow({ href, label }: { href?: string | null; label: string }) {
+	const inner = (
+		<>
+			<PaperclipIcon className="size-4 shrink-0 text-muted-foreground" />
+			<span className="truncate">{label}</span>
+		</>
+	);
+	const className =
+		"flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm";
+	return href ? (
+		<a className={className} download={label} href={href}>
+			{inner}
+		</a>
+	) : (
+		<div className={className}>{inner}</div>
+	);
+}
+
+export function MediaFileElement(props: PlateElementProps) {
+	const url = stringOf(props.element, "url");
+	const href = useFileUrl(url);
+	const label =
+		stringOf(props.element, "name") ??
+		(captionOf(props.element) || (url?.split("/").pop() ?? ""));
+	const { type } = props.element;
+	return (
+		<PlateElement {...props} className="py-1">
+			<div contentEditable={false}>
+				{type === "video" && href ? (
+					// biome-ignore lint/a11y/useMediaCaption: user files carry no caption track
+					<video className="max-w-full rounded-md" controls src={href} />
+				) : null}
+				{type === "audio" && href ? (
+					// biome-ignore lint/a11y/useMediaCaption: user files carry no caption track
+					<audio className="w-full" controls src={href} />
+				) : null}
+				{type === "file" || !href ? (
+					<FileRow href={href} label={label} />
+				) : null}
+			</div>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+function PageChip({ title }: { title: string }) {
+	const { openPage } = use(EditorLinksContext);
+	return (
+		<button
+			className="inline-flex items-center gap-1 rounded-sm px-0.5 text-left underline decoration-muted-foreground/40 underline-offset-2 hover:bg-accent"
+			onClick={() => openPage?.(title)}
+			type="button"
+		>
+			<FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+			<span>{title}</span>
+		</button>
+	);
+}
+
+export function SubpageElement(props: PlateElementProps) {
+	const title = stringOf(props.element, "value") ?? "";
+	return (
+		<PlateElement {...props} className={BLOCK}>
+			<div contentEditable={false}>
+				<PageChip title={title} />
+			</div>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+export function MentionElement(props: PlateElementProps) {
+	const title = stringOf(props.element, "value") ?? "";
+	const alias = stringOf(props.element, "alias");
+	const { openPage } = use(EditorLinksContext);
+	return (
+		<PlateElement {...props} as="span" className="inline">
+			<button
+				className="inline rounded-sm px-0.5 underline decoration-muted-foreground/40 underline-offset-2 hover:bg-accent"
+				contentEditable={false}
+				onClick={() => openPage?.(title)}
+				type="button"
+			>
+				{alias ?? title}
+			</button>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+export function DateElement(props: PlateElementProps) {
+	const date = stringOf(props.element, "date") ?? "";
+	return (
+		<PlateElement {...props} as="span" className="inline">
+			<span
+				className="rounded-sm bg-muted px-1 text-muted-foreground"
+				contentEditable={false}
+			>
+				{date}
+			</span>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+export function EquationElement(props: PlateElementProps) {
+	const tex = stringOf(props.element, "texExpression") ?? "";
+	return (
+		<PlateElement {...props} className="py-1">
+			<div
+				className="overflow-x-auto rounded-md bg-muted px-4 py-3 font-mono text-sm"
+				contentEditable={false}
+			>
+				{tex}
+			</div>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+export function InlineEquationElement(props: PlateElementProps) {
+	const tex = stringOf(props.element, "texExpression") ?? "";
+	return (
+		<PlateElement {...props} as="span" className="inline">
+			<span className="font-mono text-[0.875em]" contentEditable={false}>
+				{tex}
+			</span>
+			{props.children}
+		</PlateElement>
+	);
+}
+
+export function CodeLeaf(props: PlateLeafProps) {
+	return (
+		<PlateLeaf
+			{...props}
+			as="code"
+			className="rounded-sm bg-muted px-1 font-mono text-[0.875em] text-page-red"
+		/>
+	);
+}
+
+export function HighlightLeaf(props: PlateLeafProps) {
+	return (
+		<PlateLeaf
+			{...props}
+			as="mark"
+			className="rounded-sm bg-page-yellow-bg text-inherit"
+		/>
+	);
+}
+
+export function KbdLeaf(props: PlateLeafProps) {
+	return (
+		<PlateLeaf
+			{...props}
+			as="kbd"
+			className="rounded-sm border border-border px-1 font-mono text-[0.875em]"
+		/>
+	);
+}
+
+function TodoMarker(props: PlateElementProps) {
+	const state = useTodoListElementState({ element: props.element });
+	const { checkboxProps } = useTodoListElement(state);
+	const readOnly = useReadOnly();
+	return (
+		<div contentEditable={false}>
+			<Checkbox
+				className="absolute top-[7px] -left-6 rounded-sm data-checked:border-brand data-checked:bg-brand data-checked:text-brand-foreground dark:data-checked:bg-brand"
+				disabled={readOnly}
+				{...checkboxProps}
+			/>
+		</div>
+	);
+}
+
+function List(props: PlateElementProps & { children?: ReactNode }) {
+	const { element } = props;
+	const style = element.listStyleType as string;
+	const start = element.listStart as number | undefined;
+	const todo = style === "todo";
+	const Tag = isOrderedList(element) ? "ol" : "ul";
+	return (
+		<Tag
+			className="relative m-0 p-0"
+			start={start}
+			style={{ listStyleType: todo ? "none" : style }}
+		>
+			{todo ? <TodoMarker {...props} /> : null}
+			<li
+				className={cn(
+					todo &&
+						element.checked === true &&
+						"text-muted-foreground line-through"
+				)}
+			>
+				{props.children}
+			</li>
+		</Tag>
+	);
+}
+
+/** Wraps any block with `listStyleType` in a list item (Plate's indent list). */
+export const BlockList: RenderNodeWrapper = (props) => {
+	if (!props.element.listStyleType) {
+		return;
+	}
+	return (inner) => <List {...inner} />;
+};

@@ -1,0 +1,13 @@
+# Screenshots
+
+One job builds the web app as a static export, serves it, creates content through the app the way a user would, and captures each scene at 1440x900 and 390x844 in light and dark.
+
+```bash
+bash scripts/shots/run.sh all > shots.log 2>&1
+bash scripts/shots/pull.sh shots.log shots
+```
+
+- `run.sh [scenes]` installs, builds `apps/web`, installs Chromium, serves `apps/web/out` with `serve.ts` and runs `shoot.ts`. Pass `all` or a comma list of scene names. It runs on Linux; a fresh machine also needs Chromium's system libraries (`bunx playwright install-deps chromium`).
+- `scenes.ts` holds the seed step (pages typed in through the UI) and the scenes. Add a scene there to shoot a new screen.
+- `shoot.ts` prints each PNG as base64 between `@@SHOT-BEGIN <name>.png` and `@@SHOT-END <name>.png` lines, so the job can run on a remote machine and send everything back in its log.
+- `pull.sh <log> <dir>` decodes them into `<scene>-<1440|390>-<light|dark>.png`. It only runs `base64 -d`, no build.

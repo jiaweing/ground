@@ -1,0 +1,316 @@
+"use client";
+
+import {
+	BlockquoteRules,
+	BoldRules,
+	CodeRules,
+	HeadingRules,
+	HighlightRules,
+	HorizontalRuleRules,
+	ItalicRules,
+	StrikethroughRules,
+} from "@platejs/basic-nodes";
+import {
+	BlockquotePlugin,
+	BoldPlugin,
+	CodePlugin,
+	H1Plugin,
+	H2Plugin,
+	H3Plugin,
+	H4Plugin,
+	H5Plugin,
+	H6Plugin,
+	HighlightPlugin,
+	HorizontalRulePlugin,
+	ItalicPlugin,
+	KbdPlugin,
+	StrikethroughPlugin,
+	SubscriptPlugin,
+	SuperscriptPlugin,
+	UnderlinePlugin,
+} from "@platejs/basic-nodes/react";
+import { CalloutPlugin } from "@platejs/callout/react";
+import { CodeBlockRules } from "@platejs/code-block";
+import { CodeBlockPlugin, CodeLinePlugin } from "@platejs/code-block/react";
+import { DatePlugin } from "@platejs/date/react";
+import { DndPlugin } from "@platejs/dnd";
+import { IndentPlugin } from "@platejs/indent/react";
+import { LinkPlugin } from "@platejs/link/react";
+import {
+	BulletedListRules,
+	OrderedListRules,
+	TaskListRules,
+} from "@platejs/list";
+import { ListPlugin } from "@platejs/list/react";
+import {
+	AudioPlugin,
+	FilePlugin,
+	ImagePlugin,
+	VideoPlugin,
+} from "@platejs/media/react";
+import { MentionPlugin } from "@platejs/mention/react";
+import { SlashInputPlugin, SlashPlugin } from "@platejs/slash-command/react";
+import {
+	TableCellHeaderPlugin,
+	TableCellPlugin,
+	TablePlugin,
+	TableRowPlugin,
+} from "@platejs/table/react";
+import { TogglePlugin } from "@platejs/toggle/react";
+import { KEYS, type Value } from "platejs";
+import {
+	BlockPlaceholderPlugin,
+	createPlatePlugin,
+	Plate,
+	PlateContent,
+	usePlateEditor,
+} from "platejs/react";
+import { type ReactNode, useMemo } from "react";
+import { DndProvider } from "react-dnd";
+import { HTML5Backend } from "react-dnd-html5-backend";
+import { BLOCK_ITEMS } from "../lib/blocks";
+import { BlockDraggable } from "./block-gutter";
+import { insertBlockKind } from "./block-transforms";
+import {
+	BlockList,
+	BlockquoteElement,
+	CalloutElement,
+	CodeBlockElement,
+	CodeLeaf,
+	CodeLineElement,
+	DateElement,
+	type EditorLinks,
+	EditorLinksContext,
+	EquationElement,
+	H1Element,
+	H2Element,
+	H3Element,
+	H4Element,
+	H5Element,
+	H6Element,
+	HighlightLeaf,
+	HrElement,
+	ImageElement,
+	InlineEquationElement,
+	KbdLeaf,
+	LinkElement,
+	MediaFileElement,
+	MentionElement,
+	ParagraphElement,
+	SubpageElement,
+	TableCellElement,
+	TableElement,
+	TableHeaderCellElement,
+	TableRowElement,
+	ToggleElement,
+} from "./elements";
+import {
+	SlashInputElement,
+	SlashMenuContext,
+	type SlashMenuSource,
+} from "./slash-menu";
+
+/** A subpage block: `value` is the child page's title (see @ground/markdown nodes). */
+const SubpagePlugin = createPlatePlugin({
+	key: "page",
+	node: { component: SubpageElement, isElement: true, isVoid: true },
+});
+
+const EquationPlugin = createPlatePlugin({
+	key: KEYS.equation,
+	node: { component: EquationElement, isElement: true, isVoid: true },
+});
+
+const InlineEquationPlugin = createPlatePlugin({
+	key: KEYS.inlineEquation,
+	node: {
+		component: InlineEquationElement,
+		isElement: true,
+		isInline: true,
+		isVoid: true,
+	},
+});
+
+/** Blocks that can sit in a list or be indented. */
+const INDENTABLE = [
+	...KEYS.heading,
+	KEYS.p,
+	KEYS.blockquote,
+	KEYS.codeBlock,
+	KEYS.toggle,
+	KEYS.callout,
+	KEYS.img,
+];
+
+function DragAndDrop({ children }: { children: ReactNode }) {
+	return <DndProvider backend={HTML5Backend}>{children}</DndProvider>;
+}
+
+/** Blocks the editor makes on its own; Media and Pages items need the app. */
+const SLASH: SlashMenuSource = {
+	items: BLOCK_ITEMS.filter((item) => item.group === "Basic"),
+	run: insertBlockKind,
+};
+
+const plugins = [
+	H1Plugin.configure({
+		inputRules: [HeadingRules.markdown()],
+		node: { component: H1Element },
+	}),
+	H2Plugin.configure({
+		inputRules: [HeadingRules.markdown()],
+		node: { component: H2Element },
+	}),
+	H3Plugin.configure({
+		inputRules: [HeadingRules.markdown()],
+		node: { component: H3Element },
+	}),
+	H4Plugin.configure({
+		inputRules: [HeadingRules.markdown()],
+		node: { component: H4Element },
+	}),
+	H5Plugin.configure({
+		inputRules: [HeadingRules.markdown()],
+		node: { component: H5Element },
+	}),
+	H6Plugin.configure({
+		inputRules: [HeadingRules.markdown()],
+		node: { component: H6Element },
+	}),
+	BlockquotePlugin.configure({
+		inputRules: [BlockquoteRules.markdown()],
+		node: { component: BlockquoteElement },
+	}),
+	HorizontalRulePlugin.configure({
+		inputRules: [HorizontalRuleRules.markdown({ variant: "-" })],
+		node: { component: HrElement },
+	}),
+	BoldPlugin.configure({
+		inputRules: [BoldRules.markdown({ variant: "*" })],
+	}),
+	ItalicPlugin.configure({
+		inputRules: [
+			ItalicRules.markdown({ variant: "*" }),
+			ItalicRules.markdown({ variant: "_" }),
+		],
+	}),
+	UnderlinePlugin,
+	StrikethroughPlugin.configure({
+		inputRules: [StrikethroughRules.markdown()],
+	}),
+	CodePlugin.configure({
+		inputRules: [CodeRules.markdown()],
+		node: { component: CodeLeaf },
+	}),
+	HighlightPlugin.configure({
+		inputRules: [HighlightRules.markdown({ variant: "==" })],
+		node: { component: HighlightLeaf },
+	}),
+	SubscriptPlugin,
+	SuperscriptPlugin,
+	KbdPlugin.withComponent(KbdLeaf),
+	CodeBlockPlugin.configure({
+		inputRules: [CodeBlockRules.markdown({ on: "match" })],
+		node: { component: CodeBlockElement },
+	}),
+	CodeLinePlugin.withComponent(CodeLineElement),
+	CalloutPlugin.withComponent(CalloutElement),
+	TogglePlugin.withComponent(ToggleElement),
+	LinkPlugin.withComponent(LinkElement),
+	TablePlugin.withComponent(TableElement),
+	TableRowPlugin.withComponent(TableRowElement),
+	TableCellPlugin.withComponent(TableCellElement),
+	TableCellHeaderPlugin.withComponent(TableHeaderCellElement),
+	ImagePlugin.withComponent(ImageElement),
+	VideoPlugin.withComponent(MediaFileElement),
+	AudioPlugin.withComponent(MediaFileElement),
+	FilePlugin.withComponent(MediaFileElement),
+	MentionPlugin.withComponent(MentionElement),
+	DatePlugin.withComponent(DateElement),
+	SubpagePlugin,
+	EquationPlugin,
+	InlineEquationPlugin,
+	IndentPlugin.configure({
+		inject: { isBlock: true, targetPlugins: INDENTABLE },
+	}),
+	SlashPlugin.configure({
+		options: {
+			triggerQuery: (editor) =>
+				!editor.api.some({ match: { type: KEYS.codeBlock } }),
+		},
+	}),
+	SlashInputPlugin.withComponent(SlashInputElement),
+	DndPlugin.configure({
+		options: { enableScroller: true },
+		render: { aboveNodes: BlockDraggable, aboveSlate: DragAndDrop },
+	}),
+	BlockPlaceholderPlugin.configure({
+		options: {
+			className:
+				"before:pointer-events-none before:absolute before:text-muted-foreground/60 before:content-[attr(placeholder)]",
+			placeholders: {
+				[KEYS.p]: "Type / for commands",
+				[KEYS.h1]: "Heading 1",
+				[KEYS.h2]: "Heading 2",
+				[KEYS.h3]: "Heading 3",
+			},
+			query: ({ path }) => path.length === 1,
+		},
+	}),
+	ListPlugin.configure({
+		inject: { targetPlugins: INDENTABLE },
+		inputRules: [
+			BulletedListRules.markdown({ variant: "-" }),
+			BulletedListRules.markdown({ variant: "*" }),
+			OrderedListRules.markdown({ variant: "." }),
+			TaskListRules.markdown(),
+			TaskListRules.markdown({ checked: true }),
+		],
+		render: { belowNodes: BlockList },
+	}),
+];
+
+/** A page body as the editor holds it. */
+export type EditorValue = Value;
+
+export interface GroundEditorProps extends EditorLinks {
+	/** Called with the new value after each edit. */
+	onChange: (value: Value) => void;
+	/** The page body, read once when the editor mounts. Remount (`key`) to load another page. */
+	value: Value;
+}
+
+/** The page editor: Plate with Ground's blocks, Markdown shortcuts and styles. */
+export function GroundEditor({
+	onChange,
+	openPage,
+	resolveFile,
+	value,
+}: GroundEditorProps) {
+	const editor = usePlateEditor({
+		components: { [KEYS.p]: ParagraphElement },
+		plugins,
+		value,
+	});
+	const links = useMemo(
+		() => ({ openPage, resolveFile }),
+		[openPage, resolveFile]
+	);
+	return (
+		<EditorLinksContext value={links}>
+			<SlashMenuContext value={SLASH}>
+				<Plate
+					editor={editor}
+					onValueChange={({ value: next }) => {
+						onChange(next);
+					}}
+				>
+					<PlateContent
+						aria-label="Page content"
+						className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none [&_strong]:font-semibold"
+					/>
+				</Plate>
+			</SlashMenuContext>
+		</EditorLinksContext>
+	);
+}

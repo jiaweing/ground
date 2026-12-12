@@ -1,0 +1,51 @@
+{
+  "name": "@ground/editor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./lib/*": "./src/lib/*.ts",
+    "./react/*": "./src/react/*.tsx"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@ground/ui": "workspace:*",
+    "@platejs/autoformat": "^53.0.0",
+    "@platejs/basic-nodes": "^53.0.0",
+    "@platejs/callout": "^53.0.0",
+    "@platejs/code-block": "^53.0.0",
+    "@platejs/combobox": "^53.0.0",
+    "@platejs/date": "^53.0.0",
+    "@platejs/dnd": "^53.0.0",
+    "@platejs/floating": "^53.0.0",
+    "@platejs/indent": "^53.0.0",
+    "@platejs/link": "^53.0.0",
+    "@platejs/list": "^53.0.0",
+    "@platejs/media": "^53.0.0",
+    "@platejs/mention": "^53.0.0",
+    "@platejs/selection": "^53.0.0",
+    "@platejs/slash-command": "^53.0.0",
+    "@platejs/table": "^53.0.0",
+    "@platejs/toggle": "^53.0.0",
+    "@platejs/yjs": "^53.0.0",
+    "@slate-yjs/core": "^1.0.2",
+    "lowlight": "^3.3.0",
+    "lucide-react": "catalog:",
+    "platejs": "^53.0.0",
+    "react": "catalog:",
+    "react-dnd": "^16.0.1",
+    "react-dnd-html5-backend": "^16.0.1",
+    "react-dom": "catalog:",
+    "yjs": "^13.6.29"
+  },
+  "devDependencies": {
+    "@ground/config": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:"
+  }
+}

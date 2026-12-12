@@ -1,0 +1,77 @@
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
+  <img src="docs/assets/banner-light.png" alt="Ground: open-source, local-first, AI-native Notion alternative" width="100%">
+</picture></p>
+
+Ground is a Notion-style notes app where every page is a plain Markdown file in a folder you own.
+
+**[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)**
+
+<img src="docs/assets/screenshot-desktop.png" alt="A page in Ground with to-dos, a callout, a numbered list and a code block" width="100%">
+
+<table>
+  <tr>
+    <td width="72%"><img src="docs/assets/screenshot-palette.png" alt="The command palette searching page titles and content, dark theme"></td>
+    <td width="28%"><img src="docs/assets/screenshot-phone.png" alt="The same page on a phone"></td>
+  </tr>
+</table>
+
+## Features
+
+- **Local-first.** Your workspace is a folder of Markdown files, readable by Obsidian, VS Code or Git. Edit a file outside Ground and the page picks it up when you switch back. Nothing leaves your machine unless you sync it.
+- **Block editor.** Slash menu, Markdown shortcuts, drag to reorder, headings, to-dos, toggles, callouts, quotes, code, tables and images, built on Plate.js.
+- **Command palette.** `Ctrl K` / `Cmd K` searches page titles and page content.
+- **Desktop and web.** A small Tauri desktop app that opens any folder, and the same app in the browser.
+- **iroh sync engine.** `packages/sync` pairs two devices with a short code and syncs pages and attachments peer to peer over iroh, merged with Yjs so offline edits never conflict.
+
+On the roadmap, specified in [docs/plan.md](docs/plan.md): bring your own AI (OpenAI-compatible, Anthropic, Ollama, llama.cpp) with chat that cites your notes, local embeddings with hybrid search, Notion import and export, databases, an MCP server and CLI for agents, and plugins.
+
+## Tech stack
+
+| Part | Built with |
+|------|------------|
+| App | Next.js 16 (static export), React 19, Plate.js, Tailwind CSS 4, Base UI |
+| Desktop | Tauri 2 |
+| Data | Markdown files, Yjs, Obsidian-compatible format ([docs/format.md](docs/format.md)) |
+| Sync | iroh |
+| Tooling | Bun, Turborepo, Biome (Ultracite) |
+| Docs | Fumadocs |
+
+## Run it
+
+Needs [Bun](https://bun.sh) 1.4.
+
+```bash
+bun install
+bun run dev:web        # http://localhost:3001
+```
+
+Desktop app (needs [Rust and the Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)):
+
+```bash
+cd apps/web
+bun run desktop:dev
+```
+
+## Build
+
+```bash
+cd apps/web
+bun run build          # static site in apps/web/out
+bun run desktop:build  # installer for your OS
+```
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+1. Fork, branch from `main`.
+2. `bun run fix` formats and lints.
+3. `bun run check`, `bun run check-types` and `bun run test` must pass. CI runs them on every pull request.
+4. UI changes follow [docs/design/app-ui.md](docs/design/app-ui.md) and come with screenshots at 1440 and 390 wide.
+
+Repo conventions are in [AGENTS.md](AGENTS.md).
+
+## License
+
+[MIT](LICENSE)

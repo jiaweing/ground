@@ -1,0 +1,35 @@
+{
+  "name": "fumadocs",
+  "version": "0.0.71",
+  "private": true,
+  "scripts": {
+    "build": "bun scripts/sync-format.mjs && next build && bun scripts/place-markdown.mjs",
+    "deploy": "bun run build && bun x wrangler@4 deploy",
+    "dev": "bun scripts/sync-format.mjs && next dev --port=4000",
+    "format": "biome format --write",
+    "lint": "biome check",
+    "start": "next start",
+    "types:check": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "cn": "^0.5.2",
+    "fumadocs-core": "16.19.9",
+    "fumadocs-mdx": "15.6.5",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.9",
+    "lucide-react": "^1.71.0",
+    "next": "16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.6",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.32",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2"
+  }
+}

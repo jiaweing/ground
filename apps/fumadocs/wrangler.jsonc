@@ -1,0 +1,15 @@
+// The docs site: the static files of `next build` (output: "export") on a free
+// Worker. The public address is docs-ground.amajor.ai, a small Worker in the
+// A Major account that forwards to this one (see docs/deploy-docs.md).
+{
+	"name": "ground-docs",
+	"account_id": "9ecf9468100a49b5c22a62c6e2057a70",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"assets": {
+		"directory": "./out",
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "404-page"
+	}
+}

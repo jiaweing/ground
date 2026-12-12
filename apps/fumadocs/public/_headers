@@ -1,0 +1,4 @@
+# The public address (docs-ground.amajor.ai) drops this header; it keeps the
+# workers.dev copy out of search results.
+/*
+  X-Robots-Tag: noindex

@@ -1,0 +1,158 @@
+"use client";
+
+import { cn } from "@ground/ui/lib/utils";
+import {
+	ChevronRightIcon,
+	FileTextIcon,
+	FolderIcon,
+	PlusIcon,
+} from "lucide-react";
+import type { TreeNode } from "@/lib/workspace";
+
+/** Pages and folders, as the sidebar lists them (docs/design/app-ui.md, Sidebar). */
+export function PageTree({
+	currentPath,
+	expanded,
+	nodes,
+	onCreate,
+	onOpen,
+	onToggle,
+	touch,
+}: {
+	currentPath: string | null;
+	expanded: ReadonlySet<string>;
+	nodes: TreeNode[];
+	onCreate: (parent: TreeNode) => void;
+	onOpen: (node: TreeNode) => void;
+	onToggle: (path: string) => void;
+	/** Taller rows and always-visible buttons for phones. */
+	touch: boolean;
+}) {
+	return (
+		<ul className="m-0 list-none p-0">
+			{nodes.map((node) => (
+				<TreeRow
+					currentPath={currentPath}
+					depth={0}
+					expanded={expanded}
+					key={node.path}
+					node={node}
+					onCreate={onCreate}
+					onOpen={onOpen}
+					onToggle={onToggle}
+					touch={touch}
+				/>
+			))}
+		</ul>
+	);
+}
+
+function TreeRow({
+	currentPath,
+	depth,
+	expanded,
+	node,
+	onCreate,
+	onOpen,
+	onToggle,
+	touch,
+}: {
+	currentPath: string | null;
+	depth: number;
+	expanded: ReadonlySet<string>;
+	node: TreeNode;
+	onCreate: (parent: TreeNode) => void;
+	onOpen: (node: TreeNode) => void;
+	onToggle: (path: string) => void;
+	touch: boolean;
+}) {
+	const open = expanded.has(node.path);
+	const current = node.path === currentPath;
+	const Icon = node.kind === "folder" ? FolderIcon : FileTextIcon;
+	return (
+		<li>
+			<div
+				className={cn(
+					"group/row flex items-center gap-1 rounded-md pr-1 text-sm hover:bg-sidebar-accent",
+					touch ? "h-9" : "h-7",
+					current && "bg-sidebar-accent font-medium"
+				)}
+				style={{ paddingLeft: 4 + depth * 12 }}
+			>
+				<button
+					aria-expanded={open}
+					aria-label={open ? `Collapse ${node.title}` : `Expand ${node.title}`}
+					className={cn(
+						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/10",
+						!(open || touch) && "opacity-0 group-hover/row:opacity-100"
+					)}
+					onClick={() => onToggle(node.path)}
+					type="button"
+				>
+					<ChevronRightIcon
+						className={cn(
+							"size-3.5 transition-transform duration-100",
+							open && "rotate-90"
+						)}
+					/>
+				</button>
+				<button
+					className="flex h-full min-w-0 flex-1 items-center gap-2 text-left"
+					onClick={() =>
+						node.kind === "page" ? onOpen(node) : onToggle(node.path)
+					}
+					type="button"
+				>
+					<span className="flex size-5 shrink-0 items-center justify-center">
+						{node.icon && !node.icon.includes("/") ? (
+							<span className="text-base leading-none">{node.icon}</span>
+						) : (
+							<Icon className="size-4 text-muted-foreground" />
+						)}
+					</span>
+					<span className="truncate">{node.title}</span>
+				</button>
+				<button
+					aria-label={`New page in ${node.title}`}
+					className={cn(
+						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/10",
+						!touch &&
+							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
+					)}
+					onClick={() => onCreate(node)}
+					type="button"
+				>
+					<PlusIcon className="size-3.5" />
+				</button>
+			</div>
+			{open && node.children.length > 0 ? (
+				<ul className="m-0 list-none p-0">
+					{node.children.map((child) => (
+						<TreeRow
+							currentPath={currentPath}
+							depth={depth + 1}
+							expanded={expanded}
+							key={child.path}
+							node={child}
+							onCreate={onCreate}
+							onOpen={onOpen}
+							onToggle={onToggle}
+							touch={touch}
+						/>
+					))}
+				</ul>
+			) : null}
+			{open && node.children.length === 0 ? (
+				<p
+					className={cn(
+						"m-0 flex items-center text-muted-foreground text-xs",
+						touch ? "h-9" : "h-7"
+					)}
+					style={{ paddingLeft: 4 + (depth + 1) * 12 + 24 }}
+				>
+					No pages inside
+				</p>
+			) : null}
+		</li>
+	);
+}
