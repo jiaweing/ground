@@ -100,7 +100,7 @@ export function ImportDialog({
 				<h2 className="m-0 font-semibold text-base">Import Markdown</h2>
 				<DialogClose
 					aria-label="Close import"
-					className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+					className="flex size-9 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 				>
 					<XIcon className="size-4" />
 				</DialogClose>

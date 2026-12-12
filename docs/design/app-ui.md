@@ -8,7 +8,7 @@ The spec the app builds to. Goal: feels like Notion, loads like a local app. Con
 - **No blur, no glow, no gradients** in the app chrome. One shadow level (`shadow-md`) for popovers, menus, dialogs, drawers and sheets. Nothing else floats.
 - **Fast motion.** Hover and fill changes 100 ms. Popovers, drawer and dialogs 150 ms ease-out, opacity plus 4 px slide. No text entrance animations. Page switches are instant from the local store: no spinner, no skeleton unless a load passes 150 ms.
 - **Only what works.** A menu item, settings section or sidebar row appears only when its feature runs end to end. No "soon", no disabled teasers, no sample pages.
-- **Keyboard focus.** Rows in the sidebar, menus and the palette show focus as their hover fill, never an outline box. Inputs and standalone buttons keep the ring.
+- **Keyboard focus.** Rows in the sidebar, menus and the palette, and icon buttons (top bar, dialog close and back), show focus as their hover fill, never an outline box. Inputs and labelled buttons keep the ring.
 - **Copy.** Sentence case. Labels say the action ("New page", "Move to trash"). No helper text that restates the label.
 - **Scrollbars.** Thin and quiet everywhere: `scrollbar-width: thin`, thumb `--foreground` at 20%, no track fill. Set once in `globals.css`; no surface shows the stock grey rail. From `md` up, the page scroll area reserves its scrollbar space on both sides (`scrollbar-gutter: stable both-edges`), so the column stays centred and does not jump when a page grows past the window. Below `md` it reserves nothing, so the 20 px phone padding stays 20 px.
 
@@ -183,7 +183,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
 - Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 600.
 - Changes save on change, no Save button. Destructive actions (remove device, reset index) use a confirm dialog with the `--destructive` button.
-- Phone: a floating sheet (see Drawers and sheets). The nav is a list; tapping a section pushes it with a back button.
+- Phone: a floating sheet (see Drawers and sheets) that keeps its full height on every step. It opens on the list of sections: 44 px rows with a chevron on the right. Tapping a section pushes it; the header then shows a back button and the section name.
 
 ## First run, empty workspace
 
@@ -224,7 +224,7 @@ Drawer open:
 
 - The sidebar becomes a floating left drawer (see Drawers and sheets): `min(85vw, 320px)`, opened by the menu button or a swipe from the left edge, closed by tapping the scrim, swiping left, or opening a page. 150 ms slide.
 - Drawer rows are 36 px tall for touch; row `...` and `+` buttons are always visible, not on hover.
-- Top bar 44 px: menu button, breadcrumb showing only the current page title (truncated), `...` menu. The sync dot moves into the `...` menu once that menu exists; until then it stays in the bar.
+- Top bar 44 px: menu button, breadcrumb showing only the current page title (truncated), `...` menu. The sync dot is the last line of the `...` menu: the dot and "Saved at 6:59 PM", "Saving" or "Not saved" in 12 px muted. A screen with no `...` menu keeps the dot in the bar.
 - No gutter handles. Long-press a block to open the block menu; drag after the long-press to move it.
 - A 44 px toolbar sits above the keyboard while editing: `+` (slash menu), turn into, to-do, undo, hide keyboard.
 - Slash menu: full width minus 16 px, max 50vh, above the keyboard. Command palette and settings are floating sheets.

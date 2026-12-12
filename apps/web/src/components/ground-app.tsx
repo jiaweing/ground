@@ -192,6 +192,27 @@ function useSidebarLayout() {
 		return () => window.removeEventListener("keydown", onKey, true);
 	}, [toggleSidebar]);
 
+	// The peek card closes when the pointer leaves it. A pointer that touched the
+	// window edge and left without crossing the card closes it here.
+	useEffect(() => {
+		if (!peek || resizing) {
+			return;
+		}
+		const close = () => setPeek(false);
+		const onMove = (event: PointerEvent) => {
+			if (event.clientX > sidebarWidth + 24) {
+				close();
+			}
+		};
+		const root = document.documentElement;
+		root.addEventListener("pointerleave", close);
+		window.addEventListener("pointermove", onMove);
+		return () => {
+			root.removeEventListener("pointerleave", close);
+			window.removeEventListener("pointermove", onMove);
+		};
+	}, [peek, resizing, sidebarWidth]);
+
 	return {
 		peek,
 		resizing,
@@ -655,24 +676,15 @@ export function GroundApp() {
 							</span>
 						))}
 					</nav>
-					{current?.kind === "page" && dictation ? <DictateButton /> : null}
-					{current?.kind === "page" ? (
-						<DropdownMenu>
-							<DropdownMenuTrigger
-								aria-label="Page actions"
-								className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:bg-accent md:size-7"
-							>
-								<MoreHorizontalIcon className="size-4" />
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align="end" className="w-44">
-								<DropdownMenuItem onClick={() => setExporting("page")}>
-									<DownloadIcon />
-									Export
-								</DropdownMenuItem>
-							</DropdownMenuContent>
-						</DropdownMenu>
+					{current ? (
+						<TopBarActions
+							dictate={dictation}
+							onExport={() => setExporting("page")}
+							page={current.kind === "page"}
+							savedAt={savedAt}
+							state={saveState}
+						/>
 					) : null}
-					{current ? <SaveDot savedAt={savedAt} state={saveState} /> : null}
 				</header>
 				<main className="min-h-0 flex-1 overflow-y-auto md:[scrollbar-gutter:stable_both-edges]">
 					{reopenName ? (
@@ -828,10 +840,68 @@ function CrumbIcon({ node }: { node: TreeNode }) {
 	);
 }
 
-function SaveDot({
+const SAVE_DOT: Record<SaveState, string> = {
+	error: "bg-destructive",
+	saved: "bg-brand",
+	saving: "bg-page-yellow",
+};
+
+const SAVE_SHORT: Record<SaveState, string> = {
+	error: "Not saved",
+	saved: "Saved",
+	saving: "Saving",
+};
+
+/**
+ * The right end of the top bar. A page gets dictation, the save dot and the
+ * `...` menu; a folder only the save dot.
+ */
+function TopBarActions({
+	dictate,
+	onExport,
+	page,
 	savedAt,
 	state,
 }: {
+	dictate: boolean;
+	onExport: () => void;
+	page: boolean;
+	savedAt: Date | null;
+	state: SaveState;
+}) {
+	if (!page) {
+		return <SaveDot savedAt={savedAt} state={state} />;
+	}
+	return (
+		<>
+			{dictate ? <DictateButton /> : null}
+			<SaveDot className="hidden md:flex" savedAt={savedAt} state={state} />
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					aria-label="Page actions"
+					className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:bg-accent md:size-7"
+				>
+					<MoreHorizontalIcon className="size-4" />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end" className="w-44">
+					<DropdownMenuItem onClick={onExport}>
+						<DownloadIcon />
+						Export
+					</DropdownMenuItem>
+					<SaveLine savedAt={savedAt} state={state} />
+				</DropdownMenuContent>
+			</DropdownMenu>
+		</>
+	);
+}
+
+/** The save state in the top bar: before the page menu, bar only from `md`. */
+function SaveDot({
+	className,
+	savedAt,
+	state,
+}: {
+	className?: string;
 	savedAt: Date | null;
 	state: SaveState;
 }) {
@@ -842,19 +912,40 @@ function SaveDot({
 	return (
 		<span
 			aria-label={label}
-			className="flex size-9 items-center justify-center"
+			className={cn(
+				"flex size-9 shrink-0 items-center justify-center md:size-7",
+				className
+			)}
 			role="status"
 			title={label}
 		>
-			<span
-				className={cn(
-					"size-1.5 rounded-full",
-					state === "saved" && "bg-brand",
-					state === "saving" && "bg-page-yellow",
-					state === "error" && "bg-destructive"
-				)}
-			/>
+			<span className={cn("size-1.5 rounded-full", SAVE_DOT[state])} />
 		</span>
+	);
+}
+
+/** On phones the save state is the last line of the page menu, not a bar dot. */
+function SaveLine({
+	savedAt,
+	state,
+}: {
+	savedAt: Date | null;
+	state: SaveState;
+}) {
+	const label =
+		state === "saved" && savedAt
+			? `${SAVE_SHORT.saved} at ${SAVE_TIME.format(savedAt)}`
+			: SAVE_SHORT[state];
+	return (
+		<div
+			className="flex h-9 items-center gap-2 px-2 text-muted-foreground text-xs md:hidden"
+			role="status"
+		>
+			<span className="flex size-4 shrink-0 items-center justify-center">
+				<span className={cn("size-1.5 rounded-full", SAVE_DOT[state])} />
+			</span>
+			{label}
+		</div>
 	);
 }
 

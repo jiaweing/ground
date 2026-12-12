@@ -2,7 +2,14 @@
 
 import { Dialog, DialogClose } from "@ground/ui/components/dialog";
 import { cn } from "@ground/ui/lib/utils";
-import { MonitorIcon, MoonIcon, SunIcon, XIcon } from "lucide-react";
+import {
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	MonitorIcon,
+	MoonIcon,
+	SunIcon,
+	XIcon,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 import { type ReactNode, useState } from "react";
 import { SearchModelSection } from "@/components/search-model-section";
@@ -44,8 +51,9 @@ const SECTIONS: { label: string; value: Section }[] = [
 
 /**
  * Settings (docs/design/app-ui.md, Settings dialog). Only sections that work are
- * listed: General (theme, sidebar style), AI (search model) and Import and
- * export. Changes save as they are made.
+ * listed: General (theme, sidebar style), AI (search and voice models) and
+ * Import and export. Changes save as they are made. On phones the sheet opens on
+ * the list of sections; tapping one pushes it, with a back button.
  */
 export function SettingsDialog({
 	onExport,
@@ -61,13 +69,19 @@ export function SettingsDialog({
 	workspace: Workspace;
 }) {
 	const [section, setSection] = useState<Section>("general");
+	const [pushed, setPushed] = useState(false);
 	const label =
 		SECTIONS.find((item) => item.value === section)?.label ?? "General";
 	return (
 		<Dialog
-			className="md:h-[640px] md:w-[960px] md:flex-row md:bg-sidebar"
-			description="Theme, sidebar style, search model, import and export"
-			onOpenChange={onOpenChange}
+			className="h-(--bottom-drawer-max-height) md:h-[640px] md:w-[960px] md:flex-row md:bg-sidebar"
+			description="Theme, sidebar style, search and voice models, import and export"
+			onOpenChange={(next) => {
+				if (!next) {
+					setPushed(false);
+				}
+				onOpenChange(next);
+			}}
 			open={open}
 			title="Settings"
 		>
@@ -82,7 +96,7 @@ export function SettingsDialog({
 					<button
 						aria-current={section === item.value ? "page" : undefined}
 						className={cn(
-							"flex h-7 items-center rounded-md px-2 text-left text-sm hover:bg-sidebar-accent",
+							"flex h-7 items-center rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
 							section === item.value && "bg-sidebar-accent font-medium"
 						)}
 						key={item.value}
@@ -94,42 +108,56 @@ export function SettingsDialog({
 				))}
 			</nav>
 			<div className="flex min-h-0 flex-1 flex-col md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:bg-background md:shadow-sm md:ring-1 md:ring-foreground/10">
-				<div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-5 md:h-14 md:pr-3 md:pl-8">
-					<h2 className="m-0 font-semibold text-base">
-						<span className="md:hidden">Settings</span>
+				<div className="flex h-12 shrink-0 items-center gap-1 pr-2 pl-5 md:h-14 md:pr-3 md:pl-8">
+					{pushed ? (
+						<button
+							aria-label="Back to settings"
+							className="-ml-3 flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:hidden"
+							onClick={() => setPushed(false)}
+							type="button"
+						>
+							<ChevronLeftIcon className="size-5" />
+						</button>
+					) : null}
+					<h2 className="m-0 min-w-0 flex-1 truncate font-semibold text-base">
+						<span className="md:hidden">{pushed ? label : "Settings"}</span>
 						<span className="hidden md:inline">{label}</span>
 					</h2>
 					<DialogClose
 						aria-label="Close settings"
-						className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+						className="flex size-9 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 					>
 						<XIcon className="size-4" />
 					</DialogClose>
 				</div>
-				<div
+				<nav
 					aria-label="Settings sections"
-					className="flex shrink-0 gap-1 overflow-x-auto px-5 pb-3 md:hidden"
-					role="tablist"
+					className={cn(
+						"flex min-h-0 flex-1 flex-col gap-px overflow-y-auto overscroll-contain px-3 pb-4 md:hidden",
+						pushed && "hidden"
+					)}
 				>
 					{SECTIONS.map((item) => (
 						<button
-							aria-selected={section === item.value}
-							className={cn(
-								"h-8 shrink-0 rounded-md px-3 text-muted-foreground text-sm",
-								section === item.value
-									? "bg-muted font-medium text-foreground"
-									: "hover:text-foreground"
-							)}
+							className="flex h-11 shrink-0 items-center justify-between gap-3 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
 							key={item.value}
-							onClick={() => setSection(item.value)}
-							role="tab"
+							onClick={() => {
+								setSection(item.value);
+								setPushed(true);
+							}}
 							type="button"
 						>
 							{item.label}
+							<ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
 						</button>
 					))}
-				</div>
-				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 md:px-8 md:pb-8">
+				</nav>
+				<div
+					className={cn(
+						"min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 md:block md:px-8 md:pb-8",
+						!pushed && "hidden"
+					)}
+				>
 					<div className="flex max-w-[560px] flex-col gap-5">
 						{section === "general" ? (
 							<>

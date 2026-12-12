@@ -81,10 +81,9 @@ export function VoiceModelSection() {
 	return (
 		<section className="flex flex-col gap-3">
 			<div className="flex flex-col gap-0.5">
-				<h3 className="m-0 font-medium text-sm">Voice model</h3>
+				<h3 className="m-0 font-semibold text-[13px]">Voice model</h3>
 				<p className="m-0 text-[13px] text-muted-foreground">
-					Writes down what you dictate. Runs on this device; downloads the first
-					time you dictate.
+					Runs on this device. Downloads the first time you dictate.
 				</p>
 			</div>
 			<div className="flex flex-col gap-1">
