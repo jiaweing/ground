@@ -1,12 +1,7 @@
 "use client";
 
 import { cn } from "@ground/ui/lib/utils";
-import {
-	ChevronRightIcon,
-	FileTextIcon,
-	FolderIcon,
-	PlusIcon,
-} from "lucide-react";
+import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import type { TreeNode } from "@/lib/workspace";
 
 /** Pages and folders, as the sidebar lists them (docs/design/app-ui.md, Sidebar). */
@@ -68,14 +63,19 @@ function TreeRow({
 }) {
 	const open = expanded.has(node.path);
 	const current = node.path === currentPath;
-	const Icon = node.kind === "folder" ? FolderIcon : FileTextIcon;
+	// A folder or a page with pages inside keeps its chevron in view, so the
+	// tree reads without an icon on every row.
+	const branch = node.kind === "folder" || node.children.length > 0;
+	const emoji = node.icon && !node.icon.includes("/") ? node.icon : null;
 	return (
 		<li>
 			<div
 				className={cn(
-					"group/row flex items-center gap-1 rounded-md pr-1 text-sm hover:bg-sidebar-accent has-[:focus-visible]:bg-sidebar-accent",
+					"group/row flex items-center gap-2 rounded-md pr-1 text-sm hover:bg-sidebar-accent hover:text-foreground has-[:focus-visible]:bg-sidebar-accent has-[:focus-visible]:text-foreground",
 					touch ? "h-9" : "h-7",
-					current && "bg-sidebar-accent font-medium"
+					current
+						? "bg-sidebar-accent font-medium text-foreground"
+						: "text-muted-foreground"
 				)}
 				style={{ paddingLeft: 4 + depth * 12 }}
 			>
@@ -83,11 +83,15 @@ function TreeRow({
 					aria-expanded={open}
 					aria-label={open ? `Collapse ${node.title}` : `Expand ${node.title}`}
 					className={cn(
-						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
+						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
 						// Phones: the 20 px button keeps its place and takes a 36 px tap area.
 						touch && "relative after:absolute after:-inset-2",
-						!(open || touch) &&
-							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
+						// A page with nothing inside shows no chevron: on hover only with
+						// a pointer, and not at all on touch, where it would open nothing.
+						!(branch || open) &&
+							(touch
+								? "invisible"
+								: "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100")
 					)}
 					onClick={() => onToggle(node.path)}
 					type="button"
@@ -100,25 +104,21 @@ function TreeRow({
 					/>
 				</button>
 				<button
-					className="flex h-full min-w-0 flex-1 items-center gap-2 text-left outline-none"
+					className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
 					onClick={() =>
 						node.kind === "page" ? onOpen(node) : onToggle(node.path)
 					}
 					type="button"
 				>
-					<span className="flex size-5 shrink-0 items-center justify-center">
-						{node.icon && !node.icon.includes("/") ? (
-							<span className="text-base leading-none">{node.icon}</span>
-						) : (
-							<Icon className="size-4 text-muted-foreground" />
-						)}
-					</span>
+					{emoji ? (
+						<span className="shrink-0 text-sm leading-none">{emoji}</span>
+					) : null}
 					<span className="truncate">{node.title}</span>
 				</button>
 				<button
 					aria-label={`New page in ${node.title}`}
 					className={cn(
-						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
+						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
 						touch && "relative after:absolute after:-inset-2",
 						!touch &&
 							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
@@ -152,7 +152,7 @@ function TreeRow({
 						"m-0 flex items-center text-muted-foreground text-xs",
 						touch ? "h-9" : "h-7"
 					)}
-					style={{ paddingLeft: 4 + (depth + 1) * 12 + 24 }}
+					style={{ paddingLeft: 4 + (depth + 1) * 12 + 28 }}
 				>
 					No pages inside
 				</p>

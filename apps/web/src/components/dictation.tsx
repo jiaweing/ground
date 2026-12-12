@@ -48,8 +48,10 @@ export function DictateButton() {
 			aria-label={label}
 			aria-pressed={recording}
 			className={cn(
-				"flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:bg-accent md:size-7",
-				recording && "text-destructive"
+				"flex size-9 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:bg-accent md:size-7",
+				recording
+					? "text-destructive"
+					: "text-muted-foreground/70 hover:text-foreground focus-visible:text-foreground"
 			)}
 			onClick={() => toggleDictation(recording)}
 			title={label}

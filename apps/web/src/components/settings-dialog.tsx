@@ -328,7 +328,7 @@ function StylePreview({ style }: { style: SidebarStyle }) {
 		>
 			{style === "standard" ? (
 				<>
-					<span className="w-[42px] shrink-0 bg-muted">{lines}</span>
+					<span className="w-[42px] shrink-0">{lines}</span>
 					<span className="flex-1">{page}</span>
 				</>
 			) : null}

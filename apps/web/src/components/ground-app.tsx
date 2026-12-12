@@ -5,13 +5,13 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuShortcut,
 	DropdownMenuTrigger,
 } from "@ground/ui/components/dropdown-menu";
 import { cn } from "@ground/ui/lib/utils";
 import {
+	ChevronDownIcon,
 	DownloadIcon,
-	FileTextIcon,
-	FolderIcon,
 	FolderOpenIcon,
 	MenuIcon,
 	MoreHorizontalIcon,
@@ -232,7 +232,10 @@ const asideClass = (
 	peek: boolean
 ): string =>
 	cn(
-		"relative hidden w-[var(--sidebar-width)] shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex",
+		"relative hidden w-[var(--sidebar-width)] shrink-0 flex-col text-sidebar-foreground md:flex",
+		// Standard shares the page's surface; a card (Floating, peek) and the
+		// Inset window take the sidebar fill.
+		style === "standard" && !hidden ? "bg-background" : "bg-sidebar",
 		(style === "floating" || hidden) &&
 			"md:overflow-hidden md:rounded-xl md:shadow-md md:ring-1 md:ring-foreground/10",
 		style === "floating" && !hidden && "md:my-2 md:ml-2",
@@ -483,70 +486,35 @@ export function GroundApp() {
 	}
 
 	const sidebarTop = (touch: boolean) => (
-		<div className="flex flex-col gap-px p-2">
-			<div
-				className={cn(
-					"group/top flex items-center gap-2 px-2 font-medium text-sm",
-					touch ? "h-9" : "h-7 pr-1"
-				)}
-			>
-				<GroundMark className="size-5 shrink-0" />
-				<span className="truncate">
-					{workspace.local ? workspace.label : "Ground"}
-				</span>
-				{touch ? null : (
-					<button
-						aria-label={sidebarHidden ? "Keep sidebar open" : "Hide sidebar"}
-						className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent focus-visible:opacity-100 group-hover/top:opacity-100"
-						onClick={toggleSidebar}
-						title={`${sidebarHidden ? "Keep sidebar open" : "Hide sidebar"} (${sidebarShortcut()})`}
-						type="button"
-					>
-						{sidebarHidden ? (
-							<PanelLeftOpenIcon className="size-4" />
-						) : (
-							<PanelLeftCloseIcon className="size-4" />
-						)}
-					</button>
-				)}
-			</div>
-			<SidebarButton
-				icon={<SearchIcon />}
-				onClick={() => {
-					setDrawer(false);
-					setPalette(true);
-				}}
-				shortcut={paletteShortcut()}
-				touch={touch}
-			>
-				Search
-			</SidebarButton>
-			<SidebarButton
-				icon={<SettingsIcon />}
-				onClick={() => {
-					setDrawer(false);
-					setSettings(true);
-				}}
-				shortcut={settingsShortcut()}
-				touch={touch}
-			>
-				Settings
-			</SidebarButton>
-			<SidebarButton
-				icon={<PlusIcon />}
-				onClick={() => newPage(null)}
-				touch={touch}
-			>
-				New page
-			</SidebarButton>
-		</div>
+		<SidebarHeader
+			hidden={sidebarHidden}
+			name={workspace.local ? workspace.label : "Ground"}
+			onExport={() => {
+				setDrawer(false);
+				setExporting("workspace");
+			}}
+			onImport={() => {
+				setDrawer(false);
+				setImporting(true);
+			}}
+			onNewPage={() => newPage(null)}
+			onOpenFolder={folderSupport ? pickFolder : null}
+			onSearch={() => {
+				setDrawer(false);
+				setPalette(true);
+			}}
+			onSettings={() => {
+				setDrawer(false);
+				setSettings(true);
+			}}
+			onToggle={toggleSidebar}
+			otherFolder={workspace.local}
+			touch={touch}
+		/>
 	);
 
 	const sidebarTree = (touch: boolean) => (
 		<div className="px-2 pb-2">
-			<p className="m-0 flex h-6 items-center px-2 font-medium text-muted-foreground text-xs">
-				Pages
-			</p>
 			{tree.length > 0 ? (
 				<PageTree
 					currentPath={currentPath}
@@ -558,25 +526,17 @@ export function GroundApp() {
 					touch={touch}
 				/>
 			) : (
-				<SidebarButton muted onClick={() => newPage(null)} touch={touch}>
-					New page
-				</SidebarButton>
+				<p
+					className={cn(
+						"m-0 flex items-center pl-8 text-[13px] text-muted-foreground/70",
+						touch ? "h-9" : "h-7"
+					)}
+				>
+					No pages yet
+				</p>
 			)}
 		</div>
 	);
-
-	const sidebarBottom = (touch: boolean) =>
-		folderSupport ? (
-			<div className="p-2">
-				<SidebarButton
-					icon={<FolderOpenIcon />}
-					onClick={pickFolder}
-					touch={touch}
-				>
-					{workspace.local ? "Open another folder" : "Open a Markdown folder"}
-				</SidebarButton>
-			</div>
-		) : null;
 
 	return (
 		<div
@@ -602,7 +562,6 @@ export function GroundApp() {
 				<div className="min-h-0 flex-1 overflow-y-auto">
 					{sidebarTree(false)}
 				</div>
-				{sidebarBottom(false)}
 				{sidebarHidden ? null : (
 					<div
 						aria-hidden="true"
@@ -615,7 +574,6 @@ export function GroundApp() {
 				)}
 			</aside>
 			<Drawer
-				footer={sidebarBottom(true)}
 				header={sidebarTop(true)}
 				label="Pages"
 				onClose={() => setDrawer(false)}
@@ -630,16 +588,16 @@ export function GroundApp() {
 				<header className="flex h-11 shrink-0 items-center gap-1 px-2 md:px-3">
 					<button
 						aria-label="Open pages"
-						className="flex size-9 items-center justify-center rounded-md hover:bg-accent md:hidden"
+						className={cn(BAR_BUTTON, "md:hidden")}
 						onClick={() => setDrawer(true)}
 						type="button"
 					>
-						<MenuIcon className="size-5" />
+						<MenuIcon className="size-4" />
 					</button>
 					{sidebarHidden ? (
 						<button
 							aria-label="Show sidebar"
-							className="hidden size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent md:flex"
+							className={cn(BAR_BUTTON, "max-md:hidden")}
 							onClick={toggleSidebar}
 							title={`Show sidebar (${sidebarShortcut()})`}
 							type="button"
@@ -649,7 +607,7 @@ export function GroundApp() {
 					) : null}
 					<nav
 						aria-label="Breadcrumb"
-						className="flex min-w-0 flex-1 items-center gap-1 text-sm"
+						className="flex min-w-0 flex-1 items-center gap-0.5 text-[13px] text-muted-foreground"
 					>
 						{trail.map((node, index) => (
 							<span
@@ -660,12 +618,10 @@ export function GroundApp() {
 								key={node.path}
 							>
 								{index > 0 ? (
-									<span className="hidden text-muted-foreground md:inline">
-										/
-									</span>
+									<span className="hidden opacity-50 md:inline">/</span>
 								) : null}
 								<button
-									className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 hover:bg-accent disabled:hover:bg-transparent"
+									className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
 									disabled={node.kind !== "page"}
 									onClick={() => open(node.path)}
 									type="button"
@@ -775,43 +731,113 @@ export function GroundApp() {
 	);
 }
 
-function SidebarButton({
-	children,
-	icon,
-	muted,
-	onClick,
-	shortcut,
+/** Icon buttons in the top bar: dim until the pointer or the keyboard is on them. */
+const BAR_BUTTON =
+	"flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:size-7";
+
+/**
+ * The top of the sidebar: the workspace name, which opens the workspace menu,
+ * then Search and New page as icon buttons. Everything else lives in the menu.
+ */
+function SidebarHeader({
+	hidden,
+	name,
+	onExport,
+	onImport,
+	onNewPage,
+	onOpenFolder,
+	onSearch,
+	onSettings,
+	onToggle,
+	otherFolder,
 	touch,
 }: {
-	children: ReactNode;
-	icon?: ReactNode;
-	muted?: boolean;
-	onClick: () => void;
-	shortcut?: string;
+	hidden: boolean;
+	name: string;
+	onExport: () => void;
+	onImport: () => void;
+	onNewPage: () => void;
+	/** Null where the browser cannot open a folder. */
+	onOpenFolder: (() => void) | null;
+	onSearch: () => void;
+	onSettings: () => void;
+	onToggle: () => void;
+	otherFolder: boolean;
 	touch: boolean;
 }) {
+	const button = cn(
+		"flex shrink-0 items-center justify-center rounded-md text-muted-foreground/70 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground",
+		touch ? "size-9" : "size-7"
+	);
 	return (
-		<button
-			className={cn(
-				"group flex w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent [&_svg]:size-4 [&_svg]:text-muted-foreground",
-				touch ? "h-9" : "h-7",
-				muted && "text-muted-foreground"
-			)}
-			onClick={onClick}
-			type="button"
-		>
-			{icon ? (
-				<span className="flex size-5 shrink-0 items-center justify-center">
-					{icon}
-				</span>
-			) : null}
-			{children}
-			{shortcut && !touch ? (
-				<span className="ml-auto text-muted-foreground text-xs opacity-0 group-hover:opacity-100">
-					{shortcut}
-				</span>
-			) : null}
-		</button>
+		<div className="flex items-center p-2">
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					className={cn(
+						"flex min-w-0 items-center gap-2 rounded-md pr-1.5 pl-1 font-medium text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[popup-open]:bg-sidebar-accent",
+						touch ? "h-9" : "h-7"
+					)}
+				>
+					<GroundMark className="size-5 shrink-0" />
+					<span className="truncate">{name}</span>
+					<ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground/70" />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start" className="w-56">
+					<DropdownMenuItem onClick={onSettings}>
+						<SettingsIcon />
+						Settings
+						{touch ? null : (
+							<DropdownMenuShortcut className="tracking-normal">
+								{settingsShortcut()}
+							</DropdownMenuShortcut>
+						)}
+					</DropdownMenuItem>
+					{onOpenFolder ? (
+						<DropdownMenuItem onClick={onOpenFolder}>
+							<FolderOpenIcon />
+							{otherFolder ? "Open another folder" : "Open a Markdown folder"}
+						</DropdownMenuItem>
+					) : null}
+					<DropdownMenuItem onClick={onImport}>
+						<UploadIcon />
+						Import Markdown
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={onExport}>
+						<DownloadIcon />
+						Export workspace
+					</DropdownMenuItem>
+					{touch ? null : (
+						<DropdownMenuItem onClick={onToggle}>
+							{hidden ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
+							{hidden ? "Keep sidebar open" : "Hide sidebar"}
+							<DropdownMenuShortcut className="tracking-normal">
+								{sidebarShortcut()}
+							</DropdownMenuShortcut>
+						</DropdownMenuItem>
+					)}
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<span className="ml-auto flex shrink-0 items-center">
+				<button
+					aria-label="Search"
+					className={button}
+					onClick={onSearch}
+					title={`Search (${paletteShortcut()})`}
+					type="button"
+				>
+					<SearchIcon className="size-4" />
+				</button>
+				<button
+					aria-label="New page"
+					className={button}
+					onClick={onNewPage}
+					title="New page"
+					type="button"
+				>
+					<PlusIcon className="size-4" />
+				</button>
+			</span>
+		</div>
 	);
 }
 
@@ -826,23 +852,22 @@ const SAVE_TIME = new Intl.DateTimeFormat(undefined, {
 	minute: "2-digit",
 });
 
-/** The page's icon in the breadcrumb, on screens wide enough to show the trail. */
+/** The page's own emoji in the breadcrumb, on screens wide enough to show the trail. */
 function CrumbIcon({ node }: { node: TreeNode }) {
-	const Icon = node.kind === "folder" ? FolderIcon : FileTextIcon;
+	if (!node.icon || node.icon.includes("/")) {
+		return null;
+	}
 	return (
-		<span className="hidden size-4 shrink-0 items-center justify-center md:flex">
-			{node.icon && !node.icon.includes("/") ? (
-				<span className="text-sm leading-none">{node.icon}</span>
-			) : (
-				<Icon className="size-4 text-muted-foreground" />
-			)}
+		<span className="hidden shrink-0 text-sm leading-none md:inline">
+			{node.icon}
 		</span>
 	);
 }
 
 const SAVE_DOT: Record<SaveState, string> = {
 	error: "bg-destructive",
-	saved: "bg-brand",
+	// Saved is the resting state, so it takes no colour.
+	saved: "bg-muted-foreground/40",
 	saving: "bg-page-yellow",
 };
 
@@ -877,10 +902,7 @@ function TopBarActions({
 			{dictate ? <DictateButton /> : null}
 			<SaveDot className="hidden md:flex" savedAt={savedAt} state={state} />
 			<DropdownMenu>
-				<DropdownMenuTrigger
-					aria-label="Page actions"
-					className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:bg-accent md:size-7"
-				>
+				<DropdownMenuTrigger aria-label="Page actions" className={BAR_BUTTON}>
 					<MoreHorizontalIcon className="size-4" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-44">
@@ -964,10 +986,9 @@ function FirstRun({
 }) {
 	return (
 		<div className="flex min-h-full items-center justify-center px-5 py-10">
-			<div className="flex w-full max-w-[400px] flex-col items-center gap-4 text-center">
-				<GroundMark className="size-12" />
-				<h1 className="font-semibold text-2xl">Start your workspace</h1>
-				<div className="flex w-full flex-col gap-2">
+			<div className="flex w-full max-w-[280px] flex-col gap-3">
+				<GroundMark className="ml-2 size-8" />
+				<div className="flex flex-col gap-px">
 					<FirstRunRow icon={<PlusIcon />} onClick={onNewPage}>
 						New page
 					</FirstRunRow>
@@ -980,7 +1001,7 @@ function FirstRun({
 						Import Markdown
 					</FirstRunRow>
 				</div>
-				<p className="m-0 text-[13px] text-muted-foreground">
+				<p className="m-0 px-2 text-[13px] text-muted-foreground/70">
 					Saved as Markdown in {label}
 				</p>
 			</div>
@@ -999,7 +1020,7 @@ function FirstRunRow({
 }) {
 	return (
 		<button
-			className="flex h-12 w-full items-center gap-3 rounded-md bg-muted px-4 text-left font-medium text-sm hover:bg-accent [&_svg]:size-4"
+			className="flex h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-muted-foreground text-sm outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:h-9 [&_svg]:size-4"
 			onClick={onClick}
 			type="button"
 		>

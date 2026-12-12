@@ -36,7 +36,7 @@
 	--sidebar-foreground: oklch(0.145 0 0);
 	--sidebar-primary: oklch(0.205 0 0);
 	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.97 0 0);
+	--sidebar-accent: oklch(0 0 0 / 5%);
 	--sidebar-accent-foreground: oklch(0.205 0 0);
 	--sidebar-border: oklch(0.922 0 0);
 	--sidebar-ring: oklch(0.708 0 0);
@@ -102,7 +102,7 @@
 	--sidebar-foreground: oklch(0.985 0 0);
 	--sidebar-primary: oklch(0.488 0.243 264.376);
 	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.269 0 0);
+	--sidebar-accent: oklch(1 0 0 / 8%);
 	--sidebar-accent-foreground: oklch(0.985 0 0);
 	--sidebar-border: oklch(1 0 0 / 10%);
 	--sidebar-ring: oklch(0.556 0 0);
@@ -193,12 +193,40 @@
 
 @layer base {
 	* {
-		/* Thin and quiet (docs/design/app-ui.md): a thumb only, no track, so no
-		   surface gets a grey rail. */
-		scrollbar-color: color-mix(in oklab, var(--foreground) 20%, transparent)
-			transparent;
+		/* Out of sight at rest (docs/design/app-ui.md): a thin thumb with no
+		   track, shown only while the pointer is over its scroll area. */
+		scrollbar-color: transparent transparent;
 		scrollbar-width: thin;
 		@apply border-border outline-ring/50;
+	}
+	*:hover {
+		scrollbar-color: color-mix(in oklab, var(--foreground) 20%, transparent)
+			transparent;
+	}
+	/* Chromium and WebKit draw the thumb as a 4 px pill with no arrow buttons. */
+	@supports selector(::-webkit-scrollbar) {
+		*,
+		*:hover {
+			scrollbar-color: auto;
+			scrollbar-width: auto;
+		}
+		::-webkit-scrollbar {
+			width: 10px;
+			height: 10px;
+		}
+		::-webkit-scrollbar-track,
+		::-webkit-scrollbar-corner {
+			background: transparent;
+		}
+		::-webkit-scrollbar-thumb {
+			background-color: transparent;
+			background-clip: content-box;
+			border: 3px solid transparent;
+			border-radius: 9999px;
+		}
+		*:hover::-webkit-scrollbar-thumb {
+			background-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+		}
 	}
 	body {
 		@apply font-sans bg-background text-foreground;

@@ -101,6 +101,11 @@ async function shoot(scene: Scene, variant: Variant): Promise<void> {
 		failures += 1;
 		process.stdout.write(`shot ${shotName} FAILED ${String(error)}
 `);
+		// The screen at the moment of failure says more than the timeout does.
+		const png = await page.screenshot().catch(() => null);
+		if (png) {
+			emit(`${shotName}-FAILED`, png);
+		}
 	} finally {
 		await context.close();
 	}
@@ -108,7 +113,9 @@ async function shoot(scene: Scene, variant: Variant): Promise<void> {
 
 // One browser context at a time keeps memory flat on the build VM.
 const jobs = selected.flatMap((scene) =>
-	VARIANTS.map((variant) => () => shoot(scene, variant))
+	VARIANTS.filter(
+		(variant) => !scene.only || (scene.only === "phone") === variant.mobile
+	).map((variant) => () => shoot(scene, variant))
 );
 await jobs.reduce<Promise<void>>(
 	(previous, job) => previous.then(job),

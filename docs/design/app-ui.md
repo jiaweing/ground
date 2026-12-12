@@ -4,13 +4,14 @@ The spec the app builds to. Goal: feels like Notion, loads like a local app. Con
 
 ## Ground rules
 
+- **One surface, dim chrome.** The sidebar, the top bar and the page share `--background` in the Standard style, so the window reads as one sheet. Chrome is glyphs and muted text with no fill at rest: icon buttons sit at `--muted-foreground` 70% and sidebar rows at `--muted-foreground`, and both go to `--foreground` on hover, focus or when current. The page is the only thing at full contrast. Colour belongs to content and to states that need attention (saving, an error, recording), never to resting chrome.
 - **Fills, not borders.** Separate areas with background fills and spacing. No `border-r` on the sidebar, no dividers between settings rows. Borders are allowed only on inputs and on blocks the user inserts (divider, table).
 - **No blur, no glow, no gradients** in the app chrome. One shadow level (`shadow-md`) for popovers, menus, dialogs, drawers and sheets. Nothing else floats.
 - **Fast motion.** Hover and fill changes 100 ms. Popovers, drawer and dialogs 150 ms ease-out, opacity plus 4 px slide. No text entrance animations. Page switches are instant from the local store: no spinner, no skeleton unless a load passes 150 ms.
 - **Only what works.** A menu item, settings section or sidebar row appears only when its feature runs end to end. No "soon", no disabled teasers, no sample pages.
 - **Keyboard focus.** Rows in the sidebar, menus and the palette, and icon buttons (top bar, dialog close and back), show focus as their hover fill, never an outline box. Inputs and labelled buttons keep the ring.
 - **Copy.** Sentence case. Labels say the action ("New page", "Move to trash"). No helper text that restates the label.
-- **Scrollbars.** Thin and quiet everywhere: `scrollbar-width: thin`, thumb `--foreground` at 20%, no track fill. Set once in `globals.css`; no surface shows the stock grey rail. From `md` up, the page scroll area reserves its scrollbar space on both sides (`scrollbar-gutter: stable both-edges`), so the column stays centred and does not jump when a page grows past the window. Below `md` it reserves nothing, so the 20 px phone padding stays 20 px.
+- **Scrollbars.** Invisible at rest. While the pointer is over a scroll area its thumb shows as a 4 px pill, `--foreground` at 20%, with no track and no arrow buttons (Firefox: `scrollbar-width: thin` with the same colour). Set once in `globals.css`; no surface shows the stock grey rail. From `md` up, the page scroll area reserves its scrollbar space on both sides (`scrollbar-gutter: stable both-edges`), so the column stays centred and does not jump when a page grows past the window. Below `md` it reserves nothing, so the 20 px phone padding stays 20 px.
 
 ## Type
 
@@ -43,8 +44,8 @@ Keep every existing token in `globals.css` for light and dark. Map the app to th
 | Part | Token |
 |---|---|
 | Page canvas | `--background` |
-| Sidebar fill | `--sidebar` (light 0.985, dark 0.205, so it reads as a panel with no border) |
-| Row hover / active row | `--sidebar-accent` |
+| Sidebar fill | `--background` in the Standard style. `--sidebar` (light 0.985, dark 0.205) only where the sidebar is a card or a frame: Inset, Floating, the hidden-sidebar peek and the Settings dialog |
+| Row hover / active row | `--sidebar-accent`, an alpha fill (black 5% in light, white 8% in dark) so it reads the same on `--background` and on `--sidebar` |
 | Menus, palette, dialogs | `--popover` + `shadow-md` |
 | Menu item hover | `--accent` |
 | Secondary text, placeholders | `--muted-foreground` (placeholder at 60% opacity) |
@@ -91,50 +92,46 @@ Add the brand and page colours below. Hues come from the banner and icon: green 
 }
 ```
 
-Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: checked to-dos, the synced dot, the drop target fill at 12%, and the first-run icon. Primary buttons stay ink.
+Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: checked to-dos, the drop target fill at 12%, progress bars and the "online" and "in use" dots in Settings. Primary buttons stay ink.
 
 ## Desktop layout (1440)
 
 ```
 +--------------------+--------------------------------------------------------------+
-| [G] Workspace   v  | Parent / Page title                    synced *   [*]  [...] |  44 px top bar
-| Search      Ctrl K |                                                              |
-| Settings           | ############### cover (optional) ######################### |
-| New page    Ctrl N |                                                              |
-|                    |          [icon]                                              |
-| Favorites          |          Page title                                          |
-|   > Roadmap        |                                                              |
-| Pages              |          Body text in a 720 px column ...                    |
-|   > Notes          |                                                              |
-|     v Projects     |                                                              |
-|         Launch     |                                                              |
-|                    |                                                              |
-| Import             |                                                              |
-| Trash              |                                                              |
-+--------------------+--------------------------------------------------------------+
-  248 px, --sidebar     --background
+| [G] Workspace v o + | Parent / Page title                       .   [mic]   [...] |  44 px top bar
+|   Notes             |                                                              |
+| v Projects          | ############### cover (optional) ######################### |
+|     Launch          |                                                              |
+|   Roadmap           |          [icon]                                              |
+|                     |          Page title                                          |
+|                     |                                                              |
+|                     |          Body text in a 720 px column ...                    |
+|                     |                                                              |
++---------------------+--------------------------------------------------------------+
+  248 px, --background   --background     (o = Search, + = New page, . = save dot)
 ```
 
 ## Sidebar
 
 - **Width** 248 px, drag the edge to resize between 200 and 400 px, remembered per device. The drag handle is the last 6 px of the sidebar and takes `--foreground` at 10% on hover and while dragging.
-- **Hide.** `Ctrl+\` hides it, and so does a 20 px button that shows at the right of the workspace row on hover. Hidden, the page takes the full width, a 28 px "Show sidebar" button sits first in the top bar, and moving the pointer to the left edge slides the sidebar in over the page as a floating card (8 px gap, `rounded-xl`, `shadow-md`, 150 ms); it slides away when the pointer leaves. Hidden or shown is remembered per device.
-- **Rows** 28 px tall, `px-2`, `gap-2`, `rounded-md`, 14 px text. Icon slot 20 px (the page emoji, or a `FileText` lucide icon at 16 px in `--muted-foreground` when no emoji is set). Hover: `--sidebar-accent`. Current page: `--sidebar-accent` plus weight 500.
-- **Top block** in this order: workspace row (icon, name, chevron opens workspace menu), Search (`Ctrl K`), Settings, New page (`Ctrl N`). Shortcuts show right-aligned in 12 px muted text, on hover only.
+- **Hide.** `Ctrl+\` hides it, and so does "Hide sidebar" in the workspace menu. Hidden, the page takes the full width, a 28 px "Show sidebar" button sits first in the top bar, and moving the pointer to the left edge slides the sidebar in over the page as a floating card (8 px gap, `rounded-xl`, `shadow-md`, 150 ms); it slides away when the pointer leaves. Hidden or shown is remembered per device.
+- **Rows** 28 px tall, `gap-2`, `rounded-md`, 14 px text in `--muted-foreground`. Text only: no default page or folder icon; the page emoji shows before the title only when one is set. Hover: `--sidebar-accent` and `--foreground` text. Current page: `--sidebar-accent`, `--foreground` text, weight 500.
+- **Header**, one 44 px line and the only fixed part of the sidebar: the workspace button (the mark at 20 px, the name in 14 px weight 500, a 14 px chevron) and, at the right, two 28 px icon buttons, Search and New page, with the shortcut in the tooltip. There are no labelled Search, Settings or New page rows.
+- **Workspace menu**, 224 px, opened by the workspace button: Settings (`Ctrl ,`), Open a Markdown folder (where the browser can), Import Markdown, Export workspace, and Hide sidebar (`Ctrl \`, desktop only). Trash and Import from Notion join it once each works.
 - **Favorites** section shows only when at least one page is starred. Starring is from the page top bar or the row menu.
-- **Pages tree.** Each level indents 12 px. A 20 px chevron toggle sits left of the icon and is visible on row hover or when expanded. An expanded page with no children shows one muted 12 px row "No pages inside". Row hover reveals two 20 px buttons at the right: `...` (rename, duplicate, add to favorites, copy link, move to, move to trash) and `+` (new subpage). Expand state is remembered.
-- **Section headers** (Favorites, Pages) 12 px, weight 500, muted, 24 px tall, click to collapse.
+- **Pages tree.** Each level indents 12 px. A 20 px chevron toggle sits left of the title. A folder, or a page with pages inside, always shows it, so the tree reads without icons; on any other row it shows on hover. An expanded page with no children shows one muted 12 px row "No pages inside". Row hover reveals two 20 px buttons at the right: `...` (rename, duplicate, add to favorites, copy link, move to, move to trash) and `+` (new subpage). Expand state is remembered.
+- **Section headers** 12 px, weight 500, muted, 24 px tall, click to collapse. They show only when there is more than one section: with no favorites the tree has no "Pages" label.
 - **Drag and drop.** Dragging a row shows a 2 px `--drop-line` between rows to reorder, or fills the target row with `--brand` at 12% to nest. Auto-expand a collapsed row after 600 ms hover.
-- **Bottom block:** Import (opens the Notion import flow, only once import works) and Trash.
+- **No bottom block.** Nothing is pinned to the foot of the sidebar; folder, import, export and Trash live in the workspace menu.
 - **Style**, picked in Settings > General (desktop only; phones always use the drawer):
-  - **Standard.** The sidebar sits flush on `--sidebar`, the page on `--background`.
+  - **Standard.** One surface: the sidebar and the page both sit on `--background`, with no line and no fill between them.
   - **Inset.** The whole window is `--sidebar`; the page column floats 8 px from the top, right and bottom as a `rounded-xl` card on `--background` with `shadow-sm` and `ring-1 ring-foreground/10`.
   - **Floating.** The window is `--background`; the sidebar floats 8 px from the top, left and bottom as a `rounded-xl` card on `--sidebar` with `shadow-md` and `ring-1 ring-foreground/10`.
-- **Trash** opens a popover anchored to its row, 360 px wide, 420 px max height: a filter input, then rows of title, parent path in 12 px muted, and two icon buttons: restore and delete forever. Delete forever asks once in a small confirm dialog. Empty trash shows one muted line: "Trash is empty".
+- **Trash** opens from the workspace menu as a popover under the workspace button, 360 px wide, 420 px max height: a filter input, then rows of title, parent path in 12 px muted, and two icon buttons: restore and delete forever. Delete forever asks once in a small confirm dialog. Empty trash shows one muted line: "Trash is empty".
 
 ## Top bar
 
-44 px, `--background`, no border. Left: breadcrumb of page icons and titles, each a link, truncating the middle items first. Right: Dictate (a microphone icon button, `--destructive` while recording; see Dictation), sync status (a 6 px dot, `--brand` when synced, `--page-yellow` while saving, `--destructive` on error, with a tooltip that says the state and last save time), favorite star, `...` page menu (full width, small text, copy link, export page as Markdown, move to trash). The bar stays fixed on every screen size, so the menu button and the save state are always in reach. The light or dark switch lives in Settings and the command palette, not in the bar.
+44 px, `--background`, no border. Left: breadcrumb of page titles in 13 px `--muted-foreground`, each a link that goes to `--foreground` on hover, truncating the middle items first; a page emoji shows before its title only when one is set. Right, all 28 px icon buttons at `--muted-foreground` 70%: Dictate (a microphone, `--destructive` while recording; see Dictation), sync status (a 6 px dot, `--muted-foreground` at 40% when saved, `--page-yellow` while saving, `--destructive` on error, with a tooltip that says the state and last save time), favorite star, `...` page menu (full width, small text, copy link, export page as Markdown, move to trash). The bar stays fixed on every screen size, so the menu button and the save state are always in reach. The light or dark switch lives in Settings and the command palette, not in the bar.
 
 ## Page header
 
@@ -169,7 +166,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 
 ## Command palette
 
-- `Ctrl K` (Cmd K on macOS) and the sidebar Search row. Dialog 640 px wide, 12vh from the top, max 480 px tall, `rounded-lg`, `shadow-md`, the page dims under `--foreground` at 20% (dark 50%), no blur.
+- `Ctrl K` (Cmd K on macOS) and the Search button in the sidebar header. Dialog 640 px wide, 12vh from the top, max 480 px tall, `rounded-lg`, `shadow-md`, the page dims under `--foreground` at 20% (dark 50%), no blur.
 - Input 48 px, 16 px text, no border; the list starts directly under it on the same fill.
 - With no query: Recent pages (last 8, icon, title, parent path in 12 px muted) and Actions.
 - With a query: Pages (title matches), then Content (full-text matches with one line of context and the match in a `--page-yellow-bg` fill), then By meaning (once a search model is in use: pages close in meaning to the query, each with its title and the matching passage on one line), then Actions. Pages and Content update per keystroke from the local index, no debounce over 50 ms. By meaning waits for 3 characters and a 120 ms pause, and leaves out pages already listed above it.
@@ -187,14 +184,13 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 
 ## First run, empty workspace
 
-No sample pages and no fake content. When the workspace has no pages, the main area shows one centered block, max 400 px wide:
+No sample pages and no fake content. When the workspace has no pages, the main area shows one centered block, 280 px wide:
 
-- The Ground icon at 48 px.
-- "Start your workspace" in 24 px weight 600.
-- Action rows, 48 px tall, `--muted` fill, `rounded-md`, icon left, shortcut right: New page (`Ctrl N`), Open a Markdown folder (desktop and browsers that can open folders), Import Markdown, and Import from Notion once import works.
-- One 13 px muted line with the real folder path, for example "Saved as Markdown in D:\Notes\Ground". Clicking the path opens the folder.
+- The Ground mark at 32 px, in `--foreground`. No heading.
+- Action rows, 36 px tall (phone 44), no fill at rest, `rounded-md`, a 16 px icon and the label in 14 px `--muted-foreground`; hover takes `--accent` and `--foreground`: New page, Open a Markdown folder (desktop and browsers that can open folders), Import Markdown, and Import from Notion once import works.
+- One 13 px line in `--muted-foreground` 70% with the real folder path, for example "Saved as Markdown in D:\Notes\Ground". Clicking the path opens the folder.
 
-The sidebar shows the top block and an empty Pages section with a single muted "New page" row. Creating the first page replaces the block and focuses the title.
+The sidebar shows its header and one muted 13 px line, "No pages yet". Creating the first page replaces the block and focuses the title.
 
 ## Phone (390)
 
@@ -211,19 +207,17 @@ The sidebar shows the top block and an empty Pages section with a single muted "
 
 Drawer open:
 +--------------------------+-------+
-| [G] Workspace         v  |#######|
-| Search                   |#######|  scrim: --foreground 30%
-| Settings                 |#######|  (dark: black 50%)
-| New page                 |#######|
-| Pages                    |#######|
-|   > Notes                |#######|
-| Trash                    |#######|
+| [G] Workspace v     o  + |#######|
+|   Notes                  |#######|  scrim: --foreground 30%
+| v Projects               |#######|  (dark: black 50%)
+|     Launch               |#######|
+|   Roadmap                |#######|
 +--------------------------+-------+
   min(85vw, 320px), --sidebar
 ```
 
 - The sidebar becomes a floating left drawer (see Drawers and sheets): `min(85vw, 320px)`, opened by the menu button or a swipe from the left edge, closed by tapping the scrim, swiping left, or opening a page. 150 ms slide.
-- Drawer rows are 36 px tall for touch; row `...` and `+` buttons are always visible, not on hover.
+- Drawer rows are 36 px tall for touch, and so are the header buttons; the row `...` and `+` buttons are always visible, not on hover. A row shows its chevron only when it has pages inside. The workspace menu leaves out Hide sidebar and the shortcut hints.
 - Top bar 44 px: menu button, breadcrumb showing only the current page title (truncated), `...` menu. The sync dot is the last line of the `...` menu: the dot and "Saved at 6:59 PM", "Saving" or "Not saved" in 12 px muted. A screen with no `...` menu keeps the dot in the bar.
 - No gutter handles. Long-press a block to open the block menu; drag after the long-press to move it.
 - A 44 px toolbar sits above the keyboard while editing: `+` (slash menu), turn into, to-do, undo, hide keyboard.
@@ -361,7 +355,7 @@ A database is a page whose rows are pages. It uses the page header (cover, icon,
 
 ## Import Markdown
 
-Brings `.md` files from anywhere into the workspace. Entry points: Settings > Import and export, the palette action, and the first-run row.
+Brings `.md` files from anywhere into the workspace. Entry points: the workspace menu, Settings > Import and export, the palette action, and the first-run row.
 
 - **Dialog** 560 px wide, one step at a time.
   1. **Source.** 64 px rows on `--muted`: "Markdown files or a zip" ("Drop .md files or a zip here, or choose files"), and "A folder" ("Keeps its subfolders, images and files", only in browsers that can pick a folder). The files row is also a drop target: on drag-over it takes `--brand` at 12%. No dashed border. Under the rows, one 13 px muted line: pages land at the top of the workspace and keep their nesting, and a name already in use gets a number.
@@ -371,13 +365,13 @@ Brings `.md` files from anywhere into the workspace. Entry points: Settings > Im
 
 ## Import from Notion
 
-Entry points, all shown only once import works: the sidebar Import row, the first-run row, the palette action, and Settings > Import and export.
+Entry points, all shown only once import works: the workspace menu, the first-run row, the palette action, and Settings > Import and export.
 
 - **Dialog** 560 px wide, one step at a time.
   1. **Source.** Two 64 px rows on `--muted`: "Connect Notion" (icon, label, 13 px muted line "Paste an integration token") and "Notion export zip" ("Drop the zip here or choose a file"). The zip row is also a drop target: on drag-over it takes `--brand` at 12%. No dashed border.
   2. **Token** (Connect only). One password input, a link "Where to find the token" to the docs page, and Continue. A bad token shows Notion's error under the input in `--destructive`.
   3. **Pick.** What was found: "128 pages, 6 databases" in 14 px weight 500, then the top-level pages as a checklist, all ticked. Primary button "Import".
-  4. **Progress.** "Importing 412 of 1,280" with a 2 px `--brand` bar. The dialog can be closed; the import carries on in the background and survives a restart. While it runs, the sidebar Import row shows the same count in 12 px muted and the same bar along its bottom edge.
+  4. **Progress.** "Importing 412 of 1,280" with a 2 px `--brand` bar. The dialog can be closed; the import carries on in the background and survives a restart. While it runs, one 28 px row at the foot of the sidebar shows the same count in 12 px muted and the same bar along its bottom edge; it goes away when the import ends.
   5. **Result.** "Imported 1,280 pages and 6 databases". If anything was skipped: "3 items skipped", which expands to a list with the reason for each. One primary button: "Open imported pages".
 - Imported pages keep their nesting and land at the top level of the workspace.
 
@@ -385,7 +379,7 @@ Entry points, all shown only once import works: the sidebar Import row, the firs
 
 Since the workspace is already a folder of Markdown, export is for sharing a copy.
 
-- **Entry points.** The page `...` menu ("Export"), the palette ("Export workspace"), and Settings > Import and export.
+- **Entry points.** The page `...` menu ("Export"), the workspace menu and the palette ("Export workspace"), and Settings > Import and export.
 - **Settings > Import and export** shows the workspace first (the folder, with "Show in folder" on desktop, or "Kept in this browser"), then rows in the settings row pattern: Import Markdown (button "Import"), Export workspace (button "Export"), and Import from Notion once it works.
 - **Dialog** 440 px wide, What (This page, This page and subpages, Whole workspace, as 36 px radio rows), then "Include images and files" in the settings row pattern (a switch, on by default), then one 13 px muted line "Format: Markdown. More than one file downloads as a zip." (a Format row with Markdown and CSV joins once databases exist). Primary button "Export".
 - **Result.** In the browser the file downloads, then a toast: "Exported 214 pages". Desktop opens the system save dialog, then the same toast with a "Show in folder" action.
