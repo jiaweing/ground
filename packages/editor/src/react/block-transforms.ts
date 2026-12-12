@@ -13,7 +13,6 @@ const LIST_STYLE: Partial<Record<BlockKind, string>> = {
 };
 
 const TEXT_TYPE: Partial<Record<BlockKind, string>> = {
-	blockquote: KEYS.blockquote,
 	h1: "h1",
 	h2: "h2",
 	h3: "h3",
@@ -39,12 +38,22 @@ const table = (rows = 3, cols = 3): TElement => ({
 	type: KEYS.table,
 });
 
+const CALLOUT_PROPS = { icon: "💡", variant: "note" };
+
 const callout = (): TElement => ({
 	children: [paragraph()],
-	icon: "💡",
 	type: KEYS.callout,
-	variant: "note",
+	...CALLOUT_PROPS,
 });
+
+/** Blocks that hold paragraphs rather than text: quote and callout. */
+const CONTAINER_TYPE: Partial<Record<BlockKind, string>> = {
+	blockquote: KEYS.blockquote,
+	callout: KEYS.callout,
+};
+
+const isContainer = (node: TElement): boolean =>
+	node.type === KEYS.blockquote || node.type === KEYS.callout;
 
 /** The block the cursor is in: the lowest element that holds text. */
 const currentBlock = (editor: PlateEditor) => editor.api.block<TElement>();
@@ -94,7 +103,46 @@ const toText = (
 	editor.tf.setNodes({ type }, { at: path });
 };
 
-/** Turns the block at `path` into a text-like kind, keeping its text. */
+/** Turns a quote into a callout or back, keeping its lines. */
+const switchContainer = (
+	editor: PlateEditor,
+	node: TElement,
+	path: Path,
+	type: string
+) => {
+	if (node.type === type) {
+		return;
+	}
+	if (type === KEYS.callout) {
+		editor.tf.setNodes({ type, ...CALLOUT_PROPS }, { at: path });
+	} else {
+		editor.tf.unsetNodes(["icon", "variant", "title"], { at: path });
+		editor.tf.setNodes({ type }, { at: path });
+	}
+};
+
+/** Puts a text block in a new quote or callout, as its first line. */
+const wrapIn = (
+	editor: PlateEditor,
+	node: TElement,
+	path: Path,
+	type: string
+) => {
+	editor.tf.unsetNodes([...LIST_KEYS, KEYS.indent], { at: path });
+	if (node.type !== KEYS.p) {
+		editor.tf.setNodes({ type: KEYS.p }, { at: path });
+	}
+	editor.tf.wrapNodes(
+		{
+			children: [],
+			type,
+			...(type === KEYS.callout ? CALLOUT_PROPS : {}),
+		},
+		{ at: path }
+	);
+};
+
+/** Turns the block at `path` into another kind, keeping its text. */
 export function setBlockKind(
 	editor: PlateEditor,
 	kind: BlockKind,
@@ -106,7 +154,19 @@ export function setBlockKind(
 	}
 	const listStyle = LIST_STYLE[kind];
 	const type = TEXT_TYPE[kind];
+	const containerType = CONTAINER_TYPE[kind];
 	editor.tf.withoutNormalizing(() => {
+		if (isContainer(node)) {
+			// A quote or callout: switch between the two, or let its lines out
+			// and turn the first one.
+			if (containerType) {
+				switchContainer(editor, node, path, containerType);
+				return;
+			}
+			editor.tf.unwrapNodes({ at: path });
+			setBlockKind(editor, kind, path);
+			return;
+		}
 		if (kind === "code_block") {
 			toCodeBlock(editor, node, path);
 			return;
@@ -115,7 +175,9 @@ export function setBlockKind(
 			editor.tf.select(path);
 			toggleCodeBlock(editor);
 		}
-		if (listStyle) {
+		if (containerType) {
+			wrapIn(editor, node, path, containerType);
+		} else if (listStyle) {
 			toList(editor, node, path, kind, listStyle);
 		} else if (type) {
 			toText(editor, node, path, type);

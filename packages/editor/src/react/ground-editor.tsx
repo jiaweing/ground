@@ -104,6 +104,7 @@ import {
 	TableRowElement,
 	ToggleElement,
 } from "./elements";
+import { LeaveBlockPlugin } from "./leave-block";
 import {
 	SlashInputElement,
 	SlashMenuContext,
@@ -152,7 +153,8 @@ const SLASH: SlashMenuSource = {
 	run: insertBlockKind,
 };
 
-const plugins = [
+/** Ground's Plate plugins, exported for the headless editor tests. */
+export const plugins = [
 	H1Plugin.configure({
 		inputRules: [HeadingRules.markdown()],
 		node: { component: H1Element },
@@ -268,6 +270,8 @@ const plugins = [
 		],
 		render: { belowNodes: BlockList },
 	}),
+	// Last, so it sees Enter, Backspace and typing before the plugins above.
+	LeaveBlockPlugin,
 ];
 
 /** A page body as the editor holds it. */

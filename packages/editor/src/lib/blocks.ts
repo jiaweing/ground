@@ -109,7 +109,7 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
 		group: "Basic",
 		kind: "callout",
 		label: "Callout",
-		turnInto: false,
+		turnInto: true,
 	},
 	{
 		aliases: ["divider", "hr", "line", "separator"],

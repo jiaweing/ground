@@ -46,6 +46,7 @@ const TEXT_TYPES = new Set<string>([
 	KEYS.p,
 	...KEYS.heading,
 	KEYS.blockquote,
+	KEYS.callout,
 	KEYS.toggle,
 	KEYS.codeBlock,
 ]);

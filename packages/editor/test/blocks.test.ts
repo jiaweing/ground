@@ -42,6 +42,7 @@ describe("block catalog", () => {
 			"todo",
 			"toggle",
 			"blockquote",
+			"callout",
 			"code_block",
 		]);
 	});
