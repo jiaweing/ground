@@ -1,0 +1,24 @@
+{
+  "name": "@ground/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "ground": "./src/main.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "compile": "bun build --compile --minify ./src/main.ts --outfile dist/ground",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@ground/core": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ground/config": "workspace:*",
+    "@types/bun": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,65 @@
+---
+title: AI agents and the CLI
+description: Let Claude, Cursor or any MCP client read, search and edit your workspace, or script it with the ground command.
+---
+
+`ground` is one program that works two ways: as a command in your terminal, and as an MCP server that AI agents connect to. Both read and write the Markdown files in your workspace folder directly, so they work whether or not the app is open. The app picks up their changes when you switch back to it.
+
+## Install
+
+Download the file for your system from the [latest release](https://github.com/jiaweing/ground/releases/latest):
+
+| System | File |
+|---|---|
+| Windows | `ground-windows-x64.exe` |
+| macOS, Apple silicon | `ground-macos-arm64` |
+| macOS, Intel | `ground-macos-x64` |
+| Linux | `ground-linux-x64` or `ground-linux-arm64` |
+
+Rename it to `ground` (`ground.exe` on Windows) and put it in a folder on your `PATH`. On macOS and Linux, make it runnable:
+
+```sh
+chmod +x ground
+xattr -d com.apple.quarantine ground   # macOS only
+```
+
+## Connect an agent
+
+The MCP server gives the agent seven tools: `list_pages`, `read_page`, `search_pages`, `create_page`, `write_page`, `append_to_page` and `trash_page`. Each one works on the folder you pass with `--dir`.
+
+**Claude Code**
+
+```sh
+claude mcp add ground -- ground mcp --dir "/path/to/your/workspace"
+```
+
+**Claude Desktop, Cursor and other clients** take the same entry in their MCP settings file (`claude_desktop_config.json`, `.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "ground": {
+      "command": "ground",
+      "args": ["mcp", "--dir", "/path/to/your/workspace"]
+    }
+  }
+}
+```
+
+If the client cannot find `ground`, use its full path as `command`.
+
+## Use it from the terminal
+
+```sh
+ground pages                              # every page, in sidebar order
+ground read "Launch plan"                 # a page as Markdown
+ground search coffee                      # titles first, then text
+echo "- [ ] Tag v0.2.0" | ground new "Release checklist" --parent Projects
+ground append Inbox "Call the printer"
+ground write "Projects/Launch plan.md" < plan.md
+ground trash "Old notes"                  # moves it into .trash
+```
+
+A page is its path (`Projects/Launch plan.md`, `.md` optional) or its title when only one page has it. The workspace is `--dir`, else `$GROUND_WORKSPACE`, else the current folder.
+
+Writes keep each page's front matter (icon, id, properties) and line endings, and go through a temporary file, so a crash never leaves half a page. Paths outside the workspace and hidden folders such as `.obsidian` and `.git` are refused.
