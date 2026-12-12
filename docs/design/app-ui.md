@@ -179,7 +179,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 
 ## Settings dialog
 
-- Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-lg`. Left nav 220 px on `--sidebar` fill with 28 px rows like the sidebar; right pane `--background`, 32 px padding, content max 560 px.
+- Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-lg`, laid out like the Inset sidebar: the whole dialog is `--sidebar`, the left nav (220 px, 28 px rows like the sidebar) sits on it with no fill of its own, and the right pane is an inset `--background` card (8 px from the top, right and bottom edges, `rounded-xl`, `shadow-sm`, 1 px `--foreground` 10% ring), 32 px padding, content max 560 px.
 - Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
 - Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 600.
 - Changes save on change, no Save button. Destructive actions (remove device, reset index) use a confirm dialog with the `--destructive` button.

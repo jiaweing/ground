@@ -65,7 +65,7 @@ export function SettingsDialog({
 		SECTIONS.find((item) => item.value === section)?.label ?? "General";
 	return (
 		<Dialog
-			className="md:h-[640px] md:w-[960px] md:flex-row"
+			className="md:h-[640px] md:w-[960px] md:flex-row md:bg-sidebar"
 			description="Theme, sidebar style, search model, import and export"
 			onOpenChange={onOpenChange}
 			open={open}
@@ -73,7 +73,7 @@ export function SettingsDialog({
 		>
 			<nav
 				aria-label="Settings sections"
-				className="hidden w-[220px] shrink-0 flex-col gap-px bg-sidebar p-2 text-sidebar-foreground md:flex"
+				className="hidden w-[220px] shrink-0 flex-col gap-px p-2 text-sidebar-foreground md:flex"
 			>
 				<p className="m-0 flex h-7 items-center px-2 font-medium text-muted-foreground text-xs">
 					Settings
@@ -93,7 +93,7 @@ export function SettingsDialog({
 					</button>
 				))}
 			</nav>
-			<div className="flex min-h-0 flex-1 flex-col md:bg-background">
+			<div className="flex min-h-0 flex-1 flex-col md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:bg-background md:shadow-sm md:ring-1 md:ring-foreground/10">
 				<div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-5 md:h-14 md:pr-3 md:pl-8">
 					<h2 className="m-0 font-semibold text-base">
 						<span className="md:hidden">Settings</span>
