@@ -32,6 +32,11 @@ export type WorkerReply =
 	| { id: number; message: string; type: "error" };
 
 env.allowLocalModels = false;
+// Hugging Face refuses downloads that carry a workers.dev referrer, so model
+// files are fetched without one.
+const send = fetch.bind(globalThis);
+env.fetch = (input: string | URL, init?: RequestInit) =>
+	send(input, { ...init, referrerPolicy: "no-referrer" });
 
 type Embed = (texts: string[]) => Promise<Float32Array[]>;
 
