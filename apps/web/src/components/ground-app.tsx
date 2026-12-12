@@ -33,12 +33,22 @@ import {
 	useState,
 } from "react";
 import { CommandPalette, paletteShortcut } from "@/components/command-palette";
+import {
+	DictateButton,
+	DictationBar,
+	useCanDictate,
+} from "@/components/dictation";
 import { ExportDialog } from "@/components/export-dialog";
 import { ImportDialog } from "@/components/import-dialog";
 import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
-import { indexPage, startSearchModel, syncIndex } from "@/lib/semantic";
+import {
+	autoStartModel,
+	indexPage,
+	startSearchModel,
+	syncIndex,
+} from "@/lib/semantic";
 import { type SidebarStyle, useSidebarStyle } from "@/lib/sidebar-style";
 import {
 	canOpenFolder,
@@ -238,6 +248,7 @@ export function GroundApp() {
 	const [newPath, setNewPath] = useState<string | null>(null);
 	const [folderSupport, setFolderSupport] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
+	const dictation = useCanDictate();
 	const {
 		peek,
 		resizing,
@@ -316,6 +327,13 @@ export function GroundApp() {
 			syncIndex(workspace);
 		}
 	}, [workspace, tree]);
+
+	// First start: the Default search model downloads and indexes by itself.
+	useEffect(() => {
+		if (workspace) {
+			autoStartModel(workspace).catch(() => undefined);
+		}
+	}, [workspace]);
 
 	const onSaved = useCallback(
 		(path: string, text: string) => {
@@ -643,6 +661,7 @@ export function GroundApp() {
 							</span>
 						))}
 					</nav>
+					{current?.kind === "page" && dictation ? <DictateButton /> : null}
 					{current?.kind === "page" ? (
 						<DropdownMenu>
 							<DropdownMenuTrigger
@@ -700,6 +719,7 @@ export function GroundApp() {
 			</div>
 			<CommandPalette
 				currentPath={currentPath}
+				dictate={current?.kind === "page" && dictation}
 				onExport={() => setExporting("workspace")}
 				onImport={() => setImporting(true)}
 				onNewPage={(title) => newPage(null, title ?? undefined)}
@@ -734,6 +754,7 @@ export function GroundApp() {
 				startWith={exporting ?? "workspace"}
 				workspace={workspace}
 			/>
+			<DictationBar />
 			<ImportDialog
 				onImported={(first) => {
 					// Null right after the import (the tree refreshes behind the result),

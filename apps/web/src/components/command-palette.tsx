@@ -18,6 +18,7 @@ import {
 import {
 	DownloadIcon,
 	FileTextIcon,
+	MicIcon,
 	MoonIcon,
 	PlusIcon,
 	SettingsIcon,
@@ -26,8 +27,10 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { toggleDictation } from "@/components/dictation";
 import { settingsShortcut } from "@/components/settings-dialog";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
+import { useVoice } from "@/lib/voice";
 import { readText, type TreeNode, type Workspace } from "@/lib/workspace";
 
 const RECENT_KEY = "ground:recent";
@@ -81,6 +84,7 @@ export const paletteShortcut = (): string => (onMac() ? "⌘K" : "Ctrl K");
  */
 export function CommandPalette({
 	currentPath,
+	dictate,
 	onExport,
 	onImport,
 	onNewPage,
@@ -92,6 +96,8 @@ export function CommandPalette({
 	workspace,
 }: {
 	currentPath: string | null;
+	/** Offer Dictate: a page is open and the browser can record. */
+	dictate: boolean;
 	onExport: () => void;
 	onImport: () => void;
 	onNewPage: (title: string | null) => void;
@@ -108,6 +114,7 @@ export function CommandPalette({
 	const [recent, setRecent] = useState<string[]>([]);
 	const [meaning, setMeaning] = useState<MeaningHit[]>([]);
 	const { active: model } = useSearchModel();
+	const recording = useVoice().recordingSince !== null;
 	const pages = useMemo(() => pagesOf(tree), [tree]);
 
 	// Ctrl K (Cmd K) from anywhere, before the editor sees it.
@@ -229,6 +236,8 @@ export function CommandPalette({
 	const showSettings = offered("Open settings");
 	const showExport = offered("Export workspace");
 	const showImport = offered("Import Markdown");
+	const dictateLabel = recording ? "Stop dictation" : "Dictate";
+	const showDictate = dictate && offered(dictateLabel);
 
 	return (
 		<CommandDialog
@@ -348,6 +357,15 @@ export function CommandPalette({
 								<CommandShortcut className="hidden md:inline">
 									{settingsShortcut()}
 								</CommandShortcut>
+							</CommandItem>
+						) : null}
+						{showDictate ? (
+							<CommandItem
+								onSelect={() => run(() => toggleDictation(recording))}
+								value="action:dictate"
+							>
+								<MicIcon />
+								{dictateLabel}
 							</CommandItem>
 						) : null}
 						{showImport ? (

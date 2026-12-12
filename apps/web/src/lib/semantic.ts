@@ -36,6 +36,10 @@ export interface SearchModelState {
 }
 
 const ACTIVE_KEY = "ground:search-model";
+/** "off" once the user cancels a download: Default no longer starts by itself. */
+const AUTO_KEY = "ground:search-model-auto";
+/** The model that downloads by itself on first start. */
+const FIRST_MODEL: PresetId = "default";
 const DB_NAME = "ground-search";
 const STORE = "pages";
 /** Passages sent to the model at once: small batches keep memory flat. */
@@ -254,6 +258,8 @@ let searcherReady: Promise<unknown> | null = null;
 let loadedIndex: { key: string; pages: Map<string, StoredPage> } | null = null;
 let job: EmbedWorker | null = null;
 let syncing: Promise<void> = Promise.resolve();
+let started: Promise<void> = Promise.resolve();
+let autoTried = false;
 
 const activeSearcher = (): {
 	ready: Promise<unknown>;
@@ -377,10 +383,46 @@ export const refreshDownloaded = async (): Promise<void> => {
 };
 
 /** Starts search with the model from last time, if there was one. */
-export const startSearchModel = async (): Promise<void> => {
+export const startSearchModel = (): Promise<void> => {
 	const saved = presetById(localStorage.getItem(ACTIVE_KEY));
 	setState({ active: saved?.id ?? null });
-	await refreshDownloaded().catch(() => undefined);
+	started = refreshDownloaded().catch(() => undefined);
+	return started;
+};
+
+/** True when the browser asks to save data, or the connection is very slow. */
+const savesData = (): boolean => {
+	const { connection } = navigator as Navigator & {
+		connection?: { effectiveType?: string; saveData?: boolean };
+	};
+	return Boolean(
+		connection?.saveData || connection?.effectiveType?.endsWith("2g")
+	);
+};
+
+/**
+ * First start: downloads the Default model and indexes the workspace with it,
+ * so search by meaning works without a trip to Settings. Runs once per visit,
+ * only while no model is in use, and not after the user cancelled a download.
+ */
+export const autoStartModel = async (workspace: Workspace): Promise<void> => {
+	await started;
+	if (
+		autoTried ||
+		state.active ||
+		job ||
+		localStorage.getItem(AUTO_KEY) === "off" ||
+		savesData()
+	) {
+		return;
+	}
+	autoTried = true;
+	if (!state.downloaded.has(FIRST_MODEL)) {
+		await downloadModel(FIRST_MODEL);
+	}
+	if (state.downloaded.has(FIRST_MODEL) && !state.active && !job) {
+		await switchModel(FIRST_MODEL, workspace);
+	}
 };
 
 /** Downloads a model into the browser cache. Cancel with `cancelJob`. */
@@ -424,6 +466,7 @@ export const cancelJob = (): void => {
 	const running = job;
 	job = null;
 	running?.stop();
+	localStorage.setItem(AUTO_KEY, "off");
 	setState({ downloading: null, indexing: null });
 };
 

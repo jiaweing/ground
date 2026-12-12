@@ -37,8 +37,8 @@ export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 			<div className="flex flex-col gap-0.5">
 				<h3 className="m-0 font-medium text-sm">Search model</h3>
 				<p className="m-0 text-[13px] text-muted-foreground">
-					Finds pages by meaning in Search. Runs on this device; the model
-					downloads once.
+					Finds pages by meaning in Search. Runs on this device. Default
+					downloads by itself on first start; the others when you pick them.
 				</p>
 			</div>
 			<div className="flex flex-col gap-2">

@@ -108,5 +108,5 @@ export const presetById = (id: string | null): SearchPreset | null =>
 export const MODEL_CACHE = "transformers-cache";
 
 /** The cache key of a model file: its download URL. */
-export const fileUrl = (preset: SearchPreset, file: string): string =>
-	`https://huggingface.co/${preset.model}/resolve/main/${file}`;
+export const fileUrl = (source: { model: string }, file: string): string =>
+	`https://huggingface.co/${source.model}/resolve/main/${file}`;

@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import { type ReactNode, useState } from "react";
 import { SearchModelSection } from "@/components/search-model-section";
 import { SecondaryButton } from "@/components/secondary-button";
+import { VoiceModelSection } from "@/components/voice-model-section";
 import {
 	SIDEBAR_STYLES,
 	type SidebarStyle,
@@ -137,7 +138,10 @@ export function SettingsDialog({
 							</>
 						) : null}
 						{section === "ai" ? (
-							<SearchModelSection workspace={workspace} />
+							<>
+								<SearchModelSection workspace={workspace} />
+								<VoiceModelSection />
+							</>
 						) : null}
 						{section === "transfer" ? (
 							<>

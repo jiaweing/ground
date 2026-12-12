@@ -2,11 +2,11 @@
 import {
 	AutoModel,
 	AutoTokenizer,
-	env,
 	type FeatureExtractionPipeline,
 	pipeline,
 	type Tensor,
 } from "@huggingface/transformers";
+import { setUpModelDownloads } from "@/lib/model-hub";
 import type { Pooling } from "@/lib/search-models";
 
 /**
@@ -31,12 +31,7 @@ export type WorkerReply =
 	| { id: number; type: "done"; vectors?: Float32Array[] }
 	| { id: number; message: string; type: "error" };
 
-env.allowLocalModels = false;
-// Hugging Face refuses downloads that carry a workers.dev referrer, so model
-// files are fetched without one.
-const send = fetch.bind(globalThis);
-env.fetch = (input: string | URL, init?: RequestInit) =>
-	send(input, { ...init, referrerPolicy: "no-referrer" });
+setUpModelDownloads();
 
 type Embed = (texts: string[]) => Promise<Float32Array[]>;
 

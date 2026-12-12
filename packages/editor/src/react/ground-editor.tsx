@@ -65,10 +65,11 @@ import {
 	PlateContent,
 	usePlateEditor,
 } from "platejs/react";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { BLOCK_ITEMS } from "../lib/blocks";
+import { type DictationHandle, dictationHandle } from "../lib/dictation";
 import { BlockDraggable } from "./block-gutter";
 import { insertBlockKind } from "./block-transforms";
 import {
@@ -280,6 +281,8 @@ export type EditorValue = Value;
 export interface GroundEditorProps extends EditorLinks {
 	/** Called with the new value after each edit. */
 	onChange: (value: Value) => void;
+	/** Called once the editor is ready, with what dictation needs; returns the cleanup. */
+	onEditor?: (handle: DictationHandle) => (() => void) | undefined;
 	/** The page body, read once when the editor mounts. Remount (`key`) to load another page. */
 	value: Value;
 }
@@ -287,6 +290,7 @@ export interface GroundEditorProps extends EditorLinks {
 /** The page editor: Plate with Ground's blocks, Markdown shortcuts and styles. */
 export function GroundEditor({
 	onChange,
+	onEditor,
 	openPage,
 	resolveFile,
 	value,
@@ -300,6 +304,7 @@ export function GroundEditor({
 		() => ({ openPage, resolveFile }),
 		[openPage, resolveFile]
 	);
+	useEffect(() => onEditor?.(dictationHandle(editor)), [editor, onEditor]);
 	return (
 		<EditorLinksContext value={links}>
 			<SlashMenuContext value={SLASH}>

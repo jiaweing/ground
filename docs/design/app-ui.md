@@ -134,7 +134,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 
 ## Top bar
 
-44 px, `--background`, no border. Left: breadcrumb of page icons and titles, each a link, truncating the middle items first. Right: sync status (a 6 px dot, `--brand` when synced, `--page-yellow` while saving, `--destructive` on error, with a tooltip that says the state and last save time), favorite star, `...` page menu (full width, small text, copy link, export page as Markdown, move to trash). The bar stays fixed on every screen size, so the menu button and the save state are always in reach. The light or dark switch lives in Settings and the command palette, not in the bar.
+44 px, `--background`, no border. Left: breadcrumb of page icons and titles, each a link, truncating the middle items first. Right: Dictate (a microphone icon button, `--destructive` while recording; see Dictation), sync status (a 6 px dot, `--brand` when synced, `--page-yellow` while saving, `--destructive` on error, with a tooltip that says the state and last save time), favorite star, `...` page menu (full width, small text, copy link, export page as Markdown, move to trash). The bar stays fixed on every screen size, so the menu button and the save state are always in reach. The light or dark switch lives in Settings and the command palette, not in the bar.
 
 ## Page header
 
@@ -173,7 +173,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - Input 48 px, 16 px text, no border; the list starts directly under it on the same fill.
 - With no query: Recent pages (last 8, icon, title, parent path in 12 px muted) and Actions.
 - With a query: Pages (title matches), then Content (full-text matches with one line of context and the match in a `--page-yellow-bg` fill), then By meaning (once a search model is in use: pages close in meaning to the query, each with its title and the matching passage on one line), then Actions. Pages and Content update per keystroke from the local index, no debounce over 50 ms. By meaning waits for 3 characters and a 120 ms pause, and leaves out pages already listed above it.
-- Actions that work today only: New page, Toggle theme, Open settings, Import Markdown, Export workspace, and Import from Notion and Ask AI once each one works.
+- Actions that work today only: New page, Toggle theme, Open settings, Dictate (Stop dictation while recording, when a page is open), Import Markdown, Export workspace, and Import from Notion and Ask AI once each one works.
 - Rows 36 px, active row `--accent`. Enter opens, `Ctrl Enter` creates a page with the query as its title.
 - Add shadcn `command` to `packages/ui` for this.
 
@@ -314,6 +314,20 @@ Settings > AI. Keys go to the OS keychain and are never shown again after saving
 | In use | A 6 px `--brand` dot and "In use" |
 
 Under the list: "Rebuild index" (secondary; confirm dialog with the `--destructive` button).
+
+Default downloads by itself on first start, then indexes the workspace and goes into use, so search by meaning works without a visit here. It starts only while no model is in use, not when the browser asks to save data or the connection is 2G, and never again once the user cancels a download or an index build. The other presets download when picked.
+
+- **Voice model.** The model that writes down dictation: Whisper base, quantized (80 MB, many languages), run the same way. One row in the same style, "Whisper base" and "80 MB, many languages". Right side: "Download" when missing (it also downloads by itself the first time you dictate), "40 of 80 MB" with the progress bar and Cancel while downloading (no Cancel while a recording waits for it), then a `--brand` dot, "Downloaded" and the trash button.
+
+## Dictation
+
+Speak into the open page. The microphone in the top bar or Dictate in the command palette starts it; the same button or Stop ends it.
+
+- **Recording starts at once.** The browser asks for the microphone the first time. The voice model is never on the path: when it is missing it downloads alongside the recording, and the recording waits for it.
+- **Where the words go.** Where the caret was when recording started, with a space after a word; the spot moves along with edits made meanwhile. With no caret, a new paragraph at the end of the page (an empty last paragraph is filled instead). If the page was closed in between, the words are added to the end of its file and a toast says "Added to Trip plan". If even that fails, a toast keeps the words with a Copy button.
+- **The bar.** Fixed at the bottom centre, 44 px tall, `rounded-full`, `--popover` fill with `shadow-lg`. While recording: a pulsing 8 px `--destructive` dot, the time ("0:07"), "Voice model 12 of 80 MB" in 13 px muted while it downloads, then Stop (`--foreground` fill) and a cancel (x) icon button that throws the recording away. After Stop: a spinner and "Getting the voice model, 40 of 80 MB" until it is ready, then "Writing it down". When the model cannot load: "The voice model could not load" with Try again and Discard; the recording is kept until one is chosen.
+- Silence and sounds that are not words are left out; a recording with nothing in it shows "Nothing was heard". Leaving the page while a recording is not written down yet asks first.
+- The model leaves memory after 5 minutes without dictation and loads again from the browser cache.
 
 ## AI chat
 

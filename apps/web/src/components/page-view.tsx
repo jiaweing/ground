@@ -1,12 +1,14 @@
 "use client";
 
 import type { PageValue } from "@ground/core/model/content";
+import type { DictationHandle } from "@ground/editor/lib/dictation";
 import {
 	type EditorValue,
 	GroundEditor,
 } from "@ground/editor/react/ground-editor";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { registerDictationTarget } from "@/lib/voice";
 import {
 	fileUrl,
 	type OpenedPage,
@@ -45,6 +47,8 @@ export function PageView({
 	const [page, setPage] = useState<OpenedPage | null>(null);
 	/** Changes on each page load, so the editor remounts for a new page but not on rename. */
 	const [loads, setLoads] = useState(0);
+	/** The same count, for callbacks that outlive a render. */
+	const loaded = useRef(0);
 	const [error, setError] = useState<string | null>(null);
 	const pageRef = useRef<OpenedPage | null>(null);
 	const value = useRef<PageValue | null>(null);
@@ -97,6 +101,7 @@ export function PageView({
 				value.current = opened.file.value;
 				lastText.current = opened.text;
 				setPage(opened);
+				loaded.current += 1;
 				setLoads((count) => count + 1);
 			},
 			() => {
@@ -131,6 +136,7 @@ export function PageView({
 				value.current = opened.file.value;
 				lastText.current = opened.text;
 				setPage(opened);
+				loaded.current += 1;
 				setLoads((count) => count + 1);
 			}
 		};
@@ -148,6 +154,20 @@ export function PageView({
 			save();
 		},
 		[save]
+	);
+
+	// Dictation puts its words into this editor while it shows its page.
+	const onEditor = useCallback(
+		(handle: DictationHandle) => {
+			const mine = loaded.current;
+			return registerDictationTarget({
+				handle,
+				path: () =>
+					loaded.current === mine ? (pageRef.current?.path ?? null) : null,
+				workspace,
+			});
+		},
+		[workspace]
 	);
 
 	const resolveFile = useCallback(
@@ -202,6 +222,7 @@ export function PageView({
 					}
 					timer.current = setTimeout(save, SAVE_DELAY);
 				}}
+				onEditor={onEditor}
 				openPage={onOpenTitle}
 				resolveFile={resolveFile}
 				value={page.file.value as EditorValue}
