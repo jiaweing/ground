@@ -1,5 +1,6 @@
 "use client";
 
+import type { MeaningHit } from "@ground/core/text/chunks";
 import {
 	plainLines,
 	type SearchDoc,
@@ -15,20 +16,26 @@ import {
 	CommandShortcut,
 } from "@ground/ui/components/command";
 import {
+	DownloadIcon,
 	FileTextIcon,
 	MoonIcon,
 	PlusIcon,
 	SettingsIcon,
 	SunIcon,
+	UploadIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { settingsShortcut } from "@/components/settings-dialog";
+import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
 import { readText, type TreeNode, type Workspace } from "@/lib/workspace";
 
 const RECENT_KEY = "ground:recent";
 const RECENT_SHOWN = 8;
 const RECENT_KEPT = 20;
+/** Shortest query that searches by meaning; shorter ones match too loosely. */
+const MEANING_MIN = 3;
+const MEANING_DELAY = 120;
 
 interface PageEntry {
 	icon: string | null;
@@ -69,11 +76,13 @@ export const paletteShortcut = (): string => (onMac() ? "⌘K" : "Ctrl K");
 
 /**
  * Search and commands (docs/design/app-ui.md, Command palette): recent pages with no query;
- * page titles, page text and actions with one. Enter opens, Ctrl Enter makes a page named
- * after the query.
+ * page titles, page text, pages close in meaning (once a search model is in use) and
+ * actions with one. Enter opens, Ctrl Enter makes a page named after the query.
  */
 export function CommandPalette({
 	currentPath,
+	onExport,
+	onImport,
 	onNewPage,
 	onOpen,
 	onOpenChange,
@@ -83,6 +92,8 @@ export function CommandPalette({
 	workspace,
 }: {
 	currentPath: string | null;
+	onExport: () => void;
+	onImport: () => void;
 	onNewPage: (title: string | null) => void;
 	onOpen: (path: string) => void;
 	onOpenChange: (open: boolean) => void;
@@ -95,6 +106,8 @@ export function CommandPalette({
 	const [query, setQuery] = useState("");
 	const [texts, setTexts] = useState<ReadonlyMap<string, string[]>>(new Map());
 	const [recent, setRecent] = useState<string[]>([]);
+	const [meaning, setMeaning] = useState<MeaningHit[]>([]);
+	const { active: model } = useSearchModel();
 	const pages = useMemo(() => pagesOf(tree), [tree]);
 
 	// Ctrl K (Cmd K) from anywhere, before the editor sees it.
@@ -165,6 +178,40 @@ export function CommandPalette({
 	);
 	const trimmed = query.trim();
 	const result = useMemo(() => searchDocs(docs, trimmed), [docs, trimmed]);
+
+	// Start the search model as the palette opens, so the first query does not wait for it.
+	useEffect(() => {
+		if (open && model) {
+			warmSearch();
+		}
+	}, [open, model]);
+
+	// Pages close in meaning, a moment after typing stops.
+	useEffect(() => {
+		if (!(open && model) || trimmed.length < MEANING_MIN) {
+			setMeaning([]);
+			return;
+		}
+		let live = true;
+		const timer = setTimeout(() => {
+			searchByMeaning(workspace, trimmed).then(
+				(hits) => live && setMeaning(hits),
+				() => live && setMeaning([])
+			);
+		}, MEANING_DELAY);
+		return () => {
+			live = false;
+			clearTimeout(timer);
+		};
+	}, [open, model, trimmed, workspace]);
+
+	const shown = new Set([
+		...result.pages.map((hit) => hit.path),
+		...result.content.map((hit) => hit.path),
+	]);
+	const meaningHits = meaning.filter(
+		(hit) => byPath.has(hit.path) && !shown.has(hit.path)
+	);
 	const recentPages = recent
 		.map((path) => byPath.get(path))
 		.filter((page): page is PageEntry => page !== undefined)
@@ -180,6 +227,8 @@ export function CommandPalette({
 		!trimmed || label.toLowerCase().includes(trimmed.toLowerCase());
 	const showTheme = offered(themeLabel);
 	const showSettings = offered("Open settings");
+	const showExport = offered("Export workspace");
+	const showImport = offered("Import Markdown");
 
 	return (
 		<CommandDialog
@@ -246,6 +295,25 @@ export function CommandPalette({
 							))}
 						</CommandGroup>
 					) : null}
+					{meaningHits.length > 0 ? (
+						<CommandGroup heading="By meaning">
+							{meaningHits.map((hit) => (
+								<CommandItem
+									key={hit.path}
+									onSelect={() => run(() => onOpen(hit.path))}
+									value={`meaning:${hit.path}`}
+								>
+									<PageIcon icon={byPath.get(hit.path)?.icon ?? null} />
+									<span className="max-w-[40%] shrink-0 truncate">
+										{byPath.get(hit.path)?.title}
+									</span>
+									<span className="min-w-0 truncate text-[13px] text-muted-foreground">
+										{hit.text.replaceAll("\n", " ")}
+									</span>
+								</CommandItem>
+							))}
+						</CommandGroup>
+					) : null}
 					<CommandGroup heading="Actions">
 						<CommandItem
 							onSelect={() => run(() => onNewPage(trimmed || null))}
@@ -280,6 +348,18 @@ export function CommandPalette({
 								<CommandShortcut className="hidden md:inline">
 									{settingsShortcut()}
 								</CommandShortcut>
+							</CommandItem>
+						) : null}
+						{showImport ? (
+							<CommandItem onSelect={() => run(onImport)} value="action:import">
+								<UploadIcon />
+								Import Markdown
+							</CommandItem>
+						) : null}
+						{showExport ? (
+							<CommandItem onSelect={() => run(onExport)} value="action:export">
+								<DownloadIcon />
+								Export workspace
 							</CommandItem>
 						) : null}
 					</CommandGroup>

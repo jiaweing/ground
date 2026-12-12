@@ -115,6 +115,8 @@ My Notes/                      any folder; an existing Obsidian vault works as i
 
 Swap flow: pick a model, it downloads, a new vector table for that model fills in the background while search keeps using the old one, then it switches and drops the old table. Sizes and dims are confirmed against the GGUF files during the search milestone.
 
+In the browser the same four presets run through transformers.js on WebAssembly, using the models' ONNX builds from Hugging Face: EmbeddingGemma q4 without the quantized gather (195 MB, cut to 256 dims), nomic-embed-text v1.5 q8 (137 MB), bge-small-en v1.5 q8 (34 MB) and Qwen3-Embedding 0.6B q8 (614 MB). The browser keeps the files in its cache and the index in IndexedDB, so search works offline after the first download.
+
 ## Performance
 
 Speed is a feature: Ground has to feel instant where Notion's Electron app feels slow. Every number below is a gate, measured in CI, and a commit that breaks one does not land.

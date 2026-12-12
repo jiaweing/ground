@@ -170,15 +170,15 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - `Ctrl K` (Cmd K on macOS) and the sidebar Search row. Dialog 640 px wide, 12vh from the top, max 480 px tall, `rounded-lg`, `shadow-md`, the page dims under `--foreground` at 20% (dark 50%), no blur.
 - Input 48 px, 16 px text, no border; the list starts directly under it on the same fill.
 - With no query: Recent pages (last 8, icon, title, parent path in 12 px muted) and Actions.
-- With a query: Pages (title matches), then Content (full-text matches with one line of context and the match in a `--page-yellow-bg` fill), then Actions. Results update per keystroke from the local index, no debounce over 50 ms.
-- Actions that work today only: New page, Toggle theme, Open settings, and Import from Notion, Export workspace and Ask AI once each one works.
+- With a query: Pages (title matches), then Content (full-text matches with one line of context and the match in a `--page-yellow-bg` fill), then By meaning (once a search model is in use: pages close in meaning to the query, each with its title and the matching passage on one line), then Actions. Pages and Content update per keystroke from the local index, no debounce over 50 ms. By meaning waits for 3 characters and a 120 ms pause, and leaves out pages already listed above it.
+- Actions that work today only: New page, Toggle theme, Open settings, Import Markdown, Export workspace, and Import from Notion and Ask AI once each one works.
 - Rows 36 px, active row `--accent`. Enter opens, `Ctrl Enter` creates a page with the query as its title.
 - Add shadcn `command` to `packages/ui` for this.
 
 ## Settings dialog
 
 - Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-lg`. Left nav 220 px on `--sidebar` fill with 28 px rows like the sidebar; right pane `--background`, 32 px padding, content max 560 px.
-- Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
+- Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
 - Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 600.
 - Changes save on change, no Save button. Destructive actions (remove device, reset index) use a confirm dialog with the `--destructive` button.
 - Phone: a floating sheet (see Drawers and sheets). The nav is a list; tapping a section pushes it with a back button.
@@ -189,7 +189,7 @@ No sample pages and no fake content. When the workspace has no pages, the main a
 
 - The Ground icon at 48 px.
 - "Start your workspace" in 24 px weight 600.
-- Three action rows, 48 px tall, `--muted` fill, `rounded-md`, icon left, shortcut right: New page (`Ctrl N`), Import from Notion (once import works), Open a Markdown folder (desktop only).
+- Action rows, 48 px tall, `--muted` fill, `rounded-md`, icon left, shortcut right: New page (`Ctrl N`), Open a Markdown folder (desktop and browsers that can open folders), Import Markdown, and Import from Notion once import works.
 - One 13 px muted line with the real folder path, for example "Saved as Markdown in D:\Notes\Ground". Clicking the path opens the folder.
 
 The sidebar shows the top block and an empty Pages section with a single muted "New page" row. Creating the first page replaces the block and focuses the title.
@@ -301,12 +301,12 @@ Settings > AI. Keys go to the OS keychain and are never shown again after saving
   - API key: a password input. Once saved the row reads "Saved" with Replace and Remove buttons. Hidden for Ollama and llama.cpp.
   - Model: a combobox filled from the provider's model list once the key works; free text when the provider has no list.
   - Test: a secondary button. The result sits beside it: a `--brand` check and "Works", or the provider's own error text in `--destructive`.
-- **Search model.** Desktop only, since it runs on the device. The four presets from `docs/plan.md` as a list, each row 56 px, `--muted` fill, `rounded-md`, 8 px apart: name in 14 px weight 500 ("Default"), then model, size and one note in 12 px muted ("EmbeddingGemma 300M, 330 MB, multilingual"). The right side shows the row's state:
+- **Search model.** Runs on the device. In the browser it runs through transformers.js on WebAssembly: the model downloads once from Hugging Face, the browser keeps it, and search then works offline. The index lives in the browser's IndexedDB, one per workspace and model. The four presets from `docs/plan.md` as a list, each row 56 px, `--muted` fill, `rounded-md`, 8 px apart: name in 14 px weight 500 ("Default"), then model, size and one note in 12 px muted ("EmbeddingGemma 300M, 195 MB, multilingual"). The right side shows the row's state:
 
 | State | Right side |
 |---|---|
 | Not downloaded | Secondary button "Download" |
-| Downloading | A 2 px progress bar in `--brand` across the row bottom, "124 of 330 MB", and Cancel |
+| Downloading | A 2 px progress bar in `--brand` across the row bottom, "124 of 195 MB", and Cancel |
 | Downloaded | Secondary button "Use", and a trash icon button that deletes the file |
 | Indexing | "Indexing 1,240 of 8,000 pages". Search keeps using the old model until it finishes |
 | In use | A 6 px `--brand` dot and "In use" |
@@ -343,6 +343,16 @@ A database is a page whose rows are pages. It uses the page header (cover, icon,
 - **Phone.** Tables scroll sideways with the title column pinned. Board columns are 85vw wide and snap. The view bar scrolls sideways; Filter and Sort open as bottom sheets.
 - **Large databases.** Rows, cards and calendar chips are virtualized; nothing shows a spinner for local data.
 
+## Import Markdown
+
+Brings `.md` files from anywhere into the workspace. Entry points: Settings > Import and export, the palette action, and the first-run row.
+
+- **Dialog** 560 px wide, one step at a time.
+  1. **Source.** 64 px rows on `--muted`: "Markdown files or a zip" ("Drop .md files or a zip here, or choose files"), and "A folder" ("Keeps its subfolders, images and files", only in browsers that can pick a folder). The files row is also a drop target: on drag-over it takes `--brand` at 12%. No dashed border. Under the rows, one 13 px muted line: pages land at the top of the workspace and keep their nesting, and a name already in use gets a number.
+  2. **Progress.** "Importing 12 of 40" with a 2 px `--brand` bar.
+  3. **Result.** "Imported 40 pages and 6 files". If anything was skipped (system files such as `__MACOSX` or `.DS_Store`, unreadable entries): "3 items skipped", which expands to a list with the reason for each. One primary button: "Open imported pages".
+- Images and other files keep their paths next to the pages that link to them. Imported pages join search right away.
+
 ## Import from Notion
 
 Entry points, all shown only once import works: the sidebar Import row, the first-run row, the palette action, and Settings > Import and export.
@@ -360,9 +370,9 @@ Entry points, all shown only once import works: the sidebar Import row, the firs
 Since the workspace is already a folder of Markdown, export is for sharing a copy.
 
 - **Entry points.** The page `...` menu ("Export"), the palette ("Export workspace"), and Settings > Import and export.
-- **Settings > Import and export** shows the workspace folder path with "Show in folder" (desktop) first, then two buttons: "Import from Notion" and "Export workspace".
-- **Dialog** 440 px wide, three rows in the settings row pattern: What (This page, This page and subpages, Whole workspace), Format (Markdown, or Markdown and CSV when databases are included), and "Include images and files" (a switch, on by default). Primary button "Export". More than one file exports as a zip.
-- **Result.** Desktop opens the system save dialog, then a toast: "Exported 214 pages" with a "Show in folder" action. In the browser the file downloads.
+- **Settings > Import and export** shows the workspace first (the folder, with "Show in folder" on desktop, or "Kept in this browser"), then rows in the settings row pattern: Import Markdown (button "Import"), Export workspace (button "Export"), and Import from Notion once it works.
+- **Dialog** 440 px wide, What (This page, This page and subpages, Whole workspace, as 36 px radio rows), then "Include images and files" in the settings row pattern (a switch, on by default), then one 13 px muted line "Format: Markdown. More than one file downloads as a zip." (a Format row with Markdown and CSV joins once databases exist). Primary button "Export".
+- **Result.** In the browser the file downloads, then a toast: "Exported 214 pages". Desktop opens the system save dialog, then the same toast with a "Show in folder" action.
 
 ## Agents
 

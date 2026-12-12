@@ -1,0 +1,4 @@
+# onnxruntime-web is bundled with its wasm, but transformers.js loads the runtime
+# from the jsdelivr CDN (src/lib/embed-worker.ts), and the file is over the
+# 25 MiB asset limit of Workers.
+*.wasm

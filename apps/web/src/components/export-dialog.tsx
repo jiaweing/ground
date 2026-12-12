@@ -1,0 +1,191 @@
+"use client";
+
+import type { ExportScope } from "@ground/core/files/transfer";
+import { Dialog, DialogClose } from "@ground/ui/components/dialog";
+import { cn } from "@ground/ui/lib/utils";
+import { XIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { buildExport, download } from "@/lib/transfer";
+import type { TreeNode, Workspace } from "@/lib/workspace";
+
+type What = "page" | "subpages" | "workspace";
+
+const plural = (count: number, one: string) =>
+	`${count.toLocaleString()} ${one}${count === 1 ? "" : "s"}`;
+
+/**
+ * Export (docs/design/app-ui.md, Export): a copy of one page, a page and its
+ * subpages, or the whole workspace. One page downloads as its `.md`, more as a zip.
+ */
+export function ExportDialog({
+	onOpenChange,
+	open,
+	page,
+	startWith,
+	workspace,
+}: {
+	onOpenChange: (open: boolean) => void;
+	open: boolean;
+	/** The open page, when there is one. */
+	page: TreeNode | null;
+	startWith: "page" | "workspace";
+	workspace: Workspace;
+}) {
+	const [what, setWhat] = useState<What>("workspace");
+	const [includeFiles, setIncludeFiles] = useState(true);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const hasSubpages = (page?.children.length ?? 0) > 0;
+
+	useEffect(() => {
+		if (open) {
+			setWhat(startWith === "page" && page ? "page" : "workspace");
+			setError(null);
+		}
+	}, [open, startWith, page]);
+
+	const options: { label: string; value: What }[] = [
+		...(page && page.kind === "page"
+			? [{ label: "This page", value: "page" as const }]
+			: []),
+		...(page && page.kind === "page" && hasSubpages
+			? [{ label: "This page and subpages", value: "subpages" as const }]
+			: []),
+		{ label: "Whole workspace", value: "workspace" },
+	];
+
+	const run = async () => {
+		const scope: ExportScope =
+			what === "workspace" || !page
+				? { kind: "workspace" }
+				: { kind: "page", path: page.path, subpages: what === "subpages" };
+		setBusy(true);
+		setError(null);
+		try {
+			const workspaceName = workspace.local ? workspace.label : "Ground";
+			const name =
+				scope.kind === "workspace"
+					? workspaceName
+					: (page?.title ?? workspaceName);
+			const result = await buildExport(workspace, scope, includeFiles, name);
+			download(result.blob, result.name);
+			onOpenChange(false);
+			toast(`Exported ${plural(result.pages, "page")}`);
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	return (
+		<Dialog
+			className="md:w-[440px]"
+			description="Download a copy of pages as Markdown"
+			onOpenChange={onOpenChange}
+			open={open}
+			title="Export"
+		>
+			<div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-5">
+				<h2 className="m-0 font-semibold text-base">Export</h2>
+				<DialogClose
+					aria-label="Close export"
+					className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+				>
+					<XIcon className="size-4" />
+				</DialogClose>
+			</div>
+			<div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-5 pb-5">
+				<fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+					<legend className="mb-2 p-0 font-medium text-sm">What</legend>
+					<div className="flex flex-col gap-1">
+						{options.map((option) => (
+							<label
+								className={cn(
+									"flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm hover:bg-accent",
+									what === option.value && "bg-muted font-medium"
+								)}
+								key={option.value}
+							>
+								<input
+									checked={what === option.value}
+									className="size-4 accent-foreground"
+									name="export-what"
+									onChange={() => setWhat(option.value)}
+									type="radio"
+								/>
+								{option.label}
+							</label>
+						))}
+					</div>
+				</fieldset>
+				<div className="flex items-center justify-between gap-4">
+					<div className="flex flex-col gap-0.5">
+						<span className="font-medium text-sm">
+							Include images and files
+						</span>
+						<span className="text-[13px] text-muted-foreground">
+							Files the pages link to
+						</span>
+					</div>
+					<Switch
+						checked={includeFiles}
+						label="Include images and files"
+						onChange={setIncludeFiles}
+					/>
+				</div>
+				<p className="m-0 text-[13px] text-muted-foreground">
+					Format: Markdown. More than one file downloads as a zip.
+				</p>
+				{error ? (
+					<p className="m-0 text-destructive text-sm" role="alert">
+						{error}
+					</p>
+				) : null}
+				<div className="flex justify-end">
+					<button
+						className="h-9 rounded-md bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-60"
+						disabled={busy}
+						onClick={run}
+						type="button"
+					>
+						{busy ? "Exporting" : "Export"}
+					</button>
+				</div>
+			</div>
+		</Dialog>
+	);
+}
+
+/** An on or off switch, 36 x 20 px. */
+export function Switch({
+	checked,
+	label,
+	onChange,
+}: {
+	checked: boolean;
+	label: string;
+	onChange: (checked: boolean) => void;
+}) {
+	return (
+		<button
+			aria-checked={checked}
+			aria-label={label}
+			className={cn(
+				"relative h-5 w-9 shrink-0 rounded-full transition-colors",
+				checked ? "bg-brand" : "bg-foreground/20"
+			)}
+			onClick={() => onChange(!checked)}
+			role="switch"
+			type="button"
+		>
+			<span
+				className={cn(
+					"absolute top-0.5 left-0.5 size-4 rounded-full bg-background transition-transform",
+					checked && "translate-x-4"
+				)}
+			/>
+		</button>
+	);
+}

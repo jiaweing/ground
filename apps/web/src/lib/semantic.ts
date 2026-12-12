@@ -1,0 +1,590 @@
+import { isNotePath, stemOf } from "@ground/core/files/paths";
+import {
+	type IndexedPage,
+	type MeaningHit,
+	pageChunks,
+	rankPages,
+	textHash,
+	unit,
+} from "@ground/core/text/chunks";
+import { useSyncExternalStore } from "react";
+import type { WorkerReply, WorkerRequest } from "@/lib/embed-worker";
+import {
+	fileUrl,
+	MODEL_CACHE,
+	PRESETS,
+	type PresetId,
+	presetById,
+	type SearchPreset,
+} from "@/lib/search-models";
+import { listFiles, readText, type Workspace } from "@/lib/workspace";
+
+/**
+ * Search by meaning (docs/design/app-ui.md, AI settings > Search model): a
+ * model from search-models.ts runs in a worker, page passages become vectors
+ * kept in IndexedDB, and a query ranks pages by their closest passage.
+ * A new model fills its own index while search keeps using the old one.
+ */
+
+export interface SearchModelState {
+	/** The model search uses, once its index is built. */
+	active: PresetId | null;
+	downloaded: ReadonlySet<PresetId>;
+	downloading: { id: PresetId; loaded: number; total: number } | null;
+	error: { id: PresetId; message: string } | null;
+	indexing: { done: number; id: PresetId; total: number } | null;
+}
+
+const ACTIVE_KEY = "ground:search-model";
+const DB_NAME = "ground-search";
+const STORE = "pages";
+/** Passages sent to the model at once: small batches keep memory flat. */
+const BATCH = 8;
+
+interface StoredPage {
+	chunks: { text: string; vector: Float32Array }[];
+	hash: string;
+}
+
+let state: SearchModelState = {
+	active: null,
+	downloaded: new Set(),
+	downloading: null,
+	error: null,
+	indexing: null,
+};
+const listeners = new Set<() => void>();
+
+const setState = (next: Partial<SearchModelState>) => {
+	state = { ...state, ...next };
+	for (const listener of listeners) {
+		listener();
+	}
+};
+
+/** The search model state, for Settings. */
+export const useSearchModel = (): SearchModelState =>
+	useSyncExternalStore(
+		(listener) => {
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		},
+		() => state,
+		() => state
+	);
+
+class EmbedWorker {
+	private readonly worker = new Worker(
+		new URL("./embed-worker.ts", import.meta.url),
+		{ type: "module" }
+	);
+	private next = 0;
+	private readonly pending = new Map<
+		number,
+		{
+			progress?: (loaded: number, total: number) => void;
+			reject: (error: Error) => void;
+			resolve: (vectors: Float32Array[]) => void;
+		}
+	>();
+	readonly preset: SearchPreset;
+
+	constructor(preset: SearchPreset) {
+		this.preset = preset;
+		this.worker.onmessage = (event: MessageEvent<WorkerReply>) => {
+			const reply = event.data;
+			const waiting = this.pending.get(reply.id);
+			if (!waiting) {
+				return;
+			}
+			if (reply.type === "progress") {
+				waiting.progress?.(reply.loaded, reply.total);
+				return;
+			}
+			this.pending.delete(reply.id);
+			if (reply.type === "error") {
+				waiting.reject(new Error(reply.message));
+			} else {
+				waiting.resolve(reply.vectors ?? []);
+			}
+		};
+		this.worker.onerror = (event) => {
+			for (const waiting of this.pending.values()) {
+				waiting.reject(new Error(event.message || "The search model stopped"));
+			}
+			this.pending.clear();
+		};
+	}
+
+	private send(
+		request:
+			| Omit<Extract<WorkerRequest, { type: "embed" }>, "id">
+			| Omit<Extract<WorkerRequest, { type: "load" }>, "id">,
+		progress?: (loaded: number, total: number) => void
+	): Promise<Float32Array[]> {
+		this.next += 1;
+		const id = this.next;
+		return new Promise((resolve, reject) => {
+			this.pending.set(id, { progress, reject, resolve });
+			this.worker.postMessage({ ...request, id } as WorkerRequest);
+		});
+	}
+
+	load(progress?: (loaded: number, total: number) => void): Promise<unknown> {
+		const { dtype, fileName, model, pooling } = this.preset;
+		return this.send(
+			{ dtype, fileName, model, pooling, type: "load" },
+			progress
+		);
+	}
+
+	async embed(texts: string[]): Promise<Float32Array[]> {
+		const vectors = await this.send({ texts, type: "embed" });
+		return vectors.map((vector) => unit(vector, this.preset.dims));
+	}
+
+	stop() {
+		this.worker.terminate();
+		for (const waiting of this.pending.values()) {
+			waiting.reject(new Error("Stopped"));
+		}
+		this.pending.clear();
+	}
+}
+
+// IndexedDB: one record per page, keyed [workspace, model, path].
+
+const openDb = (): Promise<IDBDatabase> =>
+	new Promise((resolve, reject) => {
+		const request = indexedDB.open(DB_NAME, 1);
+		request.onupgradeneeded = () => {
+			request.result.createObjectStore(STORE);
+		};
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => reject(request.error);
+	});
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+const db = (): Promise<IDBDatabase> => {
+	dbPromise ??= openDb();
+	return dbPromise;
+};
+
+const done = (transaction: IDBTransaction): Promise<void> =>
+	new Promise((resolve, reject) => {
+		transaction.oncomplete = () => resolve();
+		transaction.onerror = () => reject(transaction.error);
+		transaction.onabort = () => reject(transaction.error);
+	});
+
+const rangeOf = (space: string, model: PresetId) =>
+	IDBKeyRange.bound([space, model, ""], [space, model, "￿"]);
+
+const readAll = async (
+	space: string,
+	model: PresetId
+): Promise<Map<string, StoredPage>> => {
+	const transaction = (await db()).transaction(STORE, "readonly");
+	const store = transaction.objectStore(STORE);
+	const out = new Map<string, StoredPage>();
+	await new Promise<void>((resolve, reject) => {
+		const request = store.openCursor(rangeOf(space, model));
+		request.onsuccess = () => {
+			const cursor = request.result;
+			if (!cursor) {
+				resolve();
+				return;
+			}
+			const key = cursor.key as [string, string, string];
+			out.set(key[2], cursor.value as StoredPage);
+			cursor.continue();
+		};
+		request.onerror = () => reject(request.error);
+	});
+	return out;
+};
+
+const writePages = async (
+	space: string,
+	model: PresetId,
+	put: ReadonlyMap<string, StoredPage>,
+	remove: readonly string[]
+) => {
+	const transaction = (await db()).transaction(STORE, "readwrite");
+	const store = transaction.objectStore(STORE);
+	for (const [path, page] of put) {
+		store.put(page, [space, model, path]);
+	}
+	for (const path of remove) {
+		store.delete([space, model, path]);
+	}
+	await done(transaction);
+};
+
+const dropModel = async (model: PresetId, keepSpace?: string) => {
+	const transaction = (await db()).transaction(STORE, "readwrite");
+	const store = transaction.objectStore(STORE);
+	await new Promise<void>((resolve, reject) => {
+		const request = store.openCursor();
+		request.onsuccess = () => {
+			const cursor = request.result;
+			if (!cursor) {
+				resolve();
+				return;
+			}
+			const [space, owner] = cursor.key as [string, string, string];
+			if (owner === model && space !== keepSpace) {
+				cursor.delete();
+			}
+			cursor.continue();
+		};
+		request.onerror = () => reject(request.error);
+	});
+	await done(transaction);
+};
+
+/** Which index a workspace uses: its folder, or pages kept in this browser. */
+const spaceOf = (workspace: Workspace): string =>
+	workspace.local ? `folder:${workspace.label}` : "browser";
+
+// The model search uses, its loaded index, and the jobs that keep it fresh.
+
+let searcher: EmbedWorker | null = null;
+let searcherReady: Promise<unknown> | null = null;
+let loadedIndex: { key: string; pages: Map<string, StoredPage> } | null = null;
+let job: EmbedWorker | null = null;
+let syncing: Promise<void> = Promise.resolve();
+
+const activeSearcher = (): {
+	ready: Promise<unknown>;
+	worker: EmbedWorker;
+} | null => {
+	const preset = presetById(state.active);
+	if (!preset) {
+		return null;
+	}
+	if (searcher?.preset.id !== preset.id) {
+		searcher?.stop();
+		searcher = new EmbedWorker(preset);
+		searcherReady = searcher.load();
+		searcherReady.catch((error: unknown) =>
+			setState({
+				error: {
+					id: preset.id,
+					message: error instanceof Error ? error.message : String(error),
+				},
+			})
+		);
+	}
+	return { ready: searcherReady ?? Promise.resolve(), worker: searcher };
+};
+
+const indexFor = async (
+	space: string,
+	model: PresetId
+): Promise<Map<string, StoredPage>> => {
+	const key = `${space}\u0000${model}`;
+	if (loadedIndex?.key !== key) {
+		loadedIndex = { key, pages: await readAll(space, model) };
+	}
+	return loadedIndex.pages;
+};
+
+/** Passages of a page as vectors, ready to store. */
+const embedPage = async (
+	worker: EmbedWorker,
+	path: string,
+	text: string
+): Promise<StoredPage> => {
+	const title = stemOf(path);
+	const passages = pageChunks(text);
+	const inputs = passages.length > 0 ? passages : [""];
+	const chunks: StoredPage["chunks"] = [];
+	for (let start = 0; start < inputs.length; start += BATCH) {
+		const batch = inputs.slice(start, start + BATCH);
+		// biome-ignore lint/performance/noAwaitInLoops: batches run one after another to bound memory
+		const vectors = await worker.embed(
+			batch.map((passage) => worker.preset.doc(title, passage))
+		);
+		batch.forEach((passage, index) => {
+			const vector = vectors[index];
+			if (vector) {
+				chunks.push({ text: passage || title, vector });
+			}
+		});
+	}
+	return { chunks, hash: textHash(text) };
+};
+
+/**
+ * Brings `model`'s index of the workspace up to date: new and changed pages
+ * are embedded, removed pages dropped. Reports each page read.
+ */
+const indexWorkspace = async (
+	workspace: Workspace,
+	worker: EmbedWorker,
+	onProgress?: (done: number, total: number) => void
+): Promise<Map<string, StoredPage>> => {
+	const space = spaceOf(workspace);
+	const model = worker.preset.id;
+	const stored = await readAll(space, model);
+	const paths = (await listFiles(workspace.root)).filter(isNotePath);
+	const live = new Set(paths);
+	const removed = [...stored.keys()].filter((path) => !live.has(path));
+	let count = 0;
+	onProgress?.(count, paths.length);
+	let changed = new Map<string, StoredPage>();
+	for (const path of paths) {
+		// biome-ignore lint/performance/noAwaitInLoops: one page at a time so progress counts up and memory stays flat
+		const text = await readText(workspace.root, path).catch(() => null);
+		if (text !== null && stored.get(path)?.hash !== textHash(text)) {
+			const page = await embedPage(worker, path, text);
+			stored.set(path, page);
+			changed.set(path, page);
+		}
+		count += 1;
+		onProgress?.(count, paths.length);
+		if (changed.size >= 50) {
+			await writePages(space, model, changed, []);
+			changed = new Map();
+		}
+	}
+	await writePages(space, model, changed, removed);
+	for (const path of removed) {
+		stored.delete(path);
+	}
+	return stored;
+};
+
+/** Looks for downloaded models in the browser cache. */
+export const refreshDownloaded = async (): Promise<void> => {
+	if (typeof caches === "undefined") {
+		return;
+	}
+	const cache = await caches.open(MODEL_CACHE);
+	const found = new Set<PresetId>();
+	await Promise.all(
+		PRESETS.map(async (preset) => {
+			const hits = await Promise.all(
+				preset.files.map((file) => cache.match(fileUrl(preset, file)))
+			);
+			if (hits.every(Boolean)) {
+				found.add(preset.id);
+			}
+		})
+	);
+	setState({ downloaded: found });
+};
+
+/** Starts search with the model from last time, if there was one. */
+export const startSearchModel = async (): Promise<void> => {
+	const saved = presetById(localStorage.getItem(ACTIVE_KEY));
+	setState({ active: saved?.id ?? null });
+	await refreshDownloaded().catch(() => undefined);
+};
+
+/** Downloads a model into the browser cache. Cancel with `cancelJob`. */
+export const downloadModel = async (id: PresetId): Promise<void> => {
+	const preset = presetById(id);
+	if (!preset || job) {
+		return;
+	}
+	job = new EmbedWorker(preset);
+	setState({ downloading: { id, loaded: 0, total: preset.size }, error: null });
+	try {
+		await job.load((loaded, total) =>
+			setState({
+				downloading: { id, loaded, total: Math.max(total, preset.size) },
+			})
+		);
+		await refreshDownloaded();
+		if (!state.downloaded.has(id)) {
+			throw new Error(
+				"The browser could not keep the model. Free some disk space or leave private browsing, then try again."
+			);
+		}
+	} catch (error) {
+		if (job) {
+			setState({
+				error: {
+					id,
+					message: error instanceof Error ? error.message : String(error),
+				},
+			});
+		}
+	} finally {
+		job?.stop();
+		job = null;
+		setState({ downloading: null });
+	}
+};
+
+/** Stops a download or an index build; the model in use stays. */
+export const cancelJob = (): void => {
+	const running = job;
+	job = null;
+	running?.stop();
+	setState({ downloading: null, indexing: null });
+};
+
+/** Indexes the workspace with a model, then makes it the one search uses. */
+export const switchModel = async (
+	id: PresetId,
+	workspace: Workspace
+): Promise<void> => {
+	const preset = presetById(id);
+	if (!preset || job) {
+		return;
+	}
+	const worker = new EmbedWorker(preset);
+	job = worker;
+	setState({ error: null, indexing: { done: 0, id, total: 0 } });
+	try {
+		await worker.load();
+		const pages = await indexWorkspace(workspace, worker, (count, total) => {
+			if (job === worker) {
+				setState({ indexing: { done: count, id, total } });
+			}
+		});
+		if (job !== worker) {
+			return;
+		}
+		const previous = state.active;
+		searcher?.stop();
+		searcher = worker;
+		searcherReady = Promise.resolve();
+		job = null;
+		loadedIndex = { key: `${spaceOf(workspace)}\u0000${id}`, pages };
+		localStorage.setItem(ACTIVE_KEY, id);
+		setState({ active: id, indexing: null });
+		if (previous && previous !== id) {
+			await dropModel(previous);
+		}
+	} catch (error) {
+		if (job === worker) {
+			worker.stop();
+			job = null;
+			setState({
+				error: {
+					id,
+					message: error instanceof Error ? error.message : String(error),
+				},
+				indexing: null,
+			});
+		}
+	}
+};
+
+/** Deletes a downloaded model that is not in use. */
+export const deleteModel = async (id: PresetId): Promise<void> => {
+	const preset = presetById(id);
+	if (!preset || state.active === id) {
+		return;
+	}
+	const cache = await caches.open(MODEL_CACHE);
+	const prefix = `https://huggingface.co/${preset.model}/`;
+	const keys = await cache.keys();
+	await Promise.all(
+		keys
+			.filter((request) => request.url.startsWith(prefix))
+			.map((request) => cache.delete(request))
+	);
+	await dropModel(id);
+	await refreshDownloaded();
+};
+
+/** Throws away the index of the model in use and builds it again. */
+export const rebuildIndex = async (workspace: Workspace): Promise<void> => {
+	const id = state.active;
+	if (!id || job) {
+		return;
+	}
+	await dropModel(id);
+	loadedIndex = null;
+	await switchModel(id, workspace);
+};
+
+/**
+ * Keeps the index of the model in use up to date with the workspace, in the
+ * background. Calls queue, so only one update runs at a time.
+ */
+export const syncIndex = (workspace: Workspace): Promise<void> => {
+	syncing = syncing.then(async () => {
+		const running = activeSearcher();
+		if (!running || job) {
+			return;
+		}
+		try {
+			await running.ready;
+			const pages = await indexWorkspace(workspace, running.worker);
+			loadedIndex = {
+				key: `${spaceOf(workspace)}\u0000${running.worker.preset.id}`,
+				pages,
+			};
+		} catch {
+			// The next save or focus tries again.
+		}
+	});
+	return syncing;
+};
+
+/** Re-embeds one page after it was saved. */
+export const indexPage = (
+	workspace: Workspace,
+	path: string,
+	text: string
+): Promise<void> => {
+	syncing = syncing.then(async () => {
+		const running = activeSearcher();
+		if (!running || job) {
+			return;
+		}
+		try {
+			await running.ready;
+			const space = spaceOf(workspace);
+			const model = running.worker.preset.id;
+			const pages = await indexFor(space, model);
+			if (pages.get(path)?.hash === textHash(text)) {
+				return;
+			}
+			const page = await embedPage(running.worker, path, text);
+			pages.set(path, page);
+			await writePages(space, model, new Map([[path, page]]), []);
+		} catch {
+			// The next full update picks it up.
+		}
+	});
+	return syncing;
+};
+
+/** Loads the model in use before the first query, so the first search is quick. */
+export const warmSearch = (): void => {
+	activeSearcher();
+};
+
+/** Pages closest in meaning to `query`, best first. Empty when no model is in use. */
+export const searchByMeaning = async (
+	workspace: Workspace,
+	query: string,
+	limit = 5
+): Promise<MeaningHit[]> => {
+	const running = activeSearcher();
+	if (!running) {
+		return [];
+	}
+	await running.ready;
+	const { preset } = running.worker;
+	const [vectors, pages] = await Promise.all([
+		running.worker.embed([preset.query(query)]),
+		indexFor(spaceOf(workspace), preset.id),
+	]);
+	const [vector] = vectors;
+	if (!vector) {
+		return [];
+	}
+	const indexed: IndexedPage[] = [...pages].map(([path, page]) => ({
+		chunks: page.chunks,
+		path,
+	}));
+	return rankPages(vector, indexed, limit, preset.minScore);
+};

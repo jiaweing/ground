@@ -501,3 +501,44 @@ export const fileUrl = async (
 	}
 	return null;
 };
+
+/** Every file in the workspace, as workspace paths, skipping `.git`, `.ground` and other dot folders. */
+export const listFiles = async (
+	root: FileSystemDirectoryHandle,
+	path = ""
+): Promise<string[]> => {
+	const found: string[] = [];
+	for await (const [name, handle] of entriesOf(root)) {
+		const entryPath = joinPath(path, name);
+		if (isIgnoredPath(entryPath)) {
+			continue;
+		}
+		if (handle.kind === "directory") {
+			found.push(
+				...(await listFiles(handle as FileSystemDirectoryHandle, entryPath))
+			);
+		} else {
+			found.push(entryPath);
+		}
+	}
+	return found;
+};
+
+/** The names at the top of the workspace: pages, folders and files. */
+export const topNames = async (workspace: Workspace): Promise<string[]> => {
+	const names: string[] = [];
+	for await (const [name] of entriesOf(workspace.root)) {
+		names.push(name);
+	}
+	return names;
+};
+
+/** A workspace file as it is on disk, or null when it is not there. */
+export const readFile = (
+	root: FileSystemDirectoryHandle,
+	path: string
+): Promise<File | null> =>
+	fileAt(root, path).then(
+		(handle) => handle.getFile(),
+		() => null
+	);

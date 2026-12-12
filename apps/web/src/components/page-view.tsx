@@ -27,6 +27,7 @@ export function PageView({
 	focusTitle,
 	onOpenTitle,
 	onRenamed,
+	onSaved,
 	onSaveState,
 	path,
 	workspace,
@@ -35,6 +36,8 @@ export function PageView({
 	focusTitle: boolean;
 	onOpenTitle: (title: string) => void;
 	onRenamed: (from: string, to: string) => void;
+	/** After a page's text is written, with the text, so search can index it. */
+	onSaved?: (path: string, text: string) => void;
 	onSaveState: (state: SaveState) => void;
 	path: string;
 	workspace: Workspace;
@@ -68,11 +71,14 @@ export function PageView({
 		saving.current = saving.current
 			.then(() => writeText(workspace.root, current.path, text))
 			.then(
-				() => onSaveState("saved"),
+				() => {
+					onSaveState("saved");
+					onSaved?.(current.path, text);
+				},
 				() => onSaveState("error")
 			);
 		return saving.current;
-	}, [onSaveState, workspace]);
+	}, [onSaved, onSaveState, workspace]);
 
 	useEffect(() => {
 		if (pageRef.current?.path === path) {

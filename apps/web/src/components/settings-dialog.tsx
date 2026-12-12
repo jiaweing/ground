@@ -4,13 +4,16 @@ import { Dialog, DialogClose } from "@ground/ui/components/dialog";
 import { cn } from "@ground/ui/lib/utils";
 import { MonitorIcon, MoonIcon, SunIcon, XIcon } from "lucide-react";
 import { useTheme } from "next-themes";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { SearchModelSection } from "@/components/search-model-section";
+import { SecondaryButton } from "@/components/secondary-button";
 import {
 	SIDEBAR_STYLES,
 	type SidebarStyle,
 	setSidebarStyle,
 	useSidebarStyle,
 } from "@/lib/sidebar-style";
+import type { Workspace } from "@/lib/workspace";
 
 const onMac = (): boolean =>
 	typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
@@ -30,21 +33,39 @@ const STYLE_LABEL: Record<SidebarStyle, string> = {
 	standard: "Standard",
 };
 
+type Section = "ai" | "general" | "transfer";
+
+const SECTIONS: { label: string; value: Section }[] = [
+	{ label: "General", value: "general" },
+	{ label: "AI", value: "ai" },
+	{ label: "Import and export", value: "transfer" },
+];
+
 /**
  * Settings (docs/design/app-ui.md, Settings dialog). Only sections that work are
- * listed: General, with theme and sidebar style. Changes save as they are made.
+ * listed: General (theme, sidebar style), AI (search model) and Import and
+ * export. Changes save as they are made.
  */
 export function SettingsDialog({
+	onExport,
+	onImport,
 	onOpenChange,
 	open,
+	workspace,
 }: {
+	onExport: () => void;
+	onImport: () => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
+	workspace: Workspace;
 }) {
+	const [section, setSection] = useState<Section>("general");
+	const label =
+		SECTIONS.find((item) => item.value === section)?.label ?? "General";
 	return (
 		<Dialog
 			className="md:h-[640px] md:w-[960px] md:flex-row"
-			description="Theme and sidebar style"
+			description="Theme, sidebar style, search model, import and export"
 			onOpenChange={onOpenChange}
 			open={open}
 			title="Settings"
@@ -56,18 +77,26 @@ export function SettingsDialog({
 				<p className="m-0 flex h-7 items-center px-2 font-medium text-muted-foreground text-xs">
 					Settings
 				</p>
-				<span
-					aria-current="page"
-					className="flex h-7 items-center rounded-md bg-sidebar-accent px-2 font-medium text-sm"
-				>
-					General
-				</span>
+				{SECTIONS.map((item) => (
+					<button
+						aria-current={section === item.value ? "page" : undefined}
+						className={cn(
+							"flex h-7 items-center rounded-md px-2 text-left text-sm hover:bg-sidebar-accent",
+							section === item.value && "bg-sidebar-accent font-medium"
+						)}
+						key={item.value}
+						onClick={() => setSection(item.value)}
+						type="button"
+					>
+						{item.label}
+					</button>
+				))}
 			</nav>
 			<div className="flex min-h-0 flex-1 flex-col md:bg-background">
 				<div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-5 md:h-14 md:pr-3 md:pl-8">
 					<h2 className="m-0 font-semibold text-base">
 						<span className="md:hidden">Settings</span>
-						<span className="hidden md:inline">General</span>
+						<span className="hidden md:inline">{label}</span>
 					</h2>
 					<DialogClose
 						aria-label="Close settings"
@@ -76,10 +105,66 @@ export function SettingsDialog({
 						<XIcon className="size-4" />
 					</DialogClose>
 				</div>
+				<div
+					aria-label="Settings sections"
+					className="flex shrink-0 gap-1 overflow-x-auto px-5 pb-3 md:hidden"
+					role="tablist"
+				>
+					{SECTIONS.map((item) => (
+						<button
+							aria-selected={section === item.value}
+							className={cn(
+								"h-8 shrink-0 rounded-md px-3 text-muted-foreground text-sm",
+								section === item.value
+									? "bg-muted font-medium text-foreground"
+									: "hover:text-foreground"
+							)}
+							key={item.value}
+							onClick={() => setSection(item.value)}
+							role="tab"
+							type="button"
+						>
+							{item.label}
+						</button>
+					))}
+				</div>
 				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 md:px-8 md:pb-8">
 					<div className="flex max-w-[560px] flex-col gap-5">
-						<ThemeRow />
-						<SidebarRow />
+						{section === "general" ? (
+							<>
+								<ThemeRow />
+								<SidebarRow />
+							</>
+						) : null}
+						{section === "ai" ? (
+							<SearchModelSection workspace={workspace} />
+						) : null}
+						{section === "transfer" ? (
+							<>
+								<Row
+									label="Workspace"
+									note={
+										workspace.local
+											? `The folder ${workspace.label}`
+											: "Kept in this browser"
+									}
+								>
+									{null}
+								</Row>
+								<Row
+									label="Import Markdown"
+									note=".md files, a zip or a folder"
+								>
+									<SecondaryButton onClick={onImport}>Import</SecondaryButton>
+								</Row>
+								<Row
+									label="Export workspace"
+									note="Every page as Markdown, in a zip"
+								>
+									<SecondaryButton onClick={onExport}>Export</SecondaryButton>
+								</Row>
+							</>
+						) : null}
 					</div>
 				</div>
 			</div>

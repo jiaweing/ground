@@ -1,15 +1,24 @@
 "use client";
 
 import { Drawer } from "@ground/ui/components/drawer";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@ground/ui/components/dropdown-menu";
 import { cn } from "@ground/ui/lib/utils";
 import {
+	DownloadIcon,
 	FileTextIcon,
 	FolderIcon,
 	FolderOpenIcon,
 	MenuIcon,
+	MoreHorizontalIcon,
 	PlusIcon,
 	SearchIcon,
 	SettingsIcon,
+	UploadIcon,
 } from "lucide-react";
 import {
 	type ReactNode,
@@ -19,9 +28,12 @@ import {
 	useState,
 } from "react";
 import { CommandPalette, paletteShortcut } from "@/components/command-palette";
+import { ExportDialog } from "@/components/export-dialog";
+import { ImportDialog } from "@/components/import-dialog";
 import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
+import { indexPage, startSearchModel, syncIndex } from "@/lib/semantic";
 import { useSidebarStyle } from "@/lib/sidebar-style";
 import {
 	canOpenFolder,
@@ -90,6 +102,8 @@ export function GroundApp() {
 	const [drawer, setDrawer] = useState(false);
 	const [palette, setPalette] = useState(false);
 	const [settings, setSettings] = useState(false);
+	const [exporting, setExporting] = useState<"page" | "workspace" | null>(null);
+	const [importing, setImporting] = useState(false);
 	const sidebarStyle = useSidebarStyle();
 	const [saveState, setSaveState] = useState<SaveState>("saved");
 	const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -113,6 +127,7 @@ export function GroundApp() {
 
 	useEffect(() => {
 		setFolderSupport(canOpenFolder());
+		startSearchModel().catch(() => undefined);
 		startWorkspace().then(
 			(startup) => {
 				if (startup.kind === "reopen") {
@@ -156,6 +171,22 @@ export function GroundApp() {
 		window.addEventListener("keydown", onKey, true);
 		return () => window.removeEventListener("keydown", onKey, true);
 	}, []);
+
+	// Keep search by meaning in step with pages added, renamed or removed.
+	useEffect(() => {
+		if (workspace && tree) {
+			syncIndex(workspace);
+		}
+	}, [workspace, tree]);
+
+	const onSaved = useCallback(
+		(path: string, text: string) => {
+			if (workspace) {
+				indexPage(workspace, path, text);
+			}
+		},
+		[workspace]
+	);
 
 	useEffect(() => {
 		if (workspace && currentPath) {
@@ -435,6 +466,22 @@ export function GroundApp() {
 							</span>
 						))}
 					</nav>
+					{current?.kind === "page" ? (
+						<DropdownMenu>
+							<DropdownMenuTrigger
+								aria-label="Page actions"
+								className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:bg-accent md:size-7"
+							>
+								<MoreHorizontalIcon className="size-4" />
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="end" className="w-44">
+								<DropdownMenuItem onClick={() => setExporting("page")}>
+									<DownloadIcon />
+									Export
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						</DropdownMenu>
+					) : null}
 					{current ? <SaveDot savedAt={savedAt} state={saveState} /> : null}
 				</header>
 				<main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
@@ -458,6 +505,7 @@ export function GroundApp() {
 							focusTitle={newPath === currentPath}
 							onOpenTitle={openTitle}
 							onRenamed={onRenamed}
+							onSaved={onSaved}
 							onSaveState={onSaveState}
 							path={currentPath}
 							workspace={workspace}
@@ -466,6 +514,7 @@ export function GroundApp() {
 						<FirstRun
 							canOpen={folderSupport}
 							label={workspace.label}
+							onImport={() => setImporting(true)}
 							onNewPage={() => newPage(null)}
 							onOpenFolder={pickFolder}
 						/>
@@ -474,6 +523,8 @@ export function GroundApp() {
 			</div>
 			<CommandPalette
 				currentPath={currentPath}
+				onExport={() => setExporting("workspace")}
+				onImport={() => setImporting(true)}
 				onNewPage={(title) => newPage(null, title ?? undefined)}
 				onOpen={open}
 				onOpenChange={setPalette}
@@ -482,7 +533,40 @@ export function GroundApp() {
 				tree={tree}
 				workspace={workspace}
 			/>
-			<SettingsDialog onOpenChange={setSettings} open={settings} />
+			<SettingsDialog
+				onExport={() => {
+					setSettings(false);
+					setExporting("workspace");
+				}}
+				onImport={() => {
+					setSettings(false);
+					setImporting(true);
+				}}
+				onOpenChange={setSettings}
+				open={settings}
+				workspace={workspace}
+			/>
+			<ExportDialog
+				onOpenChange={(next) => {
+					if (!next) {
+						setExporting(null);
+					}
+				}}
+				open={exporting !== null}
+				page={current?.kind === "page" ? current : null}
+				startWith={exporting ?? "workspace"}
+				workspace={workspace}
+			/>
+			<ImportDialog
+				onImported={(first) => {
+					// Null right after the import (the tree refreshes behind the result),
+					// then the first page when "Open imported pages" is chosen.
+					load(workspace, first ?? currentPath ?? undefined);
+				}}
+				onOpenChange={setImporting}
+				open={importing}
+				workspace={workspace}
+			/>
 		</div>
 	);
 }
@@ -585,11 +669,13 @@ function SaveDot({
 function FirstRun({
 	canOpen,
 	label,
+	onImport,
 	onNewPage,
 	onOpenFolder,
 }: {
 	canOpen: boolean;
 	label: string;
+	onImport: () => void;
 	onNewPage: () => void;
 	onOpenFolder: () => void;
 }) {
@@ -608,6 +694,9 @@ function FirstRun({
 							Open a Markdown folder
 						</FirstRunRow>
 					) : null}
+					<FirstRunRow icon={<UploadIcon />} onClick={onImport}>
+						Import Markdown
+					</FirstRunRow>
 				</div>
 				<p className="m-0 text-[13px] text-muted-foreground">
 					Saved as Markdown in {label}
