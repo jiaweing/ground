@@ -20,7 +20,7 @@
     },
     "apps/cli": {
       "name": "@ground/cli",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bin": {
         "ground": "./src/main.ts",
       },
@@ -84,7 +84,7 @@
     },
     "apps/web": {
       "name": "web",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@emoji-mart/data": "^1.2.1",
         "@ground/core": "workspace:*",
