@@ -13,7 +13,7 @@ export default function NotFound() {
 					This address has no page in the Ground docs.
 				</p>
 				<Link
-					className="rounded-md border px-3 py-1.5 font-medium text-sm hover:bg-fd-accent"
+					className="rounded-md bg-fd-secondary px-3 py-1.5 font-medium text-sm hover:bg-fd-accent"
 					href={docsRoute}
 				>
 					Open the docs

@@ -47,7 +47,7 @@ function CommandDialog({
 				/>
 				<DialogPrimitive.Popup
 					className={cn(
-						"fixed top-2 left-1/2 z-50 flex max-h-[min(480px,calc(100svh-16px))] w-[640px] max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-lg bg-popover shadow-md outline-none ring-1 ring-foreground/10 md:top-[12vh]",
+						"fixed top-2 left-1/2 z-50 flex max-h-[min(480px,calc(100svh-16px))] w-[640px] max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-lg bg-popover shadow-float outline-none md:top-[12vh]",
 						className
 					)}
 					data-slot="command-dialog"

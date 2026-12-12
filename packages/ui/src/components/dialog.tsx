@@ -33,7 +33,7 @@ function Dialog({
 				/>
 				<DialogPrimitive.Popup
 					className={cn(
-						"fixed right-[calc(var(--drawer-gap)+env(safe-area-inset-right))] bottom-[calc(var(--drawer-gap)+env(safe-area-inset-bottom))] left-[calc(var(--drawer-gap)+env(safe-area-inset-left))] z-50 flex max-h-(--bottom-drawer-max-height) flex-col overflow-hidden rounded-(--drawer-radius) bg-popover text-popover-foreground shadow-md outline-none ring-1 ring-foreground/10 md:top-1/2 md:right-auto md:bottom-auto md:left-1/2 md:max-h-[85vh] md:max-w-[90vw] md:-translate-x-1/2 md:-translate-y-1/2",
+						"fixed right-[calc(var(--drawer-gap)+env(safe-area-inset-right))] bottom-[calc(var(--drawer-gap)+env(safe-area-inset-bottom))] left-[calc(var(--drawer-gap)+env(safe-area-inset-left))] z-50 flex max-h-(--bottom-drawer-max-height) flex-col overflow-hidden rounded-(--drawer-radius) bg-popover text-popover-foreground shadow-float outline-none md:top-1/2 md:right-auto md:bottom-auto md:left-1/2 md:max-h-[85vh] md:max-w-[90vw] md:-translate-x-1/2 md:-translate-y-1/2",
 						className
 					)}
 					data-slot="dialog"

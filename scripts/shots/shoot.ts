@@ -2,11 +2,13 @@
  * Capture app scenes with Playwright Chromium at 1440x900 and 390x844, light and dark.
  * Each PNG is printed as base64 between marker lines so `pull.sh` can decode it from the job log.
  * Usage: bun scripts/shots/shoot.ts --base http://127.0.0.1:4173 --scenes all|name,name
+ * Add `--site docs` to shoot the docs site (apps/fumadocs) instead of the app.
  */
 import { type BrowserContext, chromium } from "@playwright/test";
 import { argv } from "bun";
 import {
-	SCENES,
+	SCENES as APP_SCENES,
+	DOCS_SCENES,
 	type Scene,
 	type SeedResult,
 	seedWorkspace,
@@ -50,6 +52,7 @@ function emit(name: string, png: Buffer): void {
 
 const base = readArg("--base", "http://127.0.0.1:4173");
 const wanted = readArg("--scenes", "all");
+const SCENES = readArg("--site", "app") === "docs" ? DOCS_SCENES : APP_SCENES;
 const names = wanted.split(",").map((name) => name.trim());
 const selected =
 	wanted === "all"

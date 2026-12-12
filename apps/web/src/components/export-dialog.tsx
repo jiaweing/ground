@@ -3,7 +3,7 @@
 import type { ExportScope } from "@ground/core/files/transfer";
 import { Dialog, DialogClose } from "@ground/ui/components/dialog";
 import { cn } from "@ground/ui/lib/utils";
-import { XIcon } from "lucide-react";
+import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { buildExport, download } from "@/lib/transfer";
@@ -97,25 +97,28 @@ export function ExportDialog({
 				</DialogClose>
 			</div>
 			<div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-5 pb-5">
-				<fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+				<fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
 					<legend className="mb-2 p-0 font-medium text-sm">What</legend>
 					<div className="flex flex-col gap-1">
 						{options.map((option) => (
 							<label
 								className={cn(
-									"flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm hover:bg-accent",
+									"relative flex h-9 cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 text-sm hover:bg-accent has-focus-visible:bg-accent",
 									what === option.value && "bg-muted font-medium"
 								)}
 								key={option.value}
 							>
 								<input
 									checked={what === option.value}
-									className="size-4 accent-foreground"
+									className="sr-only"
 									name="export-what"
 									onChange={() => setWhat(option.value)}
 									type="radio"
 								/>
 								{option.label}
+								{what === option.value ? (
+									<CheckIcon aria-hidden className="size-4 shrink-0" />
+								) : null}
 							</label>
 						))}
 					</div>

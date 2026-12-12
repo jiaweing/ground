@@ -159,6 +159,61 @@ const styled =
 		await page.getByLabel("Page content").getByText("What changed").waitFor();
 	};
 
+/** A page with every block that used to carry a line: table, quote, divider, to-do, key. */
+const BLOCKS_MD = [
+	"# Blocks",
+	"",
+	"Press <kbd>Ctrl</kbd> <kbd>K</kbd> to search.",
+	"",
+	"> A quote sits apart from the text around it.",
+	"",
+	"- [ ] Draft the release notes",
+	"- [x] Ship the build",
+	"",
+	"---",
+	"",
+	"| Model | Size | Use |",
+	"| --- | --- | --- |",
+	"| Search | 138 MB | Finds pages by meaning |",
+	"| Voice | 80 MB | Dictation |",
+	"| Large voice | 625 MB | Dictation, more accurate |",
+	"",
+	"```",
+	"bun install",
+	"```",
+	"",
+].join("\n");
+
+async function importBlocks(page: Page): Promise<void> {
+	await page
+		.locator("main")
+		.getByRole("button", { name: "Import Markdown" })
+		.click();
+	await page.locator('input[type="file"][accept]').setInputFiles({
+		buffer: Buffer.from(BLOCKS_MD),
+		mimeType: "text/markdown",
+		name: "Blocks.md",
+	});
+	await page.getByRole("button", { name: "Open imported pages" }).click();
+	await page.getByLabel("Page content").getByText("A quote sits").waitFor();
+	await page.mouse.move(900, 700);
+}
+
+async function openSettingsSection(
+	page: Page,
+	variant: Variant,
+	name: string
+): Promise<void> {
+	await openWorkspaceMenu(page, variant);
+	await page.getByRole("menuitem", { name: "Settings" }).click();
+	await page.locator(':text("General"):visible').first().waitFor();
+	await page
+		.getByRole("navigation", { name: "Settings sections" })
+		.getByRole("button", { exact: true, name })
+		.click();
+	await page.waitForTimeout(300);
+}
+
 export const SCENES: Scene[] = [
 	{
 		act: async (page) => {
@@ -261,5 +316,122 @@ export const SCENES: Scene[] = [
 		fresh: true,
 		name: "peek-resized",
 		only: "desktop",
+	},
+	{
+		act: (page) => importBlocks(page),
+		fresh: true,
+		name: "blocks",
+	},
+	{
+		act: async (page, { variant }) => {
+			await writePages(page, variant);
+			if (variant.mobile) {
+				await page.getByRole("button", { name: "Open pages" }).click();
+			}
+			await sidebar(page, variant)
+				.getByRole("button", { exact: true, name: "Search" })
+				.click();
+			await page.getByPlaceholder("Search pages or type a command").waitFor();
+		},
+		fresh: true,
+		name: "search",
+	},
+	{
+		act: async (page, { variant }) => {
+			await writePages(page, variant);
+			await page
+				.getByLabel("Page content")
+				.getByText("The chrome stays")
+				.click();
+			await page.keyboard.press("End");
+			await page.keyboard.press("Enter");
+			await page.keyboard.type("/");
+			await page.getByRole("option", { name: "Heading 1" }).waitFor();
+		},
+		fresh: true,
+		name: "slash-menu",
+	},
+	{
+		act: async (page) => {
+			await page
+				.locator("main")
+				.getByRole("button", { name: "Import Markdown" })
+				.click();
+			await page.getByText("Markdown files or a zip").waitFor();
+		},
+		fresh: true,
+		name: "import",
+	},
+	{
+		act: async (page, { variant }) => {
+			await writePages(page, variant);
+			await page.getByRole("button", { name: "Page actions" }).click();
+			await page.getByRole("menuitem", { name: "Export" }).click();
+			await page.getByText("Include images and files").waitFor();
+		},
+		fresh: true,
+		name: "export",
+	},
+	{
+		act: async (page, { variant }) => {
+			await writePages(page, variant);
+			await openSettingsSection(page, variant, "AI");
+		},
+		fresh: true,
+		name: "settings-ai",
+	},
+];
+
+/** Scroll a docs heading to the top so the block under it is in the shot. */
+async function scrollToHeading(page: Page, id: string): Promise<void> {
+	await page
+		.locator(`#${id}`)
+		.evaluate((heading) => heading.scrollIntoView({ block: "start" }));
+}
+
+/** The docs site (apps/fumadocs). Every scene opens a public page, no seed. */
+export const DOCS_SCENES: Scene[] = [
+	{ fresh: true, name: "docs-home", path: () => "/docs" },
+	{ fresh: true, name: "docs-format", path: () => "/docs/format" },
+	{
+		act: (page) => scrollToHeading(page, "front-matter"),
+		fresh: true,
+		name: "docs-table",
+		path: () => "/docs/format",
+	},
+	{
+		act: (page) => scrollToHeading(page, "folder-layout"),
+		fresh: true,
+		name: "docs-code",
+		path: () => "/docs/format",
+	},
+	{
+		act: async (page) => {
+			await page.evaluate(() =>
+				window.scrollTo(0, document.documentElement.scrollHeight)
+			);
+		},
+		fresh: true,
+		name: "docs-end",
+		path: () => "/docs",
+	},
+	{
+		act: async (page) => {
+			await page.keyboard.press("Control+k");
+			await page.getByRole("dialog").waitFor();
+		},
+		fresh: true,
+		name: "docs-search",
+		path: () => "/docs",
+	},
+	{
+		act: async (page) => {
+			await page.getByRole("button", { name: "Open Sidebar" }).click();
+			await page.locator("#nd-sidebar-mobile").waitFor();
+		},
+		fresh: true,
+		name: "docs-sidebar",
+		only: "phone",
+		path: () => "/docs",
 	},
 ];

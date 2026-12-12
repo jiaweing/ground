@@ -168,7 +168,7 @@ export function LinkElement(props: PlateElementProps) {
 
 export function TableElement(props: PlateElementProps) {
 	return (
-		<PlateElement {...props} className="my-2 overflow-x-auto">
+		<PlateElement {...props} className="my-2 overflow-x-auto rounded-md">
 			<table className="w-full border-collapse text-[15px]">
 				<tbody>{props.children}</tbody>
 			</table>
@@ -177,7 +177,7 @@ export function TableElement(props: PlateElementProps) {
 }
 
 export function TableRowElement(props: PlateElementProps) {
-	return <PlateElement {...props} as="tr" />;
+	return <PlateElement {...props} as="tr" className="odd:bg-muted/50" />;
 }
 
 export function TableCellElement(props: PlateElementProps) {
@@ -185,7 +185,7 @@ export function TableCellElement(props: PlateElementProps) {
 		<PlateElement
 			{...props}
 			as="td"
-			className="min-w-24 border border-border px-2 py-1 align-top"
+			className="min-w-24 px-3 py-1.5 align-top"
 		/>
 	);
 }
@@ -195,7 +195,7 @@ export function TableHeaderCellElement(props: PlateElementProps) {
 		<PlateElement
 			{...props}
 			as="th"
-			className="min-w-24 border border-border bg-muted px-2 py-1 text-left align-top font-semibold"
+			className="min-w-24 bg-muted px-3 py-1.5 text-left align-top font-semibold"
 		/>
 	);
 }
@@ -435,7 +435,7 @@ export function KbdLeaf(props: PlateLeafProps) {
 		<PlateLeaf
 			{...props}
 			as="kbd"
-			className="rounded-sm border border-border px-1 font-mono text-[0.875em]"
+			className="rounded-sm bg-muted px-1 font-mono text-[0.875em]"
 		/>
 	);
 }
@@ -447,7 +447,7 @@ function TodoMarker(props: PlateElementProps) {
 	return (
 		<div contentEditable={false}>
 			<Checkbox
-				className="absolute top-[5px] -left-6 rounded-sm border-foreground/35 data-checked:border-brand data-checked:bg-brand data-checked:text-brand-foreground dark:data-checked:bg-brand"
+				className="absolute top-[5px] -left-6 rounded-sm data-checked:bg-brand data-checked:text-brand-foreground"
 				disabled={readOnly}
 				{...checkboxProps}
 			/>

@@ -237,7 +237,7 @@ const asideClass = (
 		// Inset window take the sidebar fill.
 		style === "standard" && !hidden ? "bg-background" : "bg-sidebar",
 		(style === "floating" || hidden) &&
-			"md:overflow-hidden md:rounded-xl md:shadow-md md:ring-1 md:ring-foreground/10",
+			"md:overflow-hidden md:rounded-xl md:shadow-float",
 		style === "floating" && !hidden && "md:my-2 md:ml-2",
 		// Hidden: the sidebar leaves the layout and slides in over the page
 		// while the pointer is at the left edge.
@@ -251,7 +251,7 @@ const pageColumnClass = (style: SidebarStyle, hidden: boolean): string =>
 	cn(
 		"flex min-w-0 flex-1 flex-col bg-background",
 		style === "inset" &&
-			"md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:shadow-sm md:ring-1 md:ring-foreground/10",
+			"md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:shadow-sm",
 		style === "inset" && hidden && "md:ml-2"
 	);
 

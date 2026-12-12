@@ -107,7 +107,7 @@ export function SettingsDialog({
 					</button>
 				))}
 			</nav>
-			<div className="flex min-h-0 flex-1 flex-col md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:bg-background md:shadow-sm md:ring-1 md:ring-foreground/10">
+			<div className="flex min-h-0 flex-1 flex-col md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:bg-background md:shadow-sm">
 				<div className="flex h-12 shrink-0 items-center gap-1 pr-2 pl-5 md:h-14 md:pr-3 md:pl-8">
 					{pushed ? (
 						<button
@@ -272,16 +272,17 @@ function SidebarRow() {
 				{SIDEBAR_STYLES.map((style) => (
 					<button
 						aria-pressed={current === style}
-						className="group flex flex-col items-start gap-2 text-left"
+						className="group flex flex-col items-start gap-2 text-left outline-none"
 						key={style}
 						onClick={() => setSidebarStyle(style)}
 						type="button"
 					>
 						<span
 							className={cn(
-								"block rounded-lg p-0.5 ring-1 ring-foreground/10 group-hover:ring-foreground/25",
-								current === style &&
-									"ring-2 ring-foreground group-hover:ring-foreground"
+								"block rounded-lg p-2.5",
+								current === style
+									? "bg-foreground/15"
+									: "bg-foreground/5 group-hover:bg-foreground/10 group-focus-visible:bg-foreground/10"
 							)}
 						>
 							<StylePreview style={style} />
@@ -303,7 +304,7 @@ function SidebarRow() {
 	);
 }
 
-/** A small drawing of each style, in the app's own fills. */
+/** A small drawing of each style, in the app's own fills, on the tile of its button. */
 function StylePreview({ style }: { style: SidebarStyle }) {
 	const lines = (
 		<span className="flex flex-col gap-1 p-1.5">
@@ -322,7 +323,7 @@ function StylePreview({ style }: { style: SidebarStyle }) {
 	return (
 		<span
 			className={cn(
-				"flex h-[76px] w-[124px] overflow-hidden rounded-md",
+				"flex h-[76px] w-[124px] overflow-hidden rounded-md shadow-sm",
 				style === "inset" ? "bg-muted" : "bg-background"
 			)}
 		>
@@ -335,14 +336,14 @@ function StylePreview({ style }: { style: SidebarStyle }) {
 			{style === "inset" ? (
 				<>
 					<span className="w-[42px] shrink-0">{lines}</span>
-					<span className="my-1 mr-1 flex-1 rounded-sm bg-background shadow-sm ring-1 ring-foreground/10">
+					<span className="my-1 mr-1 flex-1 rounded-sm bg-background shadow-sm">
 						{page}
 					</span>
 				</>
 			) : null}
 			{style === "floating" ? (
 				<>
-					<span className="my-1 ml-1 w-[40px] shrink-0 rounded-sm bg-muted shadow-sm ring-1 ring-foreground/10">
+					<span className="my-1 ml-1 w-[40px] shrink-0 rounded-sm bg-muted shadow-sm">
 						{lines}
 					</span>
 					<span className="flex-1">{page}</span>

@@ -20,6 +20,89 @@ html {
 	scrollbar-gutter: stable;
 }
 
+/* No hairlines. Every theme border reads this one colour, so clearing it
+   clears them all; fills and space carry the hierarchy instead. */
+:root,
+.dark {
+	--color-fd-border: transparent;
+	--ground-fill: color-mix(
+		in oklab,
+		var(--color-fd-foreground) 5%,
+		transparent
+	);
+	--ground-fill-strong: color-mix(
+		in oklab,
+		var(--color-fd-foreground) 9%,
+		transparent
+	);
+	--ground-line: color-mix(
+		in oklab,
+		var(--color-fd-foreground) 16%,
+		transparent
+	);
+}
+
+/* The scrollbar thumb used the border colour as its fill. */
+.fd-scroll-container::-webkit-scrollbar-thumb {
+	background: var(--ground-line);
+}
+
+/* Links and buttons that were an outline only get a resting fill. In the base
+   layer, so their own hover fill still wins. */
+@layer base {
+	:is(a, button)[class~="border"]:not([class*=" bg-fd-"], [class^="bg-fd-"]) {
+		background-color: var(--ground-fill);
+	}
+}
+
+/* Tables: a filled header row and striped rows, no grid lines. */
+.prose table {
+	background: transparent;
+	border: 0;
+}
+
+.prose :is(th, td) {
+	border: 0 !important;
+}
+
+.prose th {
+	background: var(--ground-fill-strong);
+}
+
+.prose tbody tr:nth-child(even) td {
+	background: var(--ground-fill);
+}
+
+.prose code:not(pre code) {
+	background: var(--ground-fill-strong);
+	border: 0;
+}
+
+kbd {
+	background: var(--ground-fill-strong) !important;
+	border-width: 0 !important;
+}
+
+figure.shiki {
+	background: var(--ground-fill);
+	border-width: 0;
+}
+
+/* The rail beside "On this page". The marker for the current heading stays. */
+svg [class*="stroke-fd-foreground"] {
+	stroke: transparent;
+}
+
+/* A divider and a quote bar are marks the writer put on the page, so they
+   keep a line of their own. */
+.prose hr {
+	border-color: var(--ground-line);
+}
+
+.prose blockquote {
+	border-inline-start-color: var(--ground-line);
+}
+
 #nd-sidebar-mobile {
 	--fd-sidebar-drawer-offset: calc(
 		100% +
@@ -36,7 +119,7 @@ html {
 	grid-template-columns: minmax(0, 1fr);
 	overflow: hidden;
 	overscroll-behavior: contain;
-	border-width: 1px;
+	border-width: 0;
 	border-radius: var(--drawer-radius);
 }
 

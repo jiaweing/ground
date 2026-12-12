@@ -315,7 +315,7 @@ function MenuPopup({
 	}
 	return createPortal(
 		<div
-			className="fade-in-0 slide-in-from-top-1 fixed z-50 animate-in overflow-y-auto overscroll-contain rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-150"
+			className="fade-in-0 slide-in-from-top-1 fixed z-50 animate-in overflow-y-auto overscroll-contain rounded-lg bg-popover p-1 text-popover-foreground shadow-float duration-150"
 			data-slot="slash-menu"
 			style={style}
 		>

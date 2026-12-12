@@ -58,7 +58,7 @@ export function Drawer({
 				aria-label={label}
 				aria-modal="true"
 				className={cn(
-					"absolute top-[calc(var(--drawer-gap)+env(safe-area-inset-top))] bottom-[calc(var(--drawer-gap)+env(safe-area-inset-bottom))] grid w-[min(85vw,320px)] animate-in grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-(--drawer-radius) bg-popover text-popover-foreground shadow-md outline-none ring-1 ring-foreground/10 duration-150 ease-out",
+					"absolute top-[calc(var(--drawer-gap)+env(safe-area-inset-top))] bottom-[calc(var(--drawer-gap)+env(safe-area-inset-bottom))] grid w-[min(85vw,320px)] animate-in grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-(--drawer-radius) bg-popover text-popover-foreground shadow-float outline-none duration-150 ease-out",
 					side === "left"
 						? "slide-in-from-left-4 left-[calc(var(--drawer-gap)+env(safe-area-inset-left))]"
 						: "slide-in-from-right-4 right-[calc(var(--drawer-gap)+env(safe-area-inset-right))]",

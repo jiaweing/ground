@@ -66,6 +66,10 @@
 	--drawer-gap: 8px;
 	--drawer-radius: var(--radius);
 	--bottom-drawer-max-height: 50dvh;
+	/* Menus, dialogs, drawers and floating cards lift off the page with a soft
+	   shadow. Nothing in the app draws a line around a surface. */
+	--float-shadow:
+		0 1px 4px oklch(0 0 0 / 10%), 0 12px 32px -6px oklch(0 0 0 / 18%);
 }
 
 @media (min-width: 768px) {
@@ -126,6 +130,8 @@
 	--page-purple-bg: oklch(0.29 0.06 300);
 	--page-pink: oklch(0.76 0.14 350);
 	--page-pink-bg: oklch(0.3 0.06 350);
+	--float-shadow:
+		0 1px 4px oklch(0 0 0 / 40%), 0 12px 32px -6px oklch(0 0 0 / 60%);
 }
 
 @theme inline {
@@ -189,6 +195,7 @@
 	--radius-2xl: calc(var(--radius) + 8px);
 	--radius-3xl: calc(var(--radius) + 12px);
 	--radius-4xl: calc(var(--radius) + 16px);
+	--shadow-float: var(--float-shadow);
 }
 
 @layer base {

@@ -196,7 +196,7 @@ export function DictationBar() {
 				aria-label="Dictation"
 				aria-live="polite"
 				className={cn(
-					"pointer-events-auto flex h-11 min-w-0 max-w-full items-center gap-2.5 rounded-full bg-popover pl-4 text-popover-foreground text-sm shadow-lg ring-1 ring-foreground/10",
+					"pointer-events-auto flex h-11 min-w-0 max-w-full items-center gap-2.5 rounded-full bg-popover pl-4 text-popover-foreground text-sm shadow-float",
 					actions ? "pr-1.5" : "pr-4"
 				)}
 				data-slot="dictation-bar"
