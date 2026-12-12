@@ -316,7 +316,7 @@ export function GroundEditor({
 				>
 					<PlateContent
 						aria-label="Page content"
-						className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none [&_strong]:font-semibold"
+						className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none [&_strong]:font-medium"
 					/>
 				</Plate>
 			</SlashMenuContext>

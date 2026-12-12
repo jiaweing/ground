@@ -97,7 +97,7 @@ export function ImportDialog({
 			title="Import Markdown"
 		>
 			<div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-5">
-				<h2 className="m-0 font-semibold text-base">Import Markdown</h2>
+				<h2 className="m-0 font-medium text-base">Import Markdown</h2>
 				<DialogClose
 					aria-label="Close import"
 					className="flex size-9 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"

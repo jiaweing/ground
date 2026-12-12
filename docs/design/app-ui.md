@@ -25,12 +25,14 @@ The layout already loads Geist and Geist Mono (`apps/web/src/app/layout.tsx`), b
 
 Geist Mono is for code blocks and inline code inside pages only. All UI text is Geist. No serif, no italic display type.
 
+Weights stop at medium: 400 for text, 500 for titles, headings, labels and bold text in a page. Nothing is heavier, in the app or the docs. `globals.css` maps the semibold and bolder Tailwind weights to 500, so a component added later cannot bring a heavier one back.
+
 | Use | Size / line height | Weight |
 |---|---|---|
-| Page title | 40 / 1.2 (phone 30), tracking -0.02em | 700 |
-| Heading 1 | 30 / 1.3 (phone 26) | 600 |
-| Heading 2 | 24 / 1.3 (phone 22) | 600 |
-| Heading 3 | 20 / 1.35 | 600 |
+| Page title | 40 / 1.2 (phone 30), tracking -0.02em | 500 |
+| Heading 1 | 30 / 1.3 (phone 26) | 500 |
+| Heading 2 | 24 / 1.3 (phone 22) | 500 |
+| Heading 3 | 20 / 1.35 | 500 |
 | Body text | 16 / 1.6 | 400 |
 | Sidebar rows, menus, palette, settings | 14 / 20 | 400, active 500 |
 | Section labels, hints, shortcuts | 12 / 16 | 500, `text-muted-foreground` |
@@ -138,7 +140,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - **Cover.** Optional. Full main-area width, height `clamp(200px, 30vh, 280px)`, phone 160 px. Sources: a solid page colour (`--page-*-bg` in 8 swatches plus the brand green) or an image file, copied into the workspace folder. On hover, three small buttons appear bottom right, on a `--background` at 90% fill chip: Change cover, Reposition, Remove. Reposition drags the image vertically and saves the offset.
 - **Icon.** Emoji or uploaded image, 72 px (phone 56). With a cover, it overlaps the cover bottom by half its height. Without a cover, the header starts 80 px from the top (phone 32 px). Click opens the emoji picker: 352 px wide, search on top, recent row, then categories, skin tone control, Remove and Upload in the header.
 - **Add controls.** When the page has no icon or no cover, ghost buttons "Add icon" and "Add cover" sit above the title in 14 px muted text. They show on header hover on desktop, and always on touch devices.
-- **Title.** 40 px bold, the same 720 px column as the body. Placeholder "Untitled" in `--muted-foreground` at 60%. Enter moves to the first block. The title is also the file name on disk, so it saves with the body. A new page starts as the file "Untitled" with that name selected in the title, so the first key typed replaces it.
+- **Title.** 40 px weight 500, the same 720 px column as the body. Placeholder "Untitled" in `--muted-foreground` at 60%. Enter moves to the first block. The title is also the file name on disk, so it saves with the body. A new page starts as the file "Untitled" with that name selected in the title, so the first key typed replaces it.
 
 ## Editor blocks
 
@@ -178,7 +180,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 
 - Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-lg`, laid out like the Inset sidebar: the whole dialog is `--sidebar`, the left nav (220 px, 28 px rows like the sidebar) sits on it with no fill of its own, and the right pane is an inset `--background` card (8 px from the top, right and bottom edges, `rounded-xl`, `shadow-sm`, no ring), 32 px padding, content max 560 px.
 - Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
-- Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 600.
+- Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 500.
 - Changes save on change, no Save button. Destructive actions (remove device, reset index) use a confirm dialog with the `--destructive` button.
 - Phone: a floating sheet (see Drawers and sheets) that keeps its full height on every step. It opens on the list of sections: 44 px rows with a chevron on the right. Tapping a section pushes it; the header then shows a back button and the section name.
 
@@ -263,10 +265,10 @@ Show a code                      Enter a code                    Both devices
 | State | What shows |
 |---|---|
 | `starting` | The dialog opens at once with the code area empty; a spinner shows only if it takes over 150 ms. |
-| `code` | The code in 28 px Geist weight 600, `tabular-nums`, letter spacing 0.06em, as two groups of five (`7KQ2M-X9D4R`), with a Copy button. Left of it the QR code at 148 px on a white `rounded-md` tile in both themes (a QR must stay dark on white). One 13 px muted line: "Open Settings > Sync on your other device and choose Enter a code." Then "Expires in 9:41", counting down from 10 minutes. The QR shows only in builds where another Ground build can scan it; until then the tile is left out and the code is centred. |
+| `code` | The code in 28 px Geist weight 500, `tabular-nums`, letter spacing 0.06em, as two groups of five (`7KQ2M-X9D4R`), with a Copy button. Left of it the QR code at 148 px on a white `rounded-md` tile in both themes (a QR must stay dark on white). One 13 px muted line: "Open Settings > Sync on your other device and choose Enter a code." Then "Expires in 9:41", counting down from 10 minutes. The QR shows only in builds where another Ground build can scan it; until then the tile is left out and the code is centred. |
 | Enter a code | One input, 44 px tall, 18 px text, autofocus. It upper-cases as you type, adds the dash after five characters, and accepts a pasted code or QR payload. Connect is enabled when the code is complete. On devices with a camera, once scanning is built, a "Scan QR code" ghost button sits under the input. |
 | `connecting` | The input is locked, Connect shows a spinner and reads "Connecting". Cancel stays. |
-| `confirm` | Both screens show the same six digits in 40 px weight 600, `tabular-nums`, as two groups of three, with "Pairing with {peerName}" and "Expires in 1:48" (2 minutes). Buttons: Cancel and "They match" (primary). After this side confirms, the buttons give way to one muted line: "Waiting for {peerName}". If the other side confirmed first, a muted line above the buttons says "{peerName} confirmed". |
+| `confirm` | Both screens show the same six digits in 40 px weight 500, `tabular-nums`, as two groups of three, with "Pairing with {peerName}" and "Expires in 1:48" (2 minutes). Buttons: Cancel and "They match" (primary). After this side confirms, the buttons give way to one muted line: "Waiting for {peerName}". If the other side confirmed first, a muted line above the buttons says "{peerName} confirmed". |
 | `paired` | A 20 px check in `--brand`, "Paired with {peerName}", one button: Done. The device is already in the list behind the dialog, online. |
 | `failed` | The step is replaced by one 14 px line and one button. No toast. |
 
@@ -347,11 +349,11 @@ A database is a page whose rows are pages. It uses the page header (cover, icon,
 - **Table.** Header row 32 px: property type icon and name in 13 px muted. Rows 36 px, 8 px cell padding, text truncates. No rules: the header row is a `--muted` fill and every other row is `--muted` at 50%. Row hover: `--muted`. The title cell shows an "Open" button on hover. Drag a header edge to resize (min 120 px); drag a header to reorder. A `+` after the last header adds a property. The last row is "+ New" in muted text. Under it, the row count in 12 px muted.
 - **Board.** Grouped by a select or status property. Columns 272 px wide, 8 px apart, each a `--muted` fill `rounded-lg` panel with 8 px padding. Column header: the option chip and a count. Cards: `--background` fill, `rounded-md`, 8 x 12 px padding, title 14 px weight 500, up to three properties under it in 12 px. No card shadow and no card border: the fill change carries it. Drag cards between and within columns with the `--drop-line`. "+ New" at the foot of each column.
 - **List.** Rows 36 px: page icon, title, then up to three properties right aligned in 13 px muted. Hover `--muted` at 50%.
-- **Calendar.** By a date property. Header: month and year in 16 px weight 600, then previous, next and Today buttons. A seven column month grid with no lines: each day is a `--muted` 50% tile, `rounded-md`, 2 px apart, at least 112 px tall, day number 12 px in the top right; today's number sits in a 20 px `--brand` circle. Rows show as 24 px `--muted` chips that truncate; more than three in a day become "+2 more", which opens a popover list. Drag a chip to another day to change its date. Click an empty day to add a row on that date.
+- **Calendar.** By a date property. Header: month and year in 16 px weight 500, then previous, next and Today buttons. A seven column month grid with no lines: each day is a `--muted` 50% tile, `rounded-md`, 2 px apart, at least 112 px tall, day number 12 px in the top right; today's number sits in a 20 px `--brand` circle. Rows show as 24 px `--muted` chips that truncate; more than three in a day become "+2 more", which opens a popover list. Drag a chip to another day to change its date. Click an empty day to add a row on that date.
 - **Property values.** Select, multi-select and status are chips: `--page-*-bg` fill, `--page-*` text, `rounded-sm`, 20 px tall, 12 px text, 6 px side padding; status adds a 6 px dot. Checkbox is the to-do checkbox. Dates read "12 Dec 2026". URLs are links. A relation is a chip with the page icon and title on `--muted`. Empty cells stay empty: no "Empty" text.
 - **Editing a cell.** Click to edit in place. Select types open a 240 px popover: a filter input, the options, and "Create {typed text}" as the last row.
 - **Opening a row.** Click the title or "Open": on desktop the row page opens in a 560 px floating right side sheet with a button to open it full page; on phones it opens full page. A row page lists its properties above the body: 32 px rows, a 160 px muted label with the type icon, the value editable in place.
-- **Inline database.** A database placed inside a page is a block: its name in 16 px weight 600, the same view bar, and the view at the 720 px column width; a table wider than the column scrolls sideways inside its block.
+- **Inline database.** A database placed inside a page is a block: its name in 16 px weight 500, the same view bar, and the view at the 720 px column width; a table wider than the column scrolls sideways inside its block.
 - **Phone.** Tables scroll sideways with the title column pinned. Board columns are 85vw wide and snap. The view bar scrolls sideways; Filter and Sort open as bottom sheets.
 - **Large databases.** Rows, cards and calendar chips are virtualized; nothing shows a spinner for local data.
 

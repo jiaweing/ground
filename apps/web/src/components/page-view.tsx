@@ -247,7 +247,7 @@ function TitleInput({
 		<input
 			aria-label="Page title"
 			autoFocus={autoFocus}
-			className="mb-2 w-full bg-transparent font-bold text-[30px] leading-[1.2] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/60 md:text-[40px]"
+			className="mb-2 w-full bg-transparent font-medium text-[30px] leading-[1.2] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/60 md:text-[40px]"
 			onBlur={() => onCommit(draft)}
 			onChange={(event) => setDraft(event.target.value)}
 			onFocus={(event) => {

@@ -58,24 +58,24 @@ const textBlock = (
 export const ParagraphElement = textBlock("p", BLOCK);
 export const H1Element = textBlock(
 	"h1",
-	"mt-8 mb-1 font-semibold text-[26px] leading-[1.3] md:text-[30px]"
+	"mt-8 mb-1 font-medium text-[26px] leading-[1.3] md:text-[30px]"
 );
 export const H2Element = textBlock(
 	"h2",
-	"mt-6 mb-1 font-semibold text-[22px] leading-[1.3] md:text-2xl"
+	"mt-6 mb-1 font-medium text-[22px] leading-[1.3] md:text-2xl"
 );
 export const H3Element = textBlock(
 	"h3",
-	"mt-4 mb-1 font-semibold text-xl leading-[1.35]"
+	"mt-4 mb-1 font-medium text-xl leading-[1.35]"
 );
 export const H4Element = textBlock(
 	"h4",
-	"mt-3 mb-1 font-semibold text-lg leading-[1.4]"
+	"mt-3 mb-1 font-medium text-lg leading-[1.4]"
 );
-export const H5Element = textBlock("h5", "mt-3 mb-1 font-semibold text-base");
+export const H5Element = textBlock("h5", "mt-3 mb-1 font-medium text-base");
 export const H6Element = textBlock(
 	"h6",
-	"mt-3 mb-1 font-semibold text-muted-foreground text-base"
+	"mt-3 mb-1 font-medium text-muted-foreground text-base"
 );
 export const BlockquoteElement = textBlock(
 	"blockquote",
@@ -195,7 +195,7 @@ export function TableHeaderCellElement(props: PlateElementProps) {
 		<PlateElement
 			{...props}
 			as="th"
-			className="min-w-24 bg-muted px-3 py-1.5 text-left align-top font-semibold"
+			className="min-w-24 bg-muted px-3 py-1.5 text-left align-top font-medium"
 		/>
 	);
 }

@@ -35,7 +35,7 @@ export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 	return (
 		<section className="flex flex-col gap-3">
 			<div className="flex flex-col gap-0.5">
-				<h3 className="m-0 font-semibold text-[13px]">Search model</h3>
+				<h3 className="m-0 font-medium text-[13px]">Search model</h3>
 				<p className="m-0 text-[13px] text-muted-foreground">
 					Finds pages by meaning. Runs on this device.
 				</p>
@@ -69,7 +69,7 @@ export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 			>
 				<div className="flex flex-col gap-4 p-5">
 					<div className="flex flex-col gap-1">
-						<h2 className="m-0 font-semibold text-base">
+						<h2 className="m-0 font-medium text-base">
 							Rebuild the search index?
 						</h2>
 						<p className="m-0 text-muted-foreground text-sm">

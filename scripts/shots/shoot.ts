@@ -81,6 +81,29 @@ if (selected.some((scene) => !scene.fresh)) {
 }
 
 let failures = 0;
+let heavyTotal = 0;
+// The spec caps every weight at medium, so each scene also lists the text
+// that is drawn heavier than that.
+const MAX_WEIGHT = 500;
+
+function heavyText(max: number): string[] {
+	const found: string[] = [];
+	const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		const text = node.textContent?.trim();
+		const parent = node.parentElement;
+		if (!(text && parent) || parent.getClientRects().length === 0) {
+			continue;
+		}
+		const weight = Number(getComputedStyle(parent).fontWeight);
+		if (weight > max) {
+			found.push(
+				`${weight} <${parent.tagName.toLowerCase()}> ${text.slice(0, 40)}`
+			);
+		}
+	}
+	return found;
+}
 
 async function shoot(scene: Scene, variant: Variant): Promise<void> {
 	const context = await browser.newContext({
@@ -98,6 +121,12 @@ async function shoot(scene: Scene, variant: Variant): Promise<void> {
 		await scene.act?.(page, { seed, variant });
 		await page.waitForTimeout(300);
 		emit(shotName, await page.screenshot());
+		const heavy = await page.evaluate(heavyText, MAX_WEIGHT);
+		heavyTotal += heavy.length;
+		process.stdout.write(
+			`weight ${shotName} over-${MAX_WEIGHT}=${heavy.length} ${heavy.slice(0, 8).join(" | ")}
+`
+		);
 		process.stdout.write(`shot ${shotName}
 `);
 	} catch (error) {
@@ -126,6 +155,8 @@ await jobs.reduce<Promise<void>>(
 );
 
 await browser.close();
+process.stdout.write(`weight total over-${MAX_WEIGHT}=${heavyTotal}
+`);
 if (failures > 0) {
 	process.stdout.write(`${failures} shots failed
 `);

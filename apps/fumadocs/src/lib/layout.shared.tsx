@@ -9,7 +9,7 @@ export function baseOptions(): BaseLayoutProps {
 			title: (
 				<>
 					<GroundMark className="size-6 shrink-0" />
-					<span className="font-semibold">{appName}</span>
+					<span className="font-medium">{appName}</span>
 				</>
 			),
 		},

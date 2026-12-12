@@ -120,7 +120,7 @@ export function SettingsDialog({
 							<ChevronLeftIcon className="size-5" />
 						</button>
 					) : null}
-					<h2 className="m-0 min-w-0 flex-1 truncate font-semibold text-base">
+					<h2 className="m-0 min-w-0 flex-1 truncate font-medium text-base">
 						<span className="md:hidden">{pushed ? label : "Settings"}</span>
 						<span className="hidden md:inline">{label}</span>
 					</h2>

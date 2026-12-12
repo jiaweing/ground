@@ -20,6 +20,23 @@ html {
 	scrollbar-gutter: stable;
 }
 
+/* Weights stop at medium, the same rule as the app. The heavier Tailwind
+   names resolve to 500 for the site chrome; the page text sets its own
+   weights, so headings, bold text and table headers are capped here. */
+@theme {
+	--font-weight-semibold: 500;
+	--font-weight-bold: 500;
+	--font-weight-extrabold: 500;
+	--font-weight-black: 500;
+}
+
+b,
+strong,
+th,
+.prose :is(h1, h2, h3, h4, h5, h6, b, strong, th, dt, summary) {
+	font-weight: 500;
+}
+
 /* No hairlines. Every theme border reads this one colour, so clearing it
    clears them all; fills and space carry the hierarchy instead. */
 :root,
