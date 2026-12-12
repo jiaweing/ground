@@ -127,7 +127,7 @@ function ThemeRow() {
 						className={cn(
 							"flex h-8 items-center gap-1.5 rounded-sm px-3 text-muted-foreground text-sm hover:text-foreground [&_svg]:size-4",
 							theme === option.value &&
-								"bg-background font-medium text-foreground shadow-sm"
+								"bg-background font-medium text-foreground"
 						)}
 						key={option.value}
 						onClick={() => setTheme(option.value)}

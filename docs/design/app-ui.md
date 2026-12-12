@@ -9,6 +9,7 @@ The spec the app builds to. Goal: feels like Notion, loads like a local app. Con
 - **Fast motion.** Hover and fill changes 100 ms. Popovers, drawer and dialogs 150 ms ease-out, opacity plus 4 px slide. No text entrance animations. Page switches are instant from the local store: no spinner, no skeleton unless a load passes 150 ms.
 - **Only what works.** A menu item, settings section or sidebar row appears only when its feature runs end to end. No "soon", no disabled teasers, no sample pages.
 - **Copy.** Sentence case. Labels say the action ("New page", "Move to trash"). No helper text that restates the label.
+- **Scrollbars.** Thin and quiet everywhere: `scrollbar-width: thin`, thumb `--foreground` at 20%, no track fill. Set once in `globals.css`; no surface shows the stock grey rail. The page scroll area reserves its scrollbar space on both sides (`scrollbar-gutter: stable both-edges`), so the column stays centred and does not jump when a page grows past the window.
 
 ## Type
 
@@ -147,7 +148,8 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - **Gutter.** On block hover, a `+` and a drag handle (`GripVertical`, 16 px) appear 48 px left of the block, muted, each a 24 px hit area. `+` opens the slash menu below a new empty block. The handle drags the block (drop line `--drop-line`) and on click opens the block menu: turn into, colour, duplicate, copy link, delete.
 - **Selection.** Text selection and selected blocks use `--selection`. Selected blocks get the fill with `rounded-sm`, no outline.
 - **Placeholder.** Only on the focused empty paragraph: "Type / for commands". Empty headings show "Heading 1", "Heading 2", "Heading 3".
-- **Lists.** 24 px indent per level, markers in `--foreground`. To-do checkbox 16 px, `rounded-sm`; checked fill `--brand` with a white check, text goes `--muted-foreground` with line-through.
+- **Lists.** 24 px indent per level, markers in `--foreground`. To-do checkbox 16 px, `rounded-sm`, centred on the first line of text; unchecked it has a 1 px border in `--foreground` at 35% so it reads on white and on dark; checked fill `--brand` with a white check, text goes `--muted-foreground` with line-through.
+- **Leaving a block.** Quote, callout and toggle hold more than one line, so they need a way out: Enter on an empty last line leaves the block and makes a plain paragraph below it. Backspace at the start of an empty first line turns the block back into a paragraph. Enter on an empty list or to-do item does the same (outdent first when nested). Markdown shortcuts work inside them (a code fence typed in a toggle makes a code block).
 - **Toggle.** 20 px chevron rotates 90 degrees in 100 ms.
 - **Quote.** 3 px left bar in `--foreground`, 14 px left padding, 18 px text.
 - **Callout.** `--muted` fill (or a `--page-*-bg` the user picks), `rounded-md`, 16 px padding, emoji at 20 px.
@@ -176,7 +178,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 ## Settings dialog
 
 - Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-lg`. Left nav 220 px on `--sidebar` fill with 28 px rows like the sidebar; right pane `--background`, 32 px padding, content max 560 px.
-- Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only), Workspace (name, icon, folder location with Show in folder on desktop), AI (provider, API key, chat model, local embedding model with the preset list showing size and download state), Sync (this device, paired devices, pair a device), Import and export, Shortcuts.
+- Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
 - Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 600.
 - Changes save on change, no Save button. Destructive actions (remove device, reset index) use a confirm dialog with the `--destructive` button.
 - Phone: a floating sheet (see Drawers and sheets). The nav is a list; tapping a section pushes it with a back button.
@@ -235,6 +237,150 @@ Every drawer and sheet floats as a card. The first one adds `Drawer` and `Sheet`
 - **Corners** `--drawer-radius` (`rounded-lg`) on all four.
 - **Surface** `--popover`, `ring-1 ring-foreground/10` and `shadow-md`, like menus.
 
+## Sync
+
+Sync is device to device over iroh (`packages/sync`): no account, no server that holds notes. The UI shows only what the engine reports (`SyncStatus`), nothing invented. The section appears in a build only when that build can sync (desktop first).
+
+**Settings > Sync** has three groups, top to bottom.
+
+- **This device.** One row: "Device name", a text input (max 64 characters), saved on blur or Enter. Under it, one 13 px muted line from `relay`: "Reachable from any network" when a relay is set, "Reachable on this network only" when it is null.
+- **Paired devices.** One row per device, 48 px, `--muted` fill, `rounded-md`, 8 px apart: a `MonitorSmartphone` icon (16 px, muted), the name in 14 px weight 500, and under it 12 px muted text: a 6 px `--brand` dot and "Online", or "Last seen 2 hours ago", or "Not seen yet" when `lastSeen` is null. A ghost "Remove" button sits at the right, on hover on desktop and always on touch. With no devices the list is one muted line: "No paired devices".
+- **Pair a device.** Two buttons side by side: "Show a code" (primary) and "Enter a code" (secondary). Both open the pairing dialog.
+
+Remove asks first: title "Remove {name}?", body "It stops syncing with this device. Notes already on it stay there.", buttons Cancel and Remove (`--destructive`). The other device drops this one too, at once when online or when it next connects.
+
+**Pairing dialog.** 440 px wide, `rounded-lg`; a floating bottom sheet on phones. One step on screen at a time, driven by `PairingView.state`. Closing the dialog or pressing Cancel calls `cancelPairing`.
+
+```
+Show a code                      Enter a code                    Both devices
++----------------------------+   +----------------------------+  +----------------------------+
+| Pair a device              |   | Pair a device              |  | Check the number           |
+|                            |   |                            |  |                            |
+|  +------+   7KQ2M-X9D4R    |   |  Code from the other device|  |         481 207            |
+|  |  QR  |   [Copy]         |   |  [ 7KQ2M-X9D4R          ]  |  |                            |
+|  +------+                  |   |                            |  |  Pairing with Jia's laptop |
+|  Expires in 9:41           |   |                            |  |  Expires in 1:48           |
+|                  [Cancel]  |   |        [Cancel] [Connect]  |  |   [Cancel] [They match]    |
++----------------------------+   +----------------------------+  +----------------------------+
+```
+
+| State | What shows |
+|---|---|
+| `starting` | The dialog opens at once with the code area empty; a spinner shows only if it takes over 150 ms. |
+| `code` | The code in 28 px Geist weight 600, `tabular-nums`, letter spacing 0.06em, as two groups of five (`7KQ2M-X9D4R`), with a Copy button. Left of it the QR code at 148 px on a white `rounded-md` tile in both themes (a QR must stay dark on white). One 13 px muted line: "Open Settings > Sync on your other device and choose Enter a code." Then "Expires in 9:41", counting down from 10 minutes. The QR shows only in builds where another Ground build can scan it; until then the tile is left out and the code is centred. |
+| Enter a code | One input, 44 px tall, 18 px text, autofocus. It upper-cases as you type, adds the dash after five characters, and accepts a pasted code or QR payload. Connect is enabled when the code is complete. On devices with a camera, once scanning is built, a "Scan QR code" ghost button sits under the input. |
+| `connecting` | The input is locked, Connect shows a spinner and reads "Connecting". Cancel stays. |
+| `confirm` | Both screens show the same six digits in 40 px weight 600, `tabular-nums`, as two groups of three, with "Pairing with {peerName}" and "Expires in 1:48" (2 minutes). Buttons: Cancel and "They match" (primary). After this side confirms, the buttons give way to one muted line: "Waiting for {peerName}". If the other side confirmed first, a muted line above the buttons says "{peerName} confirmed". |
+| `paired` | A 20 px check in `--brand`, "Paired with {peerName}", one button: Done. The device is already in the list behind the dialog, online. |
+| `failed` | The step is replaced by one 14 px line and one button. No toast. |
+
+Failure copy, by `reason`:
+
+| Reason | Line | Button |
+|---|---|---|
+| `wrong-code` | "That code did not match. Check it and try again." Shown under the input in `--destructive` 13 px; the input keeps its text and stays focused. | Connect |
+| `too-many-attempts` | "Too many wrong codes. Make a new code on the other device." | Close |
+| `expired` | "The code ran out of time." | New code (host) or Try again (joiner) |
+| `cancelled` | "Pairing was cancelled on the other device." | Close |
+| `busy` | "That device is already pairing with another one." | Try again |
+| `unreachable` | "Could not reach the other device. Check that both are online." | Try again |
+| `lost` | "The connection dropped. Check that both devices are online." | Try again |
+| `self` | "That code is from this device. Enter it on the other one." | Close |
+| `protocol` | "The two devices run different versions of Ground. Update both." | Close |
+| `save-failed` | "Paired, but this device could not save it. Check the workspace folder is writable." | Try again |
+
+**Top bar dot** with at least one paired device: the tooltip gains a second line, "2 of 2 devices online" or "No devices online, edits sync when one is back". The dot colour still follows the save state; being offline is normal for a local-first app and is not an error colour.
+
+## AI settings
+
+Settings > AI. Keys go to the OS keychain and are never shown again after saving. Two groups.
+
+- **Chat model.**
+  - Provider: a select with OpenAI-compatible, Anthropic, Ollama, llama.cpp.
+  - Base URL: shown for all but Anthropic, prefilled for Ollama (`http://localhost:11434/v1`) and llama.cpp (`http://localhost:8080/v1`).
+  - API key: a password input. Once saved the row reads "Saved" with Replace and Remove buttons. Hidden for Ollama and llama.cpp.
+  - Model: a combobox filled from the provider's model list once the key works; free text when the provider has no list.
+  - Test: a secondary button. The result sits beside it: a `--brand` check and "Works", or the provider's own error text in `--destructive`.
+- **Search model.** Desktop only, since it runs on the device. The four presets from `docs/plan.md` as a list, each row 56 px, `--muted` fill, `rounded-md`, 8 px apart: name in 14 px weight 500 ("Default"), then model, size and one note in 12 px muted ("EmbeddingGemma 300M, 330 MB, multilingual"). The right side shows the row's state:
+
+| State | Right side |
+|---|---|
+| Not downloaded | Secondary button "Download" |
+| Downloading | A 2 px progress bar in `--brand` across the row bottom, "124 of 330 MB", and Cancel |
+| Downloaded | Secondary button "Use", and a trash icon button that deletes the file |
+| Indexing | "Indexing 1,240 of 8,000 pages". Search keeps using the old model until it finishes |
+| In use | A 6 px `--brand` dot and "In use" |
+
+Under the list: "Rebuild index" (secondary; confirm dialog with the `--destructive` button).
+
+## AI chat
+
+Shows only when a chat model is set and answers; until then the only AI surface is Settings > AI.
+
+- **Open** with `Ctrl J` (Cmd J), the "Ask AI" palette action, or a `Sparkles` icon button in the top bar, left of the sync dot.
+- **Desktop.** A right panel, 400 px, full height, `--sidebar` fill, no border; the page column narrows to make room and keeps its 720 px text column while the window allows. Under 1100 px window width and on phones it is a floating right side sheet (see Drawers and sheets), so it is never capped at half height.
+- **Header** 44 px: "Ask AI", then icon buttons for new chat, past chats (a menu of the last 20, titled by first question) and close.
+- **Messages.** Your question: `--muted` fill, `rounded-lg`, 8 x 12 px padding, right aligned, max 85% width. The answer: plain text on the panel fill, 14 / 22, no bubble, Markdown rendered with the editor's block styles at 14 px. Text streams in as it arrives, with no typing dots and no entrance animation.
+- **Citations.** Each claim from the notes ends with a numbered chip (`1`, 12 px, `--muted` fill, `rounded-sm`, 16 px tall). Under the answer, "Sources" in 12 px muted, then one 28 px row per source: page icon, page title, and the cited line truncated in muted text. Click a chip or a row to open the page, scroll to the block and hold `--selection` on it for 1 s.
+- **Answer actions**, on hover under the answer (always on touch): Copy, Insert into page (adds the answer as blocks at the cursor), Retry.
+- **Composer**, pinned to the bottom: a text area that grows from 1 to 6 lines, `--muted` fill, `rounded-lg`, no border, placeholder "Ask about your notes". Left under it a scope chip that toggles "All pages" and "This page". Right a 28 px primary send button; while an answer streams it becomes Stop. Enter sends, Shift Enter adds a line.
+- **Errors** show in the thread as one line in `--destructive` with the provider's message and a Retry button. No toast.
+
+## Databases
+
+A database is a page whose rows are pages. It uses the page header (cover, icon, title) and then a view bar.
+
+- **View bar** 36 px, under the title. Left: one tab per view (type icon 16 px, name 14 px; the active tab has `--accent` fill, `rounded-md`, weight 500), then `+` to add a view (table, board, list, calendar). Right: Filter, Sort, a search icon that opens an inline 200 px input, `...` (rename, duplicate, delete view, properties), and a small primary "New" button.
+- **Filters and sorts** open as 320 px popovers. Each rule is one row: property, condition, value, remove. When set, they show under the view bar as 28 px chips on `--muted` ("Status is Doing"); click a chip to edit it.
+- **Table.** Header row 32 px: property type icon and name in 13 px muted. Rows 36 px, 8 px cell padding, text truncates. Tables are the one place rules are allowed: 1 px `--border` lines between rows only, no column lines. Row hover: `--muted` at 50%. The title cell shows an "Open" button on hover. Drag a header edge to resize (min 120 px); drag a header to reorder. A `+` after the last header adds a property. The last row is "+ New" in muted text. Under it, the row count in 12 px muted.
+- **Board.** Grouped by a select or status property. Columns 272 px wide, 8 px apart, each a `--muted` fill `rounded-lg` panel with 8 px padding. Column header: the option chip and a count. Cards: `--background` fill, `rounded-md`, 8 x 12 px padding, title 14 px weight 500, up to three properties under it in 12 px. No card shadow and no card border: the fill change carries it. Drag cards between and within columns with the `--drop-line`. "+ New" at the foot of each column.
+- **List.** Rows 36 px: page icon, title, then up to three properties right aligned in 13 px muted. Hover `--muted` at 50%.
+- **Calendar.** By a date property. Header: month and year in 16 px weight 600, then previous, next and Today buttons. A seven column month grid with 1 px `--border` lines, cells at least 112 px tall, day number 12 px in the top right; today's number sits in a 20 px `--brand` circle. Rows show as 24 px `--muted` chips that truncate; more than three in a day become "+2 more", which opens a popover list. Drag a chip to another day to change its date. Click an empty day to add a row on that date.
+- **Property values.** Select, multi-select and status are chips: `--page-*-bg` fill, `--page-*` text, `rounded-sm`, 20 px tall, 12 px text, 6 px side padding; status adds a 6 px dot. Checkbox is the to-do checkbox. Dates read "12 Dec 2026". URLs are links. A relation is a chip with the page icon and title on `--muted`. Empty cells stay empty: no "Empty" text.
+- **Editing a cell.** Click to edit in place. Select types open a 240 px popover: a filter input, the options, and "Create {typed text}" as the last row.
+- **Opening a row.** Click the title or "Open": on desktop the row page opens in a 560 px floating right side sheet with a button to open it full page; on phones it opens full page. A row page lists its properties above the body: 32 px rows, a 160 px muted label with the type icon, the value editable in place.
+- **Inline database.** A database placed inside a page is a block: its name in 16 px weight 600, the same view bar, and the view at the 720 px column width; a table wider than the column scrolls sideways inside its block.
+- **Phone.** Tables scroll sideways with the title column pinned. Board columns are 85vw wide and snap. The view bar scrolls sideways; Filter and Sort open as bottom sheets.
+- **Large databases.** Rows, cards and calendar chips are virtualized; nothing shows a spinner for local data.
+
+## Import from Notion
+
+Entry points, all shown only once import works: the sidebar Import row, the first-run row, the palette action, and Settings > Import and export.
+
+- **Dialog** 560 px wide, one step at a time.
+  1. **Source.** Two 64 px rows on `--muted`: "Connect Notion" (icon, label, 13 px muted line "Paste an integration token") and "Notion export zip" ("Drop the zip here or choose a file"). The zip row is also a drop target: on drag-over it takes `--brand` at 12%. No dashed border.
+  2. **Token** (Connect only). One password input, a link "Where to find the token" to the docs page, and Continue. A bad token shows Notion's error under the input in `--destructive`.
+  3. **Pick.** What was found: "128 pages, 6 databases" in 14 px weight 500, then the top-level pages as a checklist, all ticked. Primary button "Import".
+  4. **Progress.** "Importing 412 of 1,280" with a 2 px `--brand` bar. The dialog can be closed; the import carries on in the background and survives a restart. While it runs, the sidebar Import row shows the same count in 12 px muted and the same bar along its bottom edge.
+  5. **Result.** "Imported 1,280 pages and 6 databases". If anything was skipped: "3 items skipped", which expands to a list with the reason for each. One primary button: "Open imported pages".
+- Imported pages keep their nesting and land at the top level of the workspace.
+
+## Export
+
+Since the workspace is already a folder of Markdown, export is for sharing a copy.
+
+- **Entry points.** The page `...` menu ("Export"), the palette ("Export workspace"), and Settings > Import and export.
+- **Settings > Import and export** shows the workspace folder path with "Show in folder" (desktop) first, then two buttons: "Import from Notion" and "Export workspace".
+- **Dialog** 440 px wide, three rows in the settings row pattern: What (This page, This page and subpages, Whole workspace), Format (Markdown, or Markdown and CSV when databases are included), and "Include images and files" (a switch, on by default). Primary button "Export". More than one file exports as a zip.
+- **Result.** Desktop opens the system save dialog, then a toast: "Exported 214 pages" with a "Show in folder" action. In the browser the file downloads.
+
+## Agents
+
+Settings > Agents, shown once the local API, MCP server or CLI ships in that build (desktop).
+
+- **Local API.** A switch "Let other apps read and write this workspace", off by default. When on: the address (`http://127.0.0.1:port`) with Copy, and the token as dots with Copy and "New token" (confirm dialog; old token stops working).
+- **MCP.** A read-only code block with the config snippet for an MCP client and a Copy button, on `--muted` in Geist Mono (it is code, so mono is right here).
+- **CLI.** One line with the install command and Copy.
+
+## Plugins
+
+Settings > Plugins, shown once the plugin system ships.
+
+- **Installed.** One 56 px row per plugin on `--muted`: name 14 px weight 500, version and author in 12 px muted, a switch at the right, and `...` (settings, when the plugin has any; check for update; remove).
+- **Turning one on** opens a confirm dialog that lists what it asks for in plain words ("Read your pages", "Change your pages", "Connect to api.example.com", "Use your AI model"), with Cancel and "Turn on". Third-party plugins are off until this is confirmed.
+- **Add a plugin.** A menu button with: From a folder, From a zip, From GitHub (one input for `owner/repo`). Errors show under the input.
+- **Themes and snippets.** A select for the theme (Default plus installed themes) and a list of CSS snippets from `.ground/snippets/`, each with a switch.
+
 ## Shortcuts
 
 | Action | Windows / Linux | macOS |
@@ -244,6 +390,7 @@ Every drawer and sheet floats as a card. The first one adds `Drawer` and `Sheet`
 | Toggle sidebar | Ctrl \ | Cmd \ |
 | Toggle theme | Ctrl Shift L | Cmd Shift L |
 | Settings | Ctrl , | Cmd , |
+| Ask AI (once chat works) | Ctrl J | Cmd J |
 
 ## Screenshot set for review
 
@@ -255,3 +402,7 @@ Each UI change brings these at 1440 and 390 wide, light and dark, from the runni
 4. Command palette with a query that hits titles and content.
 5. Settings, General and AI sections.
 6. Phone: drawer open, and editing with the keyboard toolbar.
+7. Sync: the Sync section with a paired device, and the pairing dialog at the code, number and failed steps.
+8. AI chat with an answer that cites two pages.
+9. A database in table, board and calendar views.
+10. Notion import at the pick, progress and result steps.

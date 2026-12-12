@@ -106,7 +106,7 @@ function Draggable(props: PlateElementProps) {
 		>
 			<div
 				className={cn(
-					"absolute top-0 -left-12 hidden w-12 items-center justify-end pr-1 opacity-0 transition-opacity duration-100 group-hover/block:opacity-100 has-[[data-popup-open]]:opacity-100 md:flex",
+					"absolute top-0 -left-12 hidden w-12 items-center justify-end opacity-0 transition-opacity duration-100 group-hover/block:opacity-100 has-[[data-popup-open]]:opacity-100 md:flex",
 					FIRST_LINE[element.type] ?? "h-8"
 				)}
 				contentEditable={false}

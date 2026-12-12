@@ -437,7 +437,7 @@ export function GroundApp() {
 					</nav>
 					{current ? <SaveDot savedAt={savedAt} state={saveState} /> : null}
 				</header>
-				<main className="min-h-0 flex-1 overflow-y-auto">
+				<main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
 					{reopenName ? (
 						<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
 							<span className="text-muted-foreground">

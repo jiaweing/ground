@@ -447,7 +447,7 @@ function TodoMarker(props: PlateElementProps) {
 	return (
 		<div contentEditable={false}>
 			<Checkbox
-				className="absolute top-[7px] -left-6 rounded-sm data-checked:border-brand data-checked:bg-brand data-checked:text-brand-foreground dark:data-checked:bg-brand"
+				className="absolute top-[5px] -left-6 rounded-sm border-foreground/35 data-checked:border-brand data-checked:bg-brand data-checked:text-brand-foreground dark:data-checked:bg-brand"
 				disabled={readOnly}
 				{...checkboxProps}
 			/>

@@ -194,6 +194,11 @@
 @layer base {
 	* {
 		@apply border-border outline-ring/50;
+		/* Thin and quiet (docs/design/app-ui.md): a thumb only, no track, so no
+		   surface gets a grey rail. */
+		scrollbar-color: color-mix(in oklab, var(--foreground) 20%, transparent)
+			transparent;
+		scrollbar-width: thin;
 	}
 	body {
 		@apply font-sans bg-background text-foreground;
