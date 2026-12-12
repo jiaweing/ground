@@ -39,6 +39,7 @@ import {
 	useCanDictate,
 } from "@/components/dictation";
 import { ExportDialog } from "@/components/export-dialog";
+import { GroundMark } from "@/components/ground-mark";
 import { ImportDialog } from "@/components/import-dialog";
 import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
@@ -468,14 +469,7 @@ export function GroundApp() {
 					touch ? "h-9" : "h-7 pr-1"
 				)}
 			>
-				{/* biome-ignore lint/performance/noImgElement: static export serves the icon as a file */}
-				<img
-					alt=""
-					className="size-5 rounded-sm"
-					height={20}
-					src="/ground-icon.png"
-					width={20}
-				/>
+				<GroundMark className="size-5 shrink-0" />
 				<span className="truncate">
 					{workspace.local ? workspace.label : "Ground"}
 				</span>
@@ -880,8 +874,7 @@ function FirstRun({
 	return (
 		<div className="flex min-h-full items-center justify-center px-5 py-10">
 			<div className="flex w-full max-w-[400px] flex-col items-center gap-4 text-center">
-				{/* biome-ignore lint/performance/noImgElement: static export serves the icon as a file */}
-				<img alt="Ground" height={48} src="/ground-icon.png" width={48} />
+				<GroundMark className="size-12" />
 				<h1 className="font-semibold text-2xl">Start your workspace</h1>
 				<div className="flex w-full flex-col gap-2">
 					<FirstRunRow icon={<PlusIcon />} onClick={onNewPage}>

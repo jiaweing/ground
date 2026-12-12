@@ -1,5 +1,5 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
-import Image from "next/image";
+import { GroundMark } from "@/components/ground-mark";
 
 import { appName } from "./shared";
 
@@ -8,13 +8,7 @@ export function baseOptions(): BaseLayoutProps {
 		nav: {
 			title: (
 				<>
-					<Image
-						alt=""
-						height={24}
-						priority
-						src="/ground-icon.png"
-						width={24}
-					/>
+					<GroundMark className="size-6 shrink-0" />
 					<span className="font-semibold">{appName}</span>
 				</>
 			),
