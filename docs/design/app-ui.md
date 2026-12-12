@@ -8,8 +8,9 @@ The spec the app builds to. Goal: feels like Notion, loads like a local app. Con
 - **No blur, no glow, no gradients** in the app chrome. One shadow level (`shadow-md`) for popovers, menus, dialogs, drawers and sheets. Nothing else floats.
 - **Fast motion.** Hover and fill changes 100 ms. Popovers, drawer and dialogs 150 ms ease-out, opacity plus 4 px slide. No text entrance animations. Page switches are instant from the local store: no spinner, no skeleton unless a load passes 150 ms.
 - **Only what works.** A menu item, settings section or sidebar row appears only when its feature runs end to end. No "soon", no disabled teasers, no sample pages.
+- **Keyboard focus.** Rows in the sidebar, menus and the palette show focus as their hover fill, never an outline box. Inputs and standalone buttons keep the ring.
 - **Copy.** Sentence case. Labels say the action ("New page", "Move to trash"). No helper text that restates the label.
-- **Scrollbars.** Thin and quiet everywhere: `scrollbar-width: thin`, thumb `--foreground` at 20%, no track fill. Set once in `globals.css`; no surface shows the stock grey rail. The page scroll area reserves its scrollbar space on both sides (`scrollbar-gutter: stable both-edges`), so the column stays centred and does not jump when a page grows past the window.
+- **Scrollbars.** Thin and quiet everywhere: `scrollbar-width: thin`, thumb `--foreground` at 20%, no track fill. Set once in `globals.css`; no surface shows the stock grey rail. From `md` up, the page scroll area reserves its scrollbar space on both sides (`scrollbar-gutter: stable both-edges`), so the column stays centred and does not jump when a page grows past the window. Below `md` it reserves nothing, so the 20 px phone padding stays 20 px.
 
 ## Type
 
@@ -116,7 +117,8 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 
 ## Sidebar
 
-- **Width** 248 px, drag the edge to resize between 200 and 400 px, remembered per device. `Ctrl+\` collapses it; when collapsed, hovering the left edge shows it as an overlay.
+- **Width** 248 px, drag the edge to resize between 200 and 400 px, remembered per device. The drag handle is the last 6 px of the sidebar and takes `--foreground` at 10% on hover and while dragging.
+- **Hide.** `Ctrl+\` hides it, and so does a 20 px button that shows at the right of the workspace row on hover. Hidden, the page takes the full width, a 28 px "Show sidebar" button sits first in the top bar, and moving the pointer to the left edge slides the sidebar in over the page as a floating card (8 px gap, `rounded-xl`, `shadow-md`, 150 ms); it slides away when the pointer leaves. Hidden or shown is remembered per device.
 - **Rows** 28 px tall, `px-2`, `gap-2`, `rounded-md`, 14 px text. Icon slot 20 px (the page emoji, or a `FileText` lucide icon at 16 px in `--muted-foreground` when no emoji is set). Hover: `--sidebar-accent`. Current page: `--sidebar-accent` plus weight 500.
 - **Top block** in this order: workspace row (icon, name, chevron opens workspace menu), Search (`Ctrl K`), Settings, New page (`Ctrl N`). Shortcuts show right-aligned in 12 px muted text, on hover only.
 - **Favorites** section shows only when at least one page is starred. Starring is from the page top bar or the row menu.

@@ -15,16 +15,21 @@ import {
 	FolderOpenIcon,
 	MenuIcon,
 	MoreHorizontalIcon,
+	PanelLeftCloseIcon,
+	PanelLeftOpenIcon,
 	PlusIcon,
 	SearchIcon,
 	SettingsIcon,
 	UploadIcon,
 } from "lucide-react";
 import {
+	type CSSProperties,
 	type ReactNode,
+	type PointerEvent as ReactPointerEvent,
 	useCallback,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import { CommandPalette, paletteShortcut } from "@/components/command-palette";
@@ -34,7 +39,7 @@ import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { indexPage, startSearchModel, syncIndex } from "@/lib/semantic";
-import { useSidebarStyle } from "@/lib/sidebar-style";
+import { type SidebarStyle, useSidebarStyle } from "@/lib/sidebar-style";
 import {
 	canOpenFolder,
 	createPage,
@@ -48,6 +53,20 @@ import {
 
 const LAST_PAGE_KEY = "ground:last-page";
 const EXPANDED_KEY = "ground:expanded";
+const SIDEBAR_WIDTH_KEY = "ground:sidebar-width";
+const SIDEBAR_HIDDEN_KEY = "ground:sidebar-hidden";
+const SIDEBAR_WIDTH = 248;
+const SIDEBAR_MIN = 200;
+const SIDEBAR_MAX = 400;
+
+const clampSidebar = (width: number): number =>
+	Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width)));
+
+/** `Ctrl \`, or `⌘\` on a Mac. */
+const sidebarShortcut = (): string =>
+	typeof navigator !== "undefined" && navigator.userAgent.includes("Mac")
+		? "⌘\\"
+		: "Ctrl \\";
 
 const findPath = (nodes: TreeNode[], path: string): TreeNode[] | null => {
 	for (const node of nodes) {
@@ -92,6 +111,115 @@ const findTitle = (nodes: TreeNode[], title: string): TreeNode | null => {
 const storageKey = (base: string, workspace: Workspace) =>
 	`${base}:${workspace.local ? workspace.label : ""}`;
 
+/**
+ * Sidebar width and hidden state, remembered on this device. Dragging the edge
+ * moves a CSS variable while the pointer is down, so the editor does not render
+ * on every pixel; the width is saved on release.
+ */
+function useSidebarLayout() {
+	const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_WIDTH);
+	const [sidebarHidden, setSidebarHidden] = useState(false);
+	const [peek, setPeek] = useState(false);
+	const [resizing, setResizing] = useState(false);
+	const rootRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const saved = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
+		if (saved > 0) {
+			setSidebarWidth(clampSidebar(saved));
+		}
+		setSidebarHidden(localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1");
+	}, []);
+
+	const toggleSidebar = useCallback(() => {
+		const hidden = localStorage.getItem(SIDEBAR_HIDDEN_KEY) !== "1";
+		localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? "1" : "0");
+		setSidebarHidden(hidden);
+		setPeek(false);
+	}, []);
+
+	const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+		if (event.button !== 0) {
+			return;
+		}
+		event.preventDefault();
+		const handle = event.currentTarget;
+		const startX = event.clientX;
+		let width = sidebarWidth;
+		handle.setPointerCapture(event.pointerId);
+		setResizing(true);
+		const onMove = (move: PointerEvent) => {
+			width = clampSidebar(sidebarWidth + move.clientX - startX);
+			rootRef.current?.style.setProperty("--sidebar-width", `${width}px`);
+		};
+		const onUp = () => {
+			handle.removeEventListener("pointermove", onMove);
+			handle.removeEventListener("pointerup", onUp);
+			handle.removeEventListener("pointercancel", onUp);
+			setResizing(false);
+			setSidebarWidth(width);
+			localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width));
+		};
+		handle.addEventListener("pointermove", onMove);
+		handle.addEventListener("pointerup", onUp);
+		handle.addEventListener("pointercancel", onUp);
+	};
+
+	// Ctrl \ (Cmd \ on a Mac) hides or shows the sidebar.
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (
+				(event.metaKey || event.ctrlKey) &&
+				(event.key === "\\" || event.code === "Backslash")
+			) {
+				event.preventDefault();
+				event.stopPropagation();
+				toggleSidebar();
+			}
+		};
+		window.addEventListener("keydown", onKey, true);
+		return () => window.removeEventListener("keydown", onKey, true);
+	}, [toggleSidebar]);
+
+	return {
+		peek,
+		resizing,
+		rootRef,
+		setPeek,
+		sidebarHidden,
+		sidebarWidth,
+		startResize,
+		toggleSidebar,
+	};
+}
+
+/** Classes of the desktop sidebar for its style, and whether it is hidden or peeking. */
+const asideClass = (
+	style: SidebarStyle,
+	hidden: boolean,
+	peek: boolean
+): string =>
+	cn(
+		"relative hidden w-[var(--sidebar-width)] shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex",
+		(style === "floating" || hidden) &&
+			"md:overflow-hidden md:rounded-xl md:shadow-md md:ring-1 md:ring-foreground/10",
+		style === "floating" && !hidden && "md:my-2 md:ml-2",
+		// Hidden: the sidebar leaves the layout and slides in over the page
+		// while the pointer is at the left edge.
+		hidden &&
+			"md:fixed md:inset-y-2 md:left-2 md:z-40 md:transition-[translate,visibility] md:duration-150 md:ease-out",
+		hidden && !peek && "md:invisible md:-translate-x-[calc(100%+1rem)]"
+	);
+
+/** Classes of the page column; Inset makes it a card. */
+const pageColumnClass = (style: SidebarStyle, hidden: boolean): string =>
+	cn(
+		"flex min-w-0 flex-1 flex-col bg-background",
+		style === "inset" &&
+			"md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:shadow-sm md:ring-1 md:ring-foreground/10",
+		style === "inset" && hidden && "md:ml-2"
+	);
+
 /** The app: a folder of Markdown pages, the page tree and the editor. */
 export function GroundApp() {
 	const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -110,6 +238,16 @@ export function GroundApp() {
 	const [newPath, setNewPath] = useState<string | null>(null);
 	const [folderSupport, setFolderSupport] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
+	const {
+		peek,
+		resizing,
+		rootRef,
+		setPeek,
+		sidebarHidden,
+		sidebarWidth,
+		startResize,
+		toggleSidebar,
+	} = useSidebarLayout();
 
 	const load = useCallback(async (next: Workspace, openPath?: string) => {
 		const nodes = await scanWorkspace(next);
@@ -308,8 +446,8 @@ export function GroundApp() {
 		<div className="flex flex-col gap-px p-2">
 			<div
 				className={cn(
-					"flex items-center gap-2 px-2 font-medium text-sm",
-					touch ? "h-9" : "h-7"
+					"group/top flex items-center gap-2 px-2 font-medium text-sm",
+					touch ? "h-9" : "h-7 pr-1"
 				)}
 			>
 				{/* biome-ignore lint/performance/noImgElement: static export serves the icon as a file */}
@@ -323,6 +461,21 @@ export function GroundApp() {
 				<span className="truncate">
 					{workspace.local ? workspace.label : "Ground"}
 				</span>
+				{touch ? null : (
+					<button
+						aria-label={sidebarHidden ? "Keep sidebar open" : "Hide sidebar"}
+						className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent focus-visible:opacity-100 group-hover/top:opacity-100"
+						onClick={toggleSidebar}
+						title={`${sidebarHidden ? "Keep sidebar open" : "Hide sidebar"} (${sidebarShortcut()})`}
+						type="button"
+					>
+						{sidebarHidden ? (
+							<PanelLeftOpenIcon className="size-4" />
+						) : (
+							<PanelLeftCloseIcon className="size-4" />
+						)}
+					</button>
+				)}
 			</div>
 			<SidebarButton
 				icon={<SearchIcon />}
@@ -396,20 +549,37 @@ export function GroundApp() {
 		<div
 			className={cn("flex h-svh", sidebarStyle === "inset" && "md:bg-sidebar")}
 			data-sidebar-style={sidebarStyle}
+			ref={rootRef}
+			style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
 		>
+			{sidebarHidden ? (
+				<div
+					aria-hidden="true"
+					className="fixed inset-y-0 left-0 z-30 hidden w-3 md:block"
+					onPointerEnter={() => setPeek(true)}
+				/>
+			) : null}
 			<aside
-				className={cn(
-					"hidden w-[248px] shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex",
-					sidebarStyle === "floating" &&
-						"md:my-2 md:ml-2 md:overflow-hidden md:rounded-xl md:shadow-md md:ring-1 md:ring-foreground/10"
-				)}
+				className={asideClass(sidebarStyle, sidebarHidden, peek)}
 				data-slot="sidebar"
+				data-state={sidebarHidden ? "hidden" : "open"}
+				onPointerLeave={() => setPeek(false)}
 			>
 				{sidebarTop(false)}
 				<div className="min-h-0 flex-1 overflow-y-auto">
 					{sidebarTree(false)}
 				</div>
 				{sidebarBottom(false)}
+				{sidebarHidden ? null : (
+					<div
+						aria-hidden="true"
+						className={cn(
+							"absolute inset-y-0 right-0 w-1.5 cursor-col-resize transition-colors duration-100 hover:bg-foreground/10",
+							resizing && "bg-foreground/10"
+						)}
+						onPointerDown={startResize}
+					/>
+				)}
 			</aside>
 			<Drawer
 				footer={sidebarBottom(true)}
@@ -421,11 +591,7 @@ export function GroundApp() {
 				{sidebarTree(true)}
 			</Drawer>
 			<div
-				className={cn(
-					"flex min-w-0 flex-1 flex-col bg-background",
-					sidebarStyle === "inset" &&
-						"md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:shadow-sm md:ring-1 md:ring-foreground/10"
-				)}
+				className={pageColumnClass(sidebarStyle, sidebarHidden)}
 				data-slot="page-column"
 			>
 				<header className="flex h-11 shrink-0 items-center gap-1 px-2 md:px-3">
@@ -437,6 +603,17 @@ export function GroundApp() {
 					>
 						<MenuIcon className="size-5" />
 					</button>
+					{sidebarHidden ? (
+						<button
+							aria-label="Show sidebar"
+							className="hidden size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent md:flex"
+							onClick={toggleSidebar}
+							title={`Show sidebar (${sidebarShortcut()})`}
+							type="button"
+						>
+							<PanelLeftOpenIcon className="size-4" />
+						</button>
+					) : null}
 					<nav
 						aria-label="Breadcrumb"
 						className="flex min-w-0 flex-1 items-center gap-1 text-sm"
@@ -484,7 +661,7 @@ export function GroundApp() {
 					) : null}
 					{current ? <SaveDot savedAt={savedAt} state={saveState} /> : null}
 				</header>
-				<main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+				<main className="min-h-0 flex-1 overflow-y-auto md:[scrollbar-gutter:stable_both-edges]">
 					{reopenName ? (
 						<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
 							<span className="text-muted-foreground">
@@ -589,7 +766,7 @@ function SidebarButton({
 	return (
 		<button
 			className={cn(
-				"group flex w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-sidebar-accent [&_svg]:size-4 [&_svg]:text-muted-foreground",
+				"group flex w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent [&_svg]:size-4 [&_svg]:text-muted-foreground",
 				touch ? "h-9" : "h-7",
 				muted && "text-muted-foreground"
 			)}

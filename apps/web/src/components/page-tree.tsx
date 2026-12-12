@@ -73,7 +73,7 @@ function TreeRow({
 		<li>
 			<div
 				className={cn(
-					"group/row flex items-center gap-1 rounded-md pr-1 text-sm hover:bg-sidebar-accent",
+					"group/row flex items-center gap-1 rounded-md pr-1 text-sm hover:bg-sidebar-accent has-[:focus-visible]:bg-sidebar-accent",
 					touch ? "h-9" : "h-7",
 					current && "bg-sidebar-accent font-medium"
 				)}
@@ -83,8 +83,11 @@ function TreeRow({
 					aria-expanded={open}
 					aria-label={open ? `Collapse ${node.title}` : `Expand ${node.title}`}
 					className={cn(
-						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/10",
-						!(open || touch) && "opacity-0 group-hover/row:opacity-100"
+						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
+						// Phones: the 20 px button keeps its place and takes a 36 px tap area.
+						touch && "relative after:absolute after:-inset-2",
+						!(open || touch) &&
+							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
 					)}
 					onClick={() => onToggle(node.path)}
 					type="button"
@@ -97,7 +100,7 @@ function TreeRow({
 					/>
 				</button>
 				<button
-					className="flex h-full min-w-0 flex-1 items-center gap-2 text-left"
+					className="flex h-full min-w-0 flex-1 items-center gap-2 text-left outline-none"
 					onClick={() =>
 						node.kind === "page" ? onOpen(node) : onToggle(node.path)
 					}
@@ -115,7 +118,8 @@ function TreeRow({
 				<button
 					aria-label={`New page in ${node.title}`}
 					className={cn(
-						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/10",
+						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
+						touch && "relative after:absolute after:-inset-2",
 						!touch &&
 							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
 					)}
