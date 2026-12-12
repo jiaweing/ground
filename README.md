@@ -5,7 +5,7 @@
 
 Ground is a Notion-style notes app where every page is a plain Markdown file in a folder you own.
 
-**[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)**
+**[Download for Windows, macOS and Linux](https://github.com/jiaweing/ground/releases/latest)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)**
 
 <img src="docs/assets/screenshot-desktop.png" alt="A page in Ground with to-dos, a callout, a numbered list and a code block" width="100%">
 
@@ -60,6 +60,13 @@ cd apps/web
 bun run build          # static site in apps/web/out
 bun run desktop:build  # installer for your OS
 ```
+
+## Release
+
+1. Set the new version in `apps/web/src-tauri/tauri.conf.json`, `apps/web/src-tauri/Cargo.toml` and `apps/web/package.json`, and merge to `main`.
+2. Tag it: `git tag v0.2.0 && git push origin v0.2.0`.
+
+The Release workflow checks that the tag matches the version, runs lint, types and tests, builds the Windows, macOS (universal) and Linux installers, and publishes them as a GitHub release.
 
 ## Contributing
 

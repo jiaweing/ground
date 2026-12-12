@@ -3,8 +3,8 @@ name = "ground-desktop"
 version = "0.1.0"
 description = "Ground desktop app"
 authors = ["A Major Pte. Ltd."]
-license = ""
-repository = ""
+license = "MIT"
+repository = "https://github.com/jiaweing/ground"
 edition = "2024"
 rust-version = "1.92"
 

@@ -1,0 +1,124 @@
+# Builds the desktop app for Windows, macOS and Linux when a version tag is pushed,
+# attaches the installers to a GitHub release and publishes it once every build passes.
+# Release: bump the version in apps/web/src-tauri/tauri.conf.json, then push tag v<version>.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build, for example v0.1.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  TURBO_UI: "false"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - name: Tag matches app version
+        id: version
+        run: |
+          version=$(jq -r .version apps/web/src-tauri/tauri.conf.json)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match tauri.conf.json version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Lint
+        run: bun run check
+      - name: Type check
+        run: bun run check-types
+      - name: Test
+        run: bun run test
+
+  build:
+    needs: check
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: ""
+          - name: macOS
+            os: macos-latest
+            args: --target universal-apple-darwin
+          - name: Linux
+            os: ubuntu-24.04
+            args: ""
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/web/src-tauri -> target
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/web
+          tauriScript: bun run tauri
+          args: ${{ matrix.args }}
+          tagName: ${{ env.TAG }}
+          releaseName: Ground ${{ needs.check.outputs.version }}
+          releaseDraft: true
+          releaseBody: |
+            Desktop app for Windows, macOS and Linux. Opens any folder of Markdown files as a Ground workspace.
+
+            | System | File |
+            |---|---|
+            | Windows 10 and 11 | `Ground_${{ needs.check.outputs.version }}_x64-setup.exe` (or the `.msi`) |
+            | macOS 11 and later, Apple silicon and Intel | `Ground_${{ needs.check.outputs.version }}_universal.dmg` |
+            | Linux | `.AppImage`, `.deb` or `.rpm` |
+
+            The installers are not code-signed yet.
+            - **Windows:** if SmartScreen stops the installer, choose More info, then Run anyway.
+            - **macOS:** open the app once, then go to System Settings > Privacy & Security and choose Open Anyway.
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
