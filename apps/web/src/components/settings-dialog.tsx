@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { type ReactNode, useState } from "react";
+import { ChatModelSection } from "@/components/chat-model-section";
 import { SearchModelSection } from "@/components/search-model-section";
 import { SecondaryButton } from "@/components/secondary-button";
 import { VoiceModelSection } from "@/components/voice-model-section";
@@ -167,6 +168,7 @@ export function SettingsDialog({
 						) : null}
 						{section === "ai" ? (
 							<>
+								<ChatModelSection />
 								<SearchModelSection workspace={workspace} />
 								<VoiceModelSection />
 							</>

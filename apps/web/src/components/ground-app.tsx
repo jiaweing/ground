@@ -32,6 +32,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { AskButton, AskPanel } from "@/components/ask-panel";
 import { CommandPalette, paletteShortcut } from "@/components/command-palette";
 import {
 	DictateButton,
@@ -267,6 +268,7 @@ export function GroundApp() {
 	const [settings, setSettings] = useState(false);
 	const [exporting, setExporting] = useState<"page" | "workspace" | null>(null);
 	const [importing, setImporting] = useState(false);
+	const [asking, setAsking] = useState(false);
 	const sidebarStyle = useSidebarStyle();
 	const [saveState, setSaveState] = useState<SaveState>("saved");
 	const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -632,6 +634,11 @@ export function GroundApp() {
 							</span>
 						))}
 					</nav>
+					<AskButton
+						className={BAR_BUTTON}
+						onClick={() => setAsking((old) => !old)}
+						open={asking}
+					/>
 					{current ? (
 						<TopBarActions
 							dictate={dictation}
@@ -679,9 +686,18 @@ export function GroundApp() {
 					)}
 				</main>
 			</div>
+			<AskPanel
+				currentPath={currentPath}
+				onOpenChange={setAsking}
+				onOpenPage={open}
+				open={asking}
+				tree={tree}
+				workspace={workspace}
+			/>
 			<CommandPalette
 				currentPath={currentPath}
 				dictate={current?.kind === "page" && dictation}
+				onAsk={() => setAsking(true)}
 				onExport={() => setExporting("workspace")}
 				onImport={() => setImporting(true)}
 				onNewPage={(title) => newPage(null, title ?? undefined)}

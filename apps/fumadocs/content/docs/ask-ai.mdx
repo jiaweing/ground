@@ -1,0 +1,54 @@
+---
+title: Ask AI
+description: Ask questions about your notes with your own model. Answers cite the pages they came from.
+---
+
+Ask AI answers questions from your pages. Each question picks the pages that match it, sends them to the model you set up, and the answer comes back with numbered citations. Click a number, or a row under **Sources**, to open the page at the line it came from.
+
+Ground has no AI service of its own. The app talks straight to the provider you choose, with your key, and the key stays on your device.
+
+## Set up a model
+
+Open **Settings > AI > Chat model**, pick a provider, fill in the fields and press **Test**. Ask AI appears (the sparkles button in the top bar, `Ctrl J` / `Cmd J`, and in the command palette) once the test answers.
+
+| Provider | Base URL | Key | Model, for example |
+|---|---|---|---|
+| OpenAI-compatible | `https://api.openai.com/v1`, or any server with the same API (OpenRouter, Groq, LM Studio, vLLM) | Yes | `gpt-4.1-mini` |
+| Anthropic | Fixed | Yes | `claude-sonnet-4-5` |
+| Ollama | `http://localhost:11434/v1` | No | `qwen2.5:7b` |
+| llama.cpp | `http://localhost:8080/v1` (`llama-server`) | No | The loaded model |
+
+The Model field lists the models the provider offers once the address answers.
+
+## Run it on your own computer
+
+With Ollama or llama.cpp nothing leaves your machine.
+
+**Ollama**
+
+```sh
+ollama pull qwen2.5:7b
+```
+
+If **Test** says it could not reach Ollama, Ollama is refusing Ground's address. Allow the web app and the desktop app when you start it:
+
+```sh
+OLLAMA_ORIGINS="https://ground-app.j14.workers.dev,http://tauri.localhost,tauri://localhost" ollama serve
+```
+
+On Windows, add `OLLAMA_ORIGINS` with that value under **Environment Variables** in the system settings, then restart Ollama. The browser may ask to let the page reach devices on your network; allow it.
+
+**llama.cpp**
+
+```sh
+llama-server -m model.gguf --port 8080
+```
+
+Small models (1 to 3 billion parameters) answer, but often skip the citation numbers. Ground then lists the pages whose lines match the answer under **Sources**. Models from 7 billion parameters cite reliably.
+
+## How answers are built
+
+- **Which pages.** The pages whose titles and text share the most words with the question, then the pages closest in meaning when a search model is in use (**Settings > AI > Search model**). Up to six pages and 12,000 characters per question.
+- **This page.** The button under the question box switches between **All pages** and **This page**.
+- **Follow-ups.** The last six questions and answers go with each new question.
+- **Past chats.** The 20 most recent chats per workspace are kept on this device, under the clock button.

@@ -20,12 +20,14 @@ Ground is a Notion-style notes app where every page is a plain Markdown file in 
 
 - **Local-first.** Your workspace is a folder of Markdown files, readable by Obsidian, VS Code or Git. Edit a file outside Ground and the page picks it up when you switch back. Nothing leaves your machine unless you sync it.
 - **Block editor.** Slash menu, Markdown shortcuts, drag to reorder, headings, to-dos, toggles, callouts, quotes, code, tables and images, built on Plate.js.
-- **Command palette.** `Ctrl K` / `Cmd K` searches page titles and page content.
+- **Command palette.** `Ctrl K` / `Cmd K` searches page titles, page content and, with a local search model, pages close in meaning.
+- **Ask AI.** `Ctrl J` / `Cmd J` answers questions about your notes with your own model (OpenAI-compatible, Anthropic, Ollama or llama.cpp) and cites the pages it used; click a citation to jump to the line. Setup in the [docs](https://docs-ground.amajor.ai/docs/ask-ai).
+- **Voice.** Dictate into a page with Whisper, running on your device.
 - **Desktop and web.** A small Tauri desktop app that opens any folder, and the same app in the browser.
 - **For AI agents.** The `ground` command and MCP server let Claude, Cursor or any MCP client list, read, search, create, edit and trash pages in your folder. Setup in the [docs](https://docs-ground.amajor.ai/docs/agents).
 - **iroh sync engine.** `packages/sync` pairs two devices with a short code and syncs pages and attachments peer to peer over iroh, merged with Yjs so offline edits never conflict.
 
-On the roadmap, specified in [docs/plan.md](docs/plan.md): bring your own AI (OpenAI-compatible, Anthropic, Ollama, llama.cpp) with chat that cites your notes, local embeddings with hybrid search, Notion import and export, databases, and plugins.
+On the roadmap, specified in [docs/plan.md](docs/plan.md): sync in the app, a mobile app, Notion import, databases, and plugins.
 
 ## Tech stack
 

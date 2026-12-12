@@ -22,6 +22,7 @@ import {
 	MoonIcon,
 	PlusIcon,
 	SettingsIcon,
+	SparklesIcon,
 	SunIcon,
 	UploadIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toggleDictation } from "@/components/dictation";
 import { settingsShortcut } from "@/components/settings-dialog";
+import { chatReady, useChatModel } from "@/lib/chat-model";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
 import { useVoice } from "@/lib/voice";
 import { readText, type TreeNode, type Workspace } from "@/lib/workspace";
@@ -77,6 +79,9 @@ const onMac = (): boolean =>
 /** `Ctrl K`, or `⌘K` on a Mac. */
 export const paletteShortcut = (): string => (onMac() ? "⌘K" : "Ctrl K");
 
+/** `Ctrl J`, or `⌘J` on a Mac: Ask AI. */
+export const askShortcut = (): string => (onMac() ? "⌘J" : "Ctrl J");
+
 /**
  * Search and commands (docs/design/app-ui.md, Command palette): recent pages with no query;
  * page titles, page text, pages close in meaning (once a search model is in use) and
@@ -85,6 +90,7 @@ export const paletteShortcut = (): string => (onMac() ? "⌘K" : "Ctrl K");
 export function CommandPalette({
 	currentPath,
 	dictate,
+	onAsk,
 	onExport,
 	onImport,
 	onNewPage,
@@ -96,6 +102,8 @@ export function CommandPalette({
 	workspace,
 }: {
 	currentPath: string | null;
+	/** Opens Ask AI, offered once a chat model answers. */
+	onAsk: () => void;
 	/** Offer Dictate: a page is open and the browser can record. */
 	dictate: boolean;
 	onExport: () => void;
@@ -115,6 +123,7 @@ export function CommandPalette({
 	const [meaning, setMeaning] = useState<MeaningHit[]>([]);
 	const { active: model } = useSearchModel();
 	const recording = useVoice().recordingSince !== null;
+	const askReady = chatReady(useChatModel());
 	const pages = useMemo(() => pagesOf(tree), [tree]);
 
 	// Ctrl K (Cmd K) from anywhere, before the editor sees it.
@@ -238,6 +247,7 @@ export function CommandPalette({
 	const showImport = offered("Import Markdown");
 	const dictateLabel = recording ? "Stop dictation" : "Dictate";
 	const showDictate = dictate && offered(dictateLabel);
+	const showAsk = askReady && offered("Ask AI");
 
 	return (
 		<CommandDialog
@@ -338,6 +348,15 @@ export function CommandPalette({
 								</CommandShortcut>
 							) : null}
 						</CommandItem>
+						{showAsk ? (
+							<CommandItem onSelect={() => run(onAsk)} value="action:ask">
+								<SparklesIcon />
+								Ask AI
+								<CommandShortcut className="hidden md:inline">
+									{askShortcut()}
+								</CommandShortcut>
+							</CommandItem>
+						) : null}
 						{showTheme ? (
 							<CommandItem
 								onSelect={() => run(() => setTheme(dark ? "light" : "dark"))}
