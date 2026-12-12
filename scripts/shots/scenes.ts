@@ -231,4 +231,35 @@ export const SCENES: Scene[] = [
 		name: "hidden-peek",
 		only: "desktop",
 	},
+	{
+		// The peek card resizes by its edge and stays open while dragging.
+		act: async (page, { variant }) => {
+			await writePages(page, variant);
+			await page.keyboard.press("Control+Backslash");
+			await page.getByRole("button", { name: "Show sidebar" }).waitFor();
+			await page.mouse.move(2, 400);
+			const card = page.locator('aside[data-state="hidden"]');
+			await card.waitFor();
+			await page.waitForTimeout(250);
+			const before = await card.boundingBox();
+			if (!before) {
+				throw new Error("The peek card did not open");
+			}
+			const edge = before.x + before.width - 3;
+			await page.mouse.move(edge, 400);
+			await page.mouse.down();
+			await page.mouse.move(edge + 80, 400, { steps: 8 });
+			await page.mouse.up();
+			await page.waitForTimeout(250);
+			const after = await card.boundingBox();
+			if (!(after && Math.abs(after.width - before.width - 80) <= 1)) {
+				throw new Error(
+					`The peek card did not resize: ${before.width} to ${after?.width}`
+				);
+			}
+		},
+		fresh: true,
+		name: "peek-resized",
+		only: "desktop",
+	},
 ];

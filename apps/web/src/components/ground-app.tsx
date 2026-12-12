@@ -562,7 +562,7 @@ export function GroundApp() {
 				<div className="min-h-0 flex-1 overflow-y-auto">
 					{sidebarTree(false)}
 				</div>
-				{sidebarHidden ? null : (
+				{sidebarHidden && !peek ? null : (
 					<div
 						aria-hidden="true"
 						className={cn(

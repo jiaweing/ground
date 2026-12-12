@@ -118,25 +118,23 @@ function ModelRow({
 	const progress =
 		total > 0 ? (downloading?.loaded ?? indexing?.done ?? 0) / total : 0;
 
-	let side: ReactNode;
+	// Progress in words. Beside Cancel on desktop; on a phone the row is too
+	// narrow for both, so it goes under the model line.
+	let status: string | null = null;
 	if (downloading) {
-		side = (
-			<>
-				<span className="text-[13px] text-muted-foreground tabular-nums">
-					{megabytes(downloading.loaded)} of {megabytes(downloading.total)} MB
-				</span>
-				<SecondaryButton className="bg-background" onClick={cancelJob}>
-					Cancel
-				</SecondaryButton>
-			</>
-		);
+		status = `${megabytes(downloading.loaded)} of ${megabytes(downloading.total)} MB`;
 	} else if (indexing) {
+		status = indexing.total
+			? `Indexing ${indexing.done.toLocaleString()} of ${indexing.total.toLocaleString()} pages`
+			: "Starting";
+	}
+
+	let side: ReactNode;
+	if (status) {
 		side = (
 			<>
-				<span className="text-[13px] text-muted-foreground tabular-nums">
-					{indexing.total
-						? `Indexing ${indexing.done.toLocaleString()} of ${indexing.total.toLocaleString()} pages`
-						: "Starting"}
+				<span className="hidden text-[13px] text-muted-foreground tabular-nums md:inline">
+					{status}
 				</span>
 				<SecondaryButton className="bg-background" onClick={cancelJob}>
 					Cancel
@@ -192,6 +190,11 @@ function ModelRow({
 				<div className="flex min-w-0 flex-col gap-0.5">
 					<span className="font-medium text-sm">{preset.name}</span>
 					<span className="text-muted-foreground text-xs">{preset.detail}</span>
+					{status ? (
+						<span className="text-muted-foreground text-xs tabular-nums md:hidden">
+							{status}
+						</span>
+					) : null}
 				</div>
 				<div className="flex shrink-0 items-center gap-2">{side}</div>
 				{downloading || indexing ? (

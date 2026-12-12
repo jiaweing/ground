@@ -114,7 +114,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 ## Sidebar
 
 - **Width** 248 px, drag the edge to resize between 200 and 400 px, remembered per device. The drag handle is the last 6 px of the sidebar and takes `--foreground` at 10% on hover and while dragging.
-- **Hide.** `Ctrl+\` hides it, and so does "Hide sidebar" in the workspace menu. Hidden, the page takes the full width, a 28 px "Show sidebar" button sits first in the top bar, and moving the pointer to the left edge slides the sidebar in over the page as a floating card (8 px gap, `rounded-xl`, `shadow-md`, 150 ms); it slides away when the pointer leaves. Hidden or shown is remembered per device.
+- **Hide.** `Ctrl+\` hides it, and so does "Hide sidebar" in the workspace menu. Hidden, the page takes the full width, a 28 px "Show sidebar" button sits first in the top bar, and moving the pointer to the left edge slides the sidebar in over the page as a floating card (8 px gap, `rounded-xl`, `shadow-md`, 150 ms); it slides away when the pointer leaves. The card keeps the drag edge, so it resizes the same way and stays open while dragging. Hidden or shown is remembered per device.
 - **Rows** 28 px tall, `gap-2`, `rounded-md`, 14 px text in `--muted-foreground`. Text only: no default page or folder icon; the page emoji shows before the title only when one is set. Hover: `--sidebar-accent` and `--foreground` text. Current page: `--sidebar-accent`, `--foreground` text, weight 500.
 - **Header**, one 44 px line and the only fixed part of the sidebar: the workspace button (the mark at 20 px, the name in 14 px weight 500, a 14 px chevron) and, at the right, two 28 px icon buttons, Search and New page, with the shortcut in the tooltip. There are no labelled Search, Settings or New page rows.
 - **Workspace menu**, 224 px, opened by the workspace button: Settings (`Ctrl ,`), Open a Markdown folder (where the browser can), Import Markdown, Export workspace, and Hide sidebar (`Ctrl \`, desktop only). Trash and Import from Notion join it once each works.
@@ -306,6 +306,8 @@ Settings > AI. Keys go to the OS keychain and are never shown again after saving
 | Downloaded | Secondary button "Use", and a trash icon button that deletes the file |
 | Indexing | "Indexing 1,240 of 8,000 pages". Search keeps using the old model until it finishes |
 | In use | A 6 px `--brand` dot and "In use" |
+
+On a phone the row is too narrow for the progress words beside Cancel: "124 of 195 MB" and "Indexing 1,240 of 8,000 pages" go under the model line in 12 px muted, and only Cancel stays on the right. The voice model row follows the same rule.
 
 Under the list: "Rebuild index" (secondary; confirm dialog with the `--destructive` button).
 

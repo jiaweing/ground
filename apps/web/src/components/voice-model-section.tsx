@@ -28,13 +28,17 @@ export function VoiceModelSection() {
 		refreshVoiceModel().catch(() => undefined);
 	}, []);
 
+	// Progress in words. Beside Cancel on desktop, under the model line on a phone.
+	const status = voice.downloading
+		? `${megabytes(voice.downloading.loaded)} of ${megabytes(voice.downloading.total)} MB`
+		: null;
+
 	let side: ReactNode;
-	if (voice.downloading) {
+	if (status) {
 		side = (
 			<>
-				<span className="text-[13px] text-muted-foreground tabular-nums">
-					{megabytes(voice.downloading.loaded)} of{" "}
-					{megabytes(voice.downloading.total)} MB
+				<span className="hidden text-[13px] text-muted-foreground tabular-nums md:inline">
+					{status}
 				</span>
 				{busy ? null : (
 					<SecondaryButton
@@ -96,6 +100,11 @@ export function VoiceModelSection() {
 						<span className="text-muted-foreground text-xs">
 							{VOICE_MODEL.detail}
 						</span>
+						{status ? (
+							<span className="text-muted-foreground text-xs tabular-nums md:hidden">
+								{status}
+							</span>
+						) : null}
 					</div>
 					<div className="flex shrink-0 items-center gap-2">{side}</div>
 					{voice.downloading ? (
