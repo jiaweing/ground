@@ -286,13 +286,8 @@ export function AskPanel({
 	};
 
 	const header = (
-		<div
-			className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-4"
-			data-tauri-drag-region
-		>
-			<h2 className="m-0 flex-1 font-medium text-sm" data-tauri-drag-region>
-				Ask AI
-			</h2>
+		<div className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-4">
+			<h2 className="m-0 flex-1 font-medium text-sm">Ask AI</h2>
 			<button
 				aria-label="New chat"
 				className={ICON_BUTTON}
@@ -525,7 +520,7 @@ function TurnView({
 						onClick={onRetry}
 						type="button"
 					>
-						Try again
+						Retry
 					</button>
 				</div>
 			) : null}

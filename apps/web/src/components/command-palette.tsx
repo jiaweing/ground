@@ -18,14 +18,12 @@ import {
 import {
 	DownloadIcon,
 	FileTextIcon,
-	FolderOpenIcon,
 	MicIcon,
 	MoonIcon,
 	PlusIcon,
 	SettingsIcon,
 	SparklesIcon,
 	SunIcon,
-	Trash2Icon,
 	UploadIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -98,9 +96,7 @@ export function CommandPalette({
 	onNewPage,
 	onOpen,
 	onOpenChange,
-	onOpenFolder,
 	onOpenSettings,
-	onTrash,
 	open,
 	tree,
 	workspace,
@@ -115,11 +111,7 @@ export function CommandPalette({
 	onNewPage: (title: string | null) => void;
 	onOpen: (path: string) => void;
 	onOpenChange: (open: boolean) => void;
-	/** Opens a folder as the workspace; null where the browser cannot. */
-	onOpenFolder: (() => void) | null;
 	onOpenSettings: () => void;
-	/** Opens Trash; null while it is empty. */
-	onTrash: (() => void) | null;
 	open: boolean;
 	tree: TreeNode[];
 	workspace: Workspace;
@@ -395,14 +387,6 @@ export function CommandPalette({
 								{dictateLabel}
 							</CommandItem>
 						) : null}
-						<WorkspaceAction
-							action={onOpenFolder}
-							icon={<FolderOpenIcon />}
-							label={folderLabel(workspace)}
-							query={trimmed}
-							run={run}
-							value="action:open-folder"
-						/>
 						{showImport ? (
 							<CommandItem onSelect={() => run(onImport)} value="action:import">
 								<UploadIcon />
@@ -415,54 +399,10 @@ export function CommandPalette({
 								Export workspace
 							</CommandItem>
 						) : null}
-						<WorkspaceAction
-							action={onTrash}
-							icon={<Trash2Icon />}
-							label="Trash"
-							query={trimmed}
-							run={run}
-							value="action:trash"
-						/>
 					</CommandGroup>
 				</CommandList>
 			</Command>
 		</CommandDialog>
-	);
-}
-
-/** The same wording as the workspace menu in ground-app.tsx. */
-function folderLabel(workspace: Workspace): string {
-	return workspace.local ? "Open another folder" : "Open a Markdown folder";
-}
-
-/**
- * A workspace menu action in the palette. It shows when there is something
- * to run (`action` is null when the menu hides the row too) and the label
- * matches what was typed.
- */
-function WorkspaceAction({
-	action,
-	icon,
-	label,
-	query,
-	run,
-	value,
-}: {
-	action: (() => void) | null;
-	icon: ReactNode;
-	label: string;
-	query: string;
-	run: (action: () => void) => void;
-	value: string;
-}) {
-	if (!(action && label.toLowerCase().includes(query.toLowerCase()))) {
-		return null;
-	}
-	return (
-		<CommandItem onSelect={() => run(action)} value={value}>
-			{icon}
-			{label}
-		</CommandItem>
 	);
 }
 

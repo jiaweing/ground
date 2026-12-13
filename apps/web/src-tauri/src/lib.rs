@@ -2,12 +2,8 @@ mod folder;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
-  // No system title bar: the app's top bars drag the window, and on Windows
-  // and Linux the plugin puts the window buttons in the top right corner.
-  #[cfg(desktop)]
-  let builder = builder.plugin(tauri_plugin_decorum::init());
-  builder
+  tauri::Builder::default()
+    .plugin(tauri_plugin_dialog::init())
     .manage(folder::Folder::default())
     .invoke_handler(tauri::generate_handler![
       folder::folder_current,
@@ -26,15 +22,6 @@ pub fn run() {
             .level(log::LevelFilter::Info)
             .build(),
         )?;
-      }
-      // macOS keeps its traffic lights over the page (titleBarStyle Overlay).
-      #[cfg(any(target_os = "windows", target_os = "linux"))]
-      {
-        use tauri::Manager;
-        use tauri_plugin_decorum::WebviewWindowExt;
-        if let Some(window) = app.get_webview_window("main") {
-          window.create_overlay_titlebar()?;
-        }
       }
       Ok(())
     })

@@ -10,23 +10,15 @@
     "beforeBuildCommand": "bun run build"
   },
   "app": {
-    "withGlobalTauri": true,
     "windows": [
       {
-        "label": "main",
         "title": "Ground",
         "width": 1280,
         "height": 800,
         "resizable": true,
         "fullscreen": false,
         "minWidth": 360,
-        "minHeight": 560,
-        "hiddenTitle": true,
-        "titleBarStyle": "Overlay",
-        "trafficLightPosition": {
-          "x": 16,
-          "y": 22
-        }
+        "minHeight": 560
       }
     ],
     "security": {

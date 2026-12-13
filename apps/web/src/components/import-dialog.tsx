@@ -22,38 +22,6 @@ const count = (value: number, one: string) =>
 	`${value.toLocaleString()} ${one}${value === 1 ? "" : "s"}`;
 
 /**
- * Whether this device can pick a whole folder to import: desktop browsers
- * can, phones and tablets cannot. False until mounted. The import copy reads
- * this, so it never offers a folder where there is no way to choose one.
- */
-export function useCanPickFolder(): boolean {
-	const [canPickFolder, setCanPickFolder] = useState(false);
-	useEffect(() => {
-		setCanPickFolder(
-			"webkitdirectory" in HTMLInputElement.prototype &&
-				!window.matchMedia("(pointer: coarse)").matches
-		);
-	}, []);
-	return canPickFolder;
-}
-
-/** The dialog's wording: a folder is named only where one can be picked. */
-function importCopy(canPickFolder: boolean) {
-	return canPickFolder
-		? {
-				description:
-					"Bring Markdown files, a zip or a folder into the workspace",
-				nothingFound:
-					"No Markdown pages found. Choose .md files, a zip of them, or a folder.",
-			}
-		: {
-				description: "Bring Markdown files or a zip into the workspace",
-				nothingFound:
-					"No Markdown pages found. Choose .md files or a zip of them.",
-			};
-}
-
-/**
  * Import Markdown: `.md` files, a zip, or a whole folder, into the workspace.
  * Pages keep their nesting and land at the top level.
  */
@@ -73,8 +41,7 @@ export function ImportDialog({
 	const [dragging, setDragging] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [showSkipped, setShowSkipped] = useState(false);
-	const canPickFolder = useCanPickFolder();
-	const copy = importCopy(canPickFolder);
+	const [canPickFolder, setCanPickFolder] = useState(false);
 	const filesInput = useRef<HTMLInputElement>(null);
 	const folderInput = useRef<HTMLInputElement>(null);
 
@@ -86,6 +53,14 @@ export function ImportDialog({
 		}
 	}, [open]);
 
+	// Phones cannot pick a folder; desktop browsers can.
+	useEffect(() => {
+		setCanPickFolder(
+			"webkitdirectory" in HTMLInputElement.prototype &&
+				!window.matchMedia("(pointer: coarse)").matches
+		);
+	}, []);
+
 	// The folder input needs the non-standard attribute React does not type.
 	useEffect(() => {
 		folderInput.current?.setAttribute("webkitdirectory", "");
@@ -96,7 +71,9 @@ export function ImportDialog({
 		try {
 			const entries = await entriesFrom(files);
 			if (!entries.some((entry) => entry.path.toLowerCase().endsWith(".md"))) {
-				setError(copy.nothingFound);
+				setError(
+					"No Markdown pages found. Choose .md files, a zip of them, or a folder."
+				);
 				return;
 			}
 			setStep({ done: 0, kind: "progress", total: entries.length });
@@ -114,7 +91,7 @@ export function ImportDialog({
 	return (
 		<Dialog
 			className="md:w-[560px]"
-			description={copy.description}
+			description="Bring Markdown files, a zip or a folder into the workspace"
 			onOpenChange={onOpenChange}
 			open={open}
 			title="Import Markdown"
