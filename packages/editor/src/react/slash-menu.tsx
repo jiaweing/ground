@@ -195,6 +195,22 @@ function menuGroups(
 	);
 }
 
+/**
+ * The slash input can hold focus while the caret still sits in the editor's own
+ * text beside it, and a key typed then goes nowhere. This puts the caret back
+ * in the input; it does nothing when the caret is already there.
+ */
+function keepCaretInInput(input: HTMLInputElement) {
+	if (document.activeElement !== input) {
+		return;
+	}
+	const anchor = document.getSelection()?.anchorNode;
+	if (anchor === input || anchor === input.parentNode) {
+		return;
+	}
+	input.setSelectionRange(input.selectionStart, input.selectionEnd);
+}
+
 /** The `/` typed in a block: an inline input that filters the block list below it. */
 export function SlashInputElement(props: PlateElementProps) {
 	const { element } = props;
@@ -295,6 +311,7 @@ export function SlashInputElement(props: PlateElementProps) {
 						setActive(0);
 					}}
 					onKeyDown={(event) => {
+						keepCaretInInput(event.currentTarget);
 						if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 							event.preventDefault();
 							const step = event.key === "ArrowDown" ? 1 : -1;
