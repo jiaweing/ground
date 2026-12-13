@@ -162,7 +162,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 
 - Opens on `/` at the cursor, 320 px wide, max 360 px tall, scrolls, `--popover`, `shadow-md`, `rounded-lg`, 4 px padding.
 - Rows 32 px: a 20 px icon tile (`--muted` fill, `rounded-sm`), label 14 px, Markdown shortcut right-aligned in 12 px muted (`#`, `##`, `-`, `1.`, `[]`, `>`, ```` ``` ````, `---`). No descriptions.
-- Groups, each with a 12 px muted header: Basic (text, headings 1 to 3, bulleted, numbered, to-do, toggle, quote, callout, divider, code), Media (image, file), Pages (page, link to page), and Database and AI groups once those milestones land.
+- Groups, each with a 12 px muted header: Basic (text, headings 1 to 3, bulleted, numbered, to-do, toggle, quote, callout, divider, code), Media (image, file), Pages (page, link to page), AI (see AI writing; only once a chat model answers), and a Database group once that milestone lands.
 - Typing filters by label and alias (`h1`, `todo`, `ul`). The first match is active. Arrow keys move, Enter inserts and removes the typed text, Esc closes and keeps it. Two typed characters with no match close the menu.
 - Build on Plate's slash and inline combobox plugins; style the items to this spec.
 
@@ -339,6 +339,16 @@ Shows only when a chat model is set and answers; until then the only AI surface 
 - **Answer actions**, on hover under the answer (always on touch): Copy, Insert into page (adds the answer as blocks at the cursor), Retry.
 - **Composer**, pinned to the bottom: a text area that grows from 1 to 6 lines, `--muted` fill, `rounded-lg`, no border, placeholder "Ask about your notes". Left under it a scope chip that toggles "All pages" and "This page". Right a 28 px primary send button; while an answer streams it becomes Stop. Enter sends, Shift Enter adds a line.
 - **Errors** show in the thread as one line in `--destructive` with the provider's message and a Retry button. No toast.
+
+## AI writing
+
+Writes and edits text in the page with the chat model. Like AI chat, nothing shows until a chat model answers.
+
+- **Write.** The slash menu's AI group: Ask AI (opens the prompt), Continue writing, Summarize page, Find action items (as to-dos), Brainstorm ideas. The model gets the page with a cursor mark where the text goes.
+- **Edit.** Selecting text shows an "Ask AI" pill (36 px, `rounded-full`, `--popover`, `shadow-float`): above the selection with a mouse, below it on touch so it clears the system menu. It opens the prompt with Improve writing, Fix spelling and grammar, Make shorter, Make longer, Simplify, Translate.
+- **Panel.** Under the block or selection, 400 to 560 px wide, `rounded-xl`, `--popover`, `shadow-float`; on phones it spans the width just above the keyboard. Prompt step: a text field ("Tell AI what to write" or "Tell AI how to change it") over the action list; typed text adds an "Ask: …" row first. Arrow keys move, Enter runs.
+- **Result.** The text streams into the panel with headings, bullets and to-dos shown plainly, and a Stop button. When done: "Ask for changes" field (each change keeps the earlier rounds), Insert (or Insert below), Replace selection for edits, Try again and Discard. Inserting is one undo step. Esc closes.
+- **Errors** show in the panel as one `--destructive` line with the provider's message, plus Try again.
 
 ## Databases
 

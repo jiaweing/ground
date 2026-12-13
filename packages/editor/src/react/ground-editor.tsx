@@ -65,11 +65,19 @@ import {
 	PlateContent,
 	usePlateEditor,
 } from "platejs/react";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
+import { type AIAction, type EditorAI, WRITE_ACTIONS } from "../lib/ai";
 import { BLOCK_ITEMS } from "../lib/blocks";
 import { type DictationHandle, dictationHandle } from "../lib/dictation";
+import {
+	AIPanel,
+	type AITarget,
+	AskAISelection,
+	aiTarget,
+	releaseTarget,
+} from "./ai-panel";
 import { BlockDraggable } from "./block-gutter";
 import { insertBlockKind } from "./block-transforms";
 import {
@@ -153,6 +161,16 @@ const SLASH: SlashMenuSource = {
 	items: BLOCK_ITEMS.filter((item) => item.group === "Basic"),
 	run: insertBlockKind,
 };
+
+/** "Ask AI" opens the prompt; the others run at once. */
+const ASK: AIAction = {
+	aliases: ["ai", "prompt"],
+	id: "ask",
+	instruction: "",
+	label: "Ask AI",
+};
+
+const SLASH_AI = [ASK, ...WRITE_ACTIONS];
 
 /** Ground's Plate plugins, exported for the headless editor tests. */
 export const plugins = [
@@ -279,6 +297,8 @@ export const plugins = [
 export type EditorValue = Value;
 
 export interface GroundEditorProps extends EditorLinks {
+	/** AI writing; leave out when no chat model works, and the editor shows none. */
+	ai?: EditorAI;
 	/** Called with the new value after each edit. */
 	onChange: (value: Value) => void;
 	/** Called once the editor is ready, with what dictation needs; returns the cleanup. */
@@ -289,6 +309,7 @@ export interface GroundEditorProps extends EditorLinks {
 
 /** The page editor: Plate with Ground's blocks, Markdown shortcuts and styles. */
 export function GroundEditor({
+	ai,
 	onChange,
 	onEditor,
 	openPage,
@@ -305,9 +326,36 @@ export function GroundEditor({
 		[openPage, resolveFile]
 	);
 	useEffect(() => onEditor?.(dictationHandle(editor)), [editor, onEditor]);
+	const [panel, setPanel] = useState<{
+		action: AIAction | null;
+		target: AITarget;
+	} | null>(null);
+	const slash = useMemo<SlashMenuSource>(
+		() =>
+			ai
+				? {
+						...SLASH,
+						actions: SLASH_AI,
+						runAction: (current, id) => {
+							const target = aiTarget(current, ai, "write");
+							const action = SLASH_AI.find((entry) => entry.id === id);
+							if (target && action) {
+								setPanel({ action: action === ASK ? null : action, target });
+							}
+						},
+					}
+				: SLASH,
+		[ai]
+	);
+	const openOnSelection = () => {
+		const target = ai ? aiTarget(editor, ai, "edit") : null;
+		if (target) {
+			setPanel({ action: null, target });
+		}
+	};
 	return (
 		<EditorLinksContext value={links}>
-			<SlashMenuContext value={SLASH}>
+			<SlashMenuContext value={slash}>
 				<Plate
 					editor={editor}
 					onValueChange={({ value: next }) => {
@@ -318,6 +366,18 @@ export function GroundEditor({
 						aria-label="Page content"
 						className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none [&_strong]:font-medium"
 					/>
+					{ai && !panel ? <AskAISelection onOpen={openOnSelection} /> : null}
+					{ai && panel ? (
+						<AIPanel
+							action={panel.action}
+							ai={ai}
+							onClose={() => {
+								releaseTarget(panel.target);
+								setPanel(null);
+							}}
+							target={panel.target}
+						/>
+					) : null}
 				</Plate>
 			</SlashMenuContext>
 		</EditorLinksContext>

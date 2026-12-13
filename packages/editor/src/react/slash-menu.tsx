@@ -21,6 +21,7 @@ import {
 	type LucideIcon,
 	MinusIcon,
 	QuoteIcon,
+	SparklesIcon,
 	SquareCheckIcon,
 	TableIcon,
 	TypeIcon,
@@ -50,6 +51,7 @@ import {
 	type BlockItem,
 	type BlockKind,
 	filterBlockItems,
+	matchesQuery,
 	shouldCloseSlashMenu,
 } from "../lib/blocks";
 import { focusEditor } from "./block-transforms";
@@ -73,10 +75,28 @@ export const BLOCK_ICONS: Record<BlockKind, LucideIcon> = {
 	ul: ListIcon,
 };
 
+/** An entry in the slash menu's AI group. */
+export interface SlashAction {
+	aliases: readonly string[];
+	id: string;
+	label: string;
+}
+
 /** What the slash menu offers and what picking an item does; set by the editor. */
 export interface SlashMenuSource {
+	/** AI actions, listed last; only when a chat model works. */
+	actions?: readonly SlashAction[];
 	items: readonly BlockItem[];
 	run: (editor: PlateEditor, kind: BlockKind) => void;
+	runAction?: (editor: PlateEditor, id: string) => void;
+}
+
+interface MenuEntry {
+	icon: LucideIcon;
+	key: string;
+	label: string;
+	pick: (editor: PlateEditor) => void;
+	shortcut?: string;
 }
 
 export const SlashMenuContext = createContext<SlashMenuSource>({
@@ -140,6 +160,41 @@ export function usePopupPosition(
 
 const GROUP_ORDER: readonly BlockGroup[] = ["Basic", "Media", "Pages"];
 
+/** The menu's groups for a query: blocks in catalog order, then AI actions. */
+function menuGroups(
+	query: string,
+	source: SlashMenuSource
+): { entries: MenuEntry[]; group: string }[] {
+	const items = filterBlockItems(query, source.items);
+	const blocks = GROUP_ORDER.map((group) => ({
+		entries: items
+			.filter((item) => item.group === group)
+			.map(
+				(item): MenuEntry => ({
+					icon: BLOCK_ICONS[item.kind],
+					key: item.kind,
+					label: item.label,
+					pick: (editor) => source.run(editor, item.kind),
+					shortcut: item.shortcut,
+				})
+			),
+		group: group as string,
+	}));
+	const actions = (source.actions ?? [])
+		.filter((action) => matchesQuery(query, action))
+		.map(
+			(action): MenuEntry => ({
+				icon: SparklesIcon,
+				key: `ai-${action.id}`,
+				label: action.label,
+				pick: (editor) => source.runAction?.(editor, action.id),
+			})
+		);
+	return [...blocks, { entries: actions, group: "AI" }].filter(
+		(entry) => entry.entries.length > 0
+	);
+}
+
 /** The `/` typed in a block: an inline input that filters the block list below it. */
 export function SlashInputElement(props: PlateElementProps) {
 	const { element } = props;
@@ -195,25 +250,18 @@ export function SlashInputElement(props: PlateElementProps) {
 		ref: inputRef,
 	});
 
-	const items = useMemo(
-		() => filterBlockItems(query, source.items),
-		[query, source.items]
-	);
-	const groups = GROUP_ORDER.map((group) => ({
-		group,
-		items: items.filter((item) => item.group === group),
-	})).filter((entry) => entry.items.length > 0);
-	const ordered = groups.flatMap((entry) => entry.items);
+	const groups = useMemo(() => menuGroups(query, source), [query, source]);
+	const ordered = groups.flatMap((entry) => entry.entries);
 	const activeIndex = Math.min(active, Math.max(ordered.length - 1, 0));
 
-	const choose = (item: BlockItem | undefined) => {
-		if (!item) {
+	const choose = (entry: MenuEntry | undefined) => {
+		if (!entry) {
 			return;
 		}
 		closed.current = true;
 		focusEditor(editor);
 		removeInput(false);
-		source.run(editor, item.kind);
+		entry.pick(editor);
 	};
 
 	useEffect(() => {
@@ -273,20 +321,20 @@ export function SlashInputElement(props: PlateElementProps) {
 							onMouseDown={(event) => event.preventDefault()}
 							role="listbox"
 						>
-							{groups.map(({ group, items: groupItems }) => (
+							{groups.map(({ entries, group }) => (
 								<div key={group} role="presentation">
 									<div className="px-2 pt-2 pb-1 text-muted-foreground text-xs">
 										{group}
 									</div>
-									{groupItems.map((item) => {
-										const index = ordered.indexOf(item);
+									{entries.map((entry) => {
+										const index = ordered.indexOf(entry);
 										return (
 											<BlockOption
 												active={index === activeIndex}
+												entry={entry}
 												id={optionId(index)}
-												item={item}
-												key={item.kind}
-												onChoose={() => choose(item)}
+												key={entry.key}
+												onChoose={() => choose(entry)}
 												onHover={() => setActive(index)}
 											/>
 										);
@@ -327,18 +375,18 @@ function MenuPopup({
 
 function BlockOption({
 	active,
+	entry,
 	id,
-	item,
 	onChoose,
 	onHover,
 }: {
 	active: boolean;
+	entry: MenuEntry;
 	id: string;
-	item: BlockItem;
 	onChoose: () => void;
 	onHover: () => void;
 }) {
-	const Icon = BLOCK_ICONS[item.kind];
+	const Icon = entry.icon;
 	const ref = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (active) {
@@ -363,10 +411,10 @@ function BlockOption({
 			<span className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted">
 				<Icon className="size-3.5" />
 			</span>
-			<span className="flex-1 truncate">{item.label}</span>
-			{item.shortcut ? (
+			<span className="flex-1 truncate">{entry.label}</span>
+			{entry.shortcut ? (
 				<span className="text-muted-foreground text-xs tracking-widest">
-					{item.shortcut}
+					{entry.shortcut}
 				</span>
 			) : null}
 		</div>

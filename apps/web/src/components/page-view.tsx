@@ -11,9 +11,11 @@ import {
 	type RefObject,
 	useCallback,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
+import { chatReady, useChatModel } from "@/lib/chat-model";
 import { registerDictationTarget } from "@/lib/voice";
 import {
 	fileUrl,
@@ -24,6 +26,7 @@ import {
 	type Workspace,
 	writeText,
 } from "@/lib/workspace";
+import { editorAI } from "@/lib/write-ai";
 
 export type SaveState = "error" | "saved" | "saving";
 
@@ -64,6 +67,15 @@ export function PageView({
 	const lastText = useRef("");
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const saving = useRef<Promise<void>>(Promise.resolve());
+	const chat = useChatModel();
+	const ready = chatReady(chat);
+	const ai = useMemo(
+		() =>
+			ready && chat.settings
+				? editorAI(chat.settings, () => pageRef.current?.title ?? "")
+				: undefined,
+		[ready, chat.settings]
+	);
 
 	const save = useCallback(() => {
 		if (timer.current) {
@@ -233,6 +245,7 @@ export function PageView({
 				title={page.title}
 			/>
 			<GroundEditor
+				ai={ai}
 				key={`editor-${loads}`}
 				onChange={(next) => {
 					value.current = next as PageValue;

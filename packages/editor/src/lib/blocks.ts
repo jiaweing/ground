@@ -161,23 +161,28 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
 const WHITESPACE = /\s+/;
 const normalize = (value: string): string => value.trim().toLowerCase();
 
-/** Items whose label or alias starts with (or contains a word starting with) the query, in catalog order. */
+/** True when the label or an alias starts with (or has a word starting with) the query. */
+export function matchesQuery(
+	query: string,
+	entry: { aliases: readonly string[]; label: string }
+): boolean {
+	const q = normalize(query);
+	if (!q) {
+		return true;
+	}
+	const words = [entry.label, ...entry.aliases].map(normalize);
+	return words.some(
+		(word) =>
+			word.startsWith(q) || word.split(WHITESPACE).some((w) => w.startsWith(q))
+	);
+}
+
+/** Items that match the query (see `matchesQuery`), in catalog order. */
 export function filterBlockItems(
 	query: string,
 	items: readonly BlockItem[] = BLOCK_ITEMS
 ): BlockItem[] {
-	const q = normalize(query);
-	if (!q) {
-		return [...items];
-	}
-	return items.filter((item) => {
-		const words = [item.label, ...item.aliases].map(normalize);
-		return words.some(
-			(word) =>
-				word.startsWith(q) ||
-				word.split(WHITESPACE).some((w) => w.startsWith(q))
-		);
-	});
+	return items.filter((item) => matchesQuery(query, item));
 }
 
 /** Spec: two typed characters with no match close the menu. */
