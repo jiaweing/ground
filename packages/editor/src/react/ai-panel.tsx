@@ -6,10 +6,9 @@ import { ArrowUpIcon, SparklesIcon, SquareIcon } from "lucide-react";
 import type { PathRef, RangeRef, TElement, Value } from "platejs";
 import {
 	type PlateEditor,
+	useEditorReadOnly,
 	useEditorRef,
 	useEditorSelection,
-	useFocused,
-	useReadOnly,
 } from "platejs/react";
 import {
 	type CSSProperties,
@@ -642,14 +641,33 @@ function ResultStep({
 export function AskAISelection({ onOpen }: { onOpen: () => void }) {
 	const editor = useEditorRef();
 	const selection = useEditorSelection();
-	const focused = useFocused();
-	const readOnly = useReadOnly();
+	const readOnly = useEditorReadOnly();
 	const pill = useRef<HTMLButtonElement>(null);
+	/** Slate's focus context only exists inside the editable, so track focus from the DOM. */
+	const [focused, setFocused] = useState(false);
 	/** A mouse button is down: the selection is still being made. */
 	const [dragging, setDragging] = useState(false);
 	const [style, setStyle] = useState<CSSProperties | null>(null);
 	const expanded = Boolean(selection && !editor.api.isCollapsed());
 	const show = expanded && focused && !readOnly && !dragging;
+
+	useEffect(() => {
+		const check = () => {
+			const active = document.activeElement;
+			setFocused(
+				active instanceof HTMLElement &&
+					active.isContentEditable &&
+					active === editor.api.toDOMNode(editor)
+			);
+		};
+		check();
+		document.addEventListener("focusin", check);
+		document.addEventListener("focusout", check);
+		return () => {
+			document.removeEventListener("focusin", check);
+			document.removeEventListener("focusout", check);
+		};
+	}, [editor]);
 
 	useEffect(() => {
 		const down = (event: PointerEvent) => {
