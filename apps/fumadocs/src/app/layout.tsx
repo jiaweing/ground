@@ -13,7 +13,6 @@ const inter = Inter({
 export const metadata: Metadata = {
 	applicationName: appName,
 	description: appDescription,
-	icons: { apple: "/ground-icon.png" },
 	metadataBase: new URL(siteUrl),
 	// A fallback card for any page without its own, such as a 404.
 	openGraph: {

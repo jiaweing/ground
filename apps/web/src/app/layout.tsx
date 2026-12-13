@@ -16,7 +16,6 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
 	description: "Local-first notes in a folder of Markdown files.",
-	icons: { icon: "/ground-icon.png" },
 	title: "Ground",
 };
 
