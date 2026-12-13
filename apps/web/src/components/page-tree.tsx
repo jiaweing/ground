@@ -248,7 +248,9 @@ export function PageTree({
 	} | null>(null);
 	const [endOver, setEndOver] = useState(false);
 	const [endMenu, setEndMenu] = useState<MenuAnchor | null>(null);
-	const [moving, setMoving] = useState<TreeNode[] | null>(null);
+	// The pages stay after "Move to" closes, for its closing slide.
+	const [moving, setMoving] = useState<TreeNode[]>([]);
+	const [picking, setPicking] = useState(false);
 	const [selection, setSelection] = useState<Selection>({
 		anchor: null,
 		paths: NO_SELECTION,
@@ -349,7 +351,10 @@ export function PageTree({
 				setSelection({ anchor: null, paths: NO_SELECTION });
 				onMove(pages, target, place);
 			},
-			onMoveTo: setMoving,
+			onMoveTo: (pages) => {
+				setMoving(pages);
+				setPicking(true);
+			},
 			onOpen,
 			onRename,
 			onToggle,
@@ -585,14 +590,13 @@ export function PageTree({
 						topLevel
 					/>
 				) : null}
-				{moving ? (
-					<MovePicker
-						moving={moving}
-						nodes={nodes}
-						onClose={() => setMoving(null)}
-						onMove={context.onMove}
-					/>
-				) : null}
+				<MovePicker
+					moving={moving}
+					nodes={nodes}
+					onMove={context.onMove}
+					onOpenChange={setPicking}
+					open={picking}
+				/>
 			</div>
 		</TreeContext.Provider>
 	);

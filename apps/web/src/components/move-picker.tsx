@@ -8,7 +8,7 @@ import {
 	FolderIcon,
 	XIcon,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { type RefObject, useMemo, useRef, useState } from "react";
 import { PageIconGlyph } from "@/components/page-icon";
 import { type DropPlace, moveTargets, topLevelTarget } from "@/lib/page-moves";
 import type { TreeNode } from "@/lib/workspace";
@@ -31,30 +31,20 @@ function TargetIcon({ node }: { node: TreeNode }) {
 export function MovePicker({
 	moving,
 	nodes,
-	onClose,
 	onMove,
+	onOpenChange,
+	open,
 }: {
 	moving: TreeNode[];
 	nodes: TreeNode[];
-	onClose: () => void;
 	onMove: (nodes: TreeNode[], target: TreeNode, place: DropPlace) => void;
+	onOpenChange: (open: boolean) => void;
+	open: boolean;
 }) {
-	const [query, setQuery] = useState("");
 	const searchRef = useRef<HTMLInputElement | null>(null);
-	const targets = useMemo(() => moveTargets(nodes, moving), [nodes, moving]);
-	const top = useMemo(() => topLevelTarget(nodes, moving), [nodes, moving]);
-	const search = query.trim().toLowerCase();
-	const shown = search
-		? targets.filter(({ node }) => node.title.toLowerCase().includes(search))
-		: targets;
-	const pick = (target: TreeNode, place: DropPlace) => {
-		onClose();
-		onMove(moving, target, place);
-	};
 	const [only] = moving;
 	const title =
 		moving.length > 1 ? `Move ${moving.length} pages` : `Move ${only?.title}`;
-	const topRow = top && !search ? top : null;
 	return (
 		<Dialog
 			className="md:w-[440px]"
@@ -65,12 +55,8 @@ export function MovePicker({
 				window.matchMedia("(pointer: coarse)").matches ||
 				searchRef.current
 			}
-			onOpenChange={(open) => {
-				if (!open) {
-					onClose();
-				}
-			}}
-			open
+			onOpenChange={onOpenChange}
+			open={open}
 			title={title}
 		>
 			<div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-5">
@@ -84,6 +70,41 @@ export function MovePicker({
 					<XIcon className="size-4" />
 				</DialogClose>
 			</div>
+			<MoveList
+				moving={moving}
+				nodes={nodes}
+				onPick={(target, place) => {
+					onOpenChange(false);
+					onMove(moving, target, place);
+				}}
+				searchRef={searchRef}
+			/>
+		</Dialog>
+	);
+}
+
+/** The search and the places; it mounts with the sheet, so each opening starts blank. */
+function MoveList({
+	moving,
+	nodes,
+	onPick,
+	searchRef,
+}: {
+	moving: TreeNode[];
+	nodes: TreeNode[];
+	onPick: (target: TreeNode, place: DropPlace) => void;
+	searchRef: RefObject<HTMLInputElement | null>;
+}) {
+	const [query, setQuery] = useState("");
+	const targets = useMemo(() => moveTargets(nodes, moving), [nodes, moving]);
+	const top = useMemo(() => topLevelTarget(nodes, moving), [nodes, moving]);
+	const search = query.trim().toLowerCase();
+	const shown = search
+		? targets.filter(({ node }) => node.title.toLowerCase().includes(search))
+		: targets;
+	const topRow = top && !search ? top : null;
+	return (
+		<>
 			<div className="shrink-0 px-3 pb-2">
 				<Input
 					aria-label="Search pages"
@@ -93,7 +114,7 @@ export function MovePicker({
 						const [first] = shown;
 						if (event.key === "Enter" && first) {
 							event.preventDefault();
-							pick(first.node, "inside");
+							onPick(first.node, "inside");
 						}
 					}}
 					placeholder="Search pages"
@@ -106,7 +127,7 @@ export function MovePicker({
 					<li>
 						<button
 							className={ROW}
-							onClick={() => pick(topRow, "after")}
+							onClick={() => onPick(topRow, "after")}
 							type="button"
 						>
 							<CornerUpLeftIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -118,7 +139,7 @@ export function MovePicker({
 					<li key={node.path}>
 						<button
 							className={ROW}
-							onClick={() => pick(node, "inside")}
+							onClick={() => onPick(node, "inside")}
 							type="button"
 						>
 							<TargetIcon node={node} />
@@ -139,6 +160,6 @@ export function MovePicker({
 					</li>
 				) : null}
 			</ul>
-		</Dialog>
+		</>
 	);
 }
