@@ -7,7 +7,13 @@ import {
 	GroundEditor,
 } from "@ground/editor/react/ground-editor";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	type RefObject,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { registerDictationTarget } from "@/lib/voice";
 import {
 	fileUrl,
@@ -26,6 +32,7 @@ const SAVE_DELAY = 400;
 /** One page: its title (the file name) and its body, saved to the Markdown file as you type. */
 export function PageView({
 	childTitles,
+	flushRef,
 	focusTitle,
 	onOpenTitle,
 	onRenamed,
@@ -35,6 +42,8 @@ export function PageView({
 	workspace,
 }: {
 	childTitles: readonly string[];
+	/** Set to a function that writes pending edits now, before the file moves. */
+	flushRef?: RefObject<(() => Promise<void>) | null>;
 	focusTitle: boolean;
 	onOpenTitle: (title: string) => void;
 	onRenamed: (from: string, to: string) => void;
@@ -155,6 +164,16 @@ export function PageView({
 		},
 		[save]
 	);
+
+	useEffect(() => {
+		if (!flushRef) {
+			return;
+		}
+		flushRef.current = save;
+		return () => {
+			flushRef.current = null;
+		};
+	}, [flushRef, save]);
 
 	// Dictation puts its words into this editor while it shows its page.
 	const onEditor = useCallback(

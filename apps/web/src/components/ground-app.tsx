@@ -20,6 +20,7 @@ import {
 	PlusIcon,
 	SearchIcon,
 	SettingsIcon,
+	Trash2Icon,
 	UploadIcon,
 } from "lucide-react";
 import {
@@ -45,6 +46,7 @@ import { ImportDialog } from "@/components/import-dialog";
 import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
+import { TrashDialog } from "@/components/trash-dialog";
 import {
 	autoStartModel,
 	indexPage,
@@ -55,11 +57,16 @@ import { type SidebarStyle, useSidebarStyle } from "@/lib/sidebar-style";
 import {
 	canOpenFolder,
 	createPage,
+	deleteForever,
 	openFolder,
 	reopenFolder,
+	restorePage,
+	scanTrash,
 	scanWorkspace,
 	startWorkspace,
 	type TreeNode,
+	trashedPages,
+	trashPage,
 	type Workspace,
 } from "@/lib/workspace";
 
@@ -275,6 +282,9 @@ export function GroundApp() {
 	const [newPath, setNewPath] = useState<string | null>(null);
 	const [folderSupport, setFolderSupport] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
+	const [trash, setTrash] = useState<TreeNode[]>([]);
+	const [trashOpen, setTrashOpen] = useState(false);
+	const flushPage = useRef<(() => Promise<void>) | null>(null);
 	const dictation = useCanDictate();
 	const {
 		peek,
@@ -288,7 +298,10 @@ export function GroundApp() {
 	} = useSidebarLayout();
 
 	const load = useCallback(async (next: Workspace, openPath?: string) => {
-		const nodes = await scanWorkspace(next);
+		const [nodes, trashed] = await Promise.all([
+			scanWorkspace(next),
+			scanTrash(next).then(trashedPages, () => []),
+		]);
 		const saved =
 			openPath ?? localStorage.getItem(storageKey(LAST_PAGE_KEY, next));
 		const start = (saved && findPath(nodes, saved)?.at(-1)) || firstPage(nodes);
@@ -297,6 +310,7 @@ export function GroundApp() {
 		);
 		setWorkspace(next);
 		setTree(nodes);
+		setTrash(trashed);
 		setExpanded(new Set(opened));
 		setCurrentPath(start?.kind === "page" ? start.path : null);
 	}, []);
@@ -429,6 +443,39 @@ export function GroundApp() {
 		setDrawer(false);
 	};
 
+	// The page goes to `.trash/` with its subpages; its parent opens, or the
+	// first page when it was at the top.
+	const moveToTrash = async (path: string) => {
+		if (!workspace) {
+			return;
+		}
+		await flushPage.current?.();
+		const parent = trail.at(-2);
+		await trashPage(workspace, path);
+		await load(workspace, parent?.kind === "page" ? parent.path : "");
+	};
+
+	const restoreFromTrash = async (page: TreeNode) => {
+		if (!workspace) {
+			return;
+		}
+		const path = await restorePage(workspace, page.path);
+		await load(workspace, path);
+		setTrashOpen(false);
+	};
+
+	const deleteFromTrash = async (page: TreeNode) => {
+		if (!workspace) {
+			return;
+		}
+		await deleteForever(workspace, page.path);
+		const left = await scanTrash(workspace).then(trashedPages);
+		setTrash(left);
+		if (left.length === 0) {
+			setTrashOpen(false);
+		}
+	};
+
 	const pickFolder = async () => {
 		const next = await openFolder().catch(() => null);
 		if (next) {
@@ -510,6 +557,14 @@ export function GroundApp() {
 				setSettings(true);
 			}}
 			onToggle={toggleSidebar}
+			onTrash={
+				trash.length > 0
+					? () => {
+							setDrawer(false);
+							setTrashOpen(true);
+						}
+					: null
+			}
 			otherFolder={workspace.local}
 			touch={touch}
 		/>
@@ -643,6 +698,11 @@ export function GroundApp() {
 						<TopBarActions
 							dictate={dictation}
 							onExport={() => setExporting("page")}
+							onTrash={() => {
+								if (currentPath) {
+									moveToTrash(currentPath).catch(() => undefined);
+								}
+							}}
 							page={current.kind === "page"}
 							savedAt={savedAt}
 							state={saveState}
@@ -667,6 +727,7 @@ export function GroundApp() {
 					{current && currentPath ? (
 						<PageView
 							childTitles={childTitles}
+							flushRef={flushPage}
 							focusTitle={newPath === currentPath}
 							onOpenTitle={openTitle}
 							onRenamed={onRenamed}
@@ -732,6 +793,13 @@ export function GroundApp() {
 				startWith={exporting ?? "workspace"}
 				workspace={workspace}
 			/>
+			<TrashDialog
+				onDelete={deleteFromTrash}
+				onOpenChange={setTrashOpen}
+				onRestore={restoreFromTrash}
+				open={trashOpen}
+				pages={trash}
+			/>
 			<DictationBar />
 			<ImportDialog
 				onImported={(first) => {
@@ -765,6 +833,7 @@ function SidebarHeader({
 	onSearch,
 	onSettings,
 	onToggle,
+	onTrash,
 	otherFolder,
 	touch,
 }: {
@@ -778,6 +847,8 @@ function SidebarHeader({
 	onSearch: () => void;
 	onSettings: () => void;
 	onToggle: () => void;
+	/** Null while the trash is empty. */
+	onTrash: (() => void) | null;
 	otherFolder: boolean;
 	touch: boolean;
 }) {
@@ -822,6 +893,12 @@ function SidebarHeader({
 						<DownloadIcon />
 						Export workspace
 					</DropdownMenuItem>
+					{onTrash ? (
+						<DropdownMenuItem onClick={onTrash}>
+							<Trash2Icon />
+							Trash
+						</DropdownMenuItem>
+					) : null}
 					{touch ? null : (
 						<DropdownMenuItem onClick={onToggle}>
 							{hidden ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
@@ -900,12 +977,14 @@ const SAVE_SHORT: Record<SaveState, string> = {
 function TopBarActions({
 	dictate,
 	onExport,
+	onTrash,
 	page,
 	savedAt,
 	state,
 }: {
 	dictate: boolean;
 	onExport: () => void;
+	onTrash: () => void;
 	page: boolean;
 	savedAt: Date | null;
 	state: SaveState;
@@ -925,6 +1004,10 @@ function TopBarActions({
 					<DropdownMenuItem onClick={onExport}>
 						<DownloadIcon />
 						Export
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={onTrash}>
+						<Trash2Icon />
+						Move to trash
 					</DropdownMenuItem>
 					<SaveLine savedAt={savedAt} state={state} />
 				</DropdownMenuContent>

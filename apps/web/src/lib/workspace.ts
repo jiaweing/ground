@@ -18,6 +18,7 @@ import {
 	joinPath,
 	NOTE_EXT,
 	stemOf,
+	TRASH_DIR,
 } from "@ground/core/files/paths";
 import { newId } from "@ground/core/model/ids";
 import { UNTITLED } from "@ground/core/model/page";
@@ -470,6 +471,139 @@ export const renamePage = async (
 	}
 	const file = readPageFile(text, { stem });
 	return { file, path, text, title: file.title ?? stem };
+};
+
+const copyFile = async (
+	from: FileSystemFileHandle,
+	dir: FileSystemDirectoryHandle,
+	name: string
+): Promise<void> => {
+	const target = await dir.getFileHandle(name, { create: true });
+	const writable = await target.createWritable();
+	await writable.write(await from.getFile());
+	await writable.close();
+};
+
+/**
+ * Moves the note `<stem>.md` and its folder of subpages from `from` to `to`
+ * as `<name>`. Copies first and removes after, so a failure loses nothing.
+ */
+const moveNote = async (
+	from: FileSystemDirectoryHandle,
+	stem: string,
+	to: FileSystemDirectoryHandle,
+	name: string
+): Promise<void> => {
+	const note = await from.getFileHandle(`${stem}${NOTE_EXT}`);
+	const children = await from.getDirectoryHandle(stem).catch(() => null);
+	await copyFile(note, to, `${name}${NOTE_EXT}`);
+	if (children) {
+		await copyDir(
+			children,
+			await to.getDirectoryHandle(name, { create: true })
+		);
+	}
+	await from.removeEntry(`${stem}${NOTE_EXT}`);
+	if (children) {
+		await from.removeEntry(stem, { recursive: true });
+	}
+};
+
+const isEmptyDir = async (dir: FileSystemDirectoryHandle): Promise<boolean> => {
+	for await (const _entry of entriesOf(dir)) {
+		return false;
+	}
+	return true;
+};
+
+/** Removes the empty folders `.trash/<dirPath>` leaves behind, deepest first. */
+const pruneTrash = async (
+	root: FileSystemDirectoryHandle,
+	dirPath: string
+): Promise<void> => {
+	const segments = segmentsOf(joinPath(TRASH_DIR, dirPath));
+	while (segments.length > 0) {
+		const name = segments.pop() ?? "";
+		// biome-ignore lint/performance/noAwaitInLoops: each folder is the parent of the one before
+		const parent = await dirAt(root, segments.join("/")).catch(() => null);
+		const dir = await parent?.getDirectoryHandle(name).catch(() => null);
+		if (!(parent && dir && (await isEmptyDir(dir)))) {
+			return;
+		}
+		await parent.removeEntry(name);
+	}
+};
+
+/**
+ * Moves a page and its subpages to `.trash/` under the same path
+ * (docs/format.md, Trash). Returns its path inside the trash.
+ */
+export const trashPage = async (
+	workspace: Workspace,
+	path: string
+): Promise<string> => {
+	const dirPath = dirname(path);
+	const stem = stemOf(path);
+	const from = await dirAt(workspace.root, dirPath);
+	const to = await dirAt(workspace.root, joinPath(TRASH_DIR, dirPath), true);
+	const name = uniqueStem(stem, await takenStems(to));
+	await moveNote(from, stem, to, name);
+	return joinPath(dirPath, `${name}${NOTE_EXT}`);
+};
+
+/** Pages in the trash, with paths inside `.trash/`. */
+export const scanTrash = async (workspace: Workspace): Promise<TreeNode[]> => {
+	const trash = await workspace.root
+		.getDirectoryHandle(TRASH_DIR)
+		.catch(() => null);
+	return trash ? scanDir(trash, "") : [];
+};
+
+/** The trashed pages to list: the top page of each trashed branch. */
+export const trashedPages = (nodes: TreeNode[]): TreeNode[] =>
+	nodes.flatMap((node) =>
+		node.kind === "page" ? [node] : trashedPages(node.children)
+	);
+
+/**
+ * Moves a trashed page back to where it was, or to the top when its old
+ * parent is gone. Returns its path in the workspace.
+ */
+export const restorePage = async (
+	workspace: Workspace,
+	trashPath: string
+): Promise<string> => {
+	const dirPath = dirname(trashPath);
+	const stem = stemOf(trashPath);
+	const from = await dirAt(workspace.root, joinPath(TRASH_DIR, dirPath));
+	const parentLives =
+		dirPath !== "" &&
+		(await fileAt(workspace.root, `${dirPath}${NOTE_EXT}`).then(
+			() => true,
+			() => false
+		));
+	const home = dirPath
+		? await dirAt(workspace.root, dirPath, parentLives).catch(() => null)
+		: workspace.root;
+	const to = home ?? workspace.root;
+	const toPath = home ? dirPath : "";
+	const name = uniqueStem(stem, await takenStems(to));
+	await moveNote(from, stem, to, name);
+	await pruneTrash(workspace.root, dirPath);
+	return joinPath(toPath, `${name}${NOTE_EXT}`);
+};
+
+/** Removes a trashed page and its subpages for good. */
+export const deleteForever = async (
+	workspace: Workspace,
+	trashPath: string
+): Promise<void> => {
+	const dirPath = dirname(trashPath);
+	const stem = stemOf(trashPath);
+	const dir = await dirAt(workspace.root, joinPath(TRASH_DIR, dirPath));
+	await dir.removeEntry(`${stem}${NOTE_EXT}`);
+	await dir.removeEntry(stem, { recursive: true }).catch(() => undefined);
+	await pruneTrash(workspace.root, dirPath);
 };
 
 /** A blob URL for a file a page links to (images, attachments), or null. */
