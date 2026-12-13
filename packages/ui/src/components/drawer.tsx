@@ -29,11 +29,18 @@ export function Drawer({
 	side?: "left" | "right";
 }) {
 	const panel = useRef<HTMLDivElement>(null);
+	// Focus moves to the drawer once, when it opens. Callers pass a new onClose
+	// on every render, so focusing in the effect below would pull the caret out
+	// of a field inside the drawer after each keystroke.
+	useEffect(() => {
+		if (open) {
+			panel.current?.focus();
+		}
+	}, [open]);
 	useEffect(() => {
 		if (!open) {
 			return;
 		}
-		panel.current?.focus();
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				onClose();
