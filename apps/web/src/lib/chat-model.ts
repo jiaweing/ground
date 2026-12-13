@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isDesktop } from "@/lib/desktop-folder";
+import { isComputerApp } from "@/lib/desktop-folder";
 import { startDesktopChat, streamWebChat } from "@/lib/local-chat";
 
 /**
@@ -323,7 +323,7 @@ export const streamChat = async (
 			onText(piece);
 		}
 	};
-	if (settings.provider === "device" && isDesktop()) {
+	if (settings.provider === "device" && isComputerApp()) {
 		// llama-server on this computer speaks the same API as OpenAI.
 		const { baseUrl, file } = await startDesktopChat(settings.model);
 		return streamChat(

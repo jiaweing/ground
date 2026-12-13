@@ -51,6 +51,12 @@ const RUNTIME: (&str, &str) = (
   "ca976ee4314b0555021d4592864b46f0529731bb13defbcd88d3b035d03c139f",
 );
 
+/// Android and other systems: llama.cpp publishes no build to download, so there is no runtime.
+#[cfg(not(any(
+  all(any(target_os = "windows", target_os = "macos", target_os = "linux"), any(target_arch = "x86_64", target_arch = "aarch64")),
+)))]
+const RUNTIME: (&str, &str) = ("", "");
+
 #[cfg(windows)]
 const SERVER: &str = "llama-server.exe";
 #[cfg(not(windows))]
@@ -228,6 +234,9 @@ impl Llm {
       return Ok(found);
     }
     let (name, sha) = RUNTIME;
+    if name.is_empty() {
+      return Err("The chat model on this device runs in the desktop app on a computer".into());
+    }
     let downloads = home.join("downloads");
     fs::create_dir_all(&downloads).map_err(text)?;
     let archive = downloads.join(name);

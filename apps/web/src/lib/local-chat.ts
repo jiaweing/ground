@@ -12,7 +12,7 @@ import {
 	webChatModelById,
 } from "@/lib/chat-models";
 import type { ChatReply, ChatRequest, WorkerMessage } from "@/lib/chat-worker";
-import { invoke, isDesktop } from "@/lib/desktop-folder";
+import { invoke, isComputerApp } from "@/lib/desktop-folder";
 import { fileUrl, MODEL_CACHE } from "@/lib/search-models";
 
 /**
@@ -387,13 +387,13 @@ export const startDesktopChat = async (
 
 /** Looks for downloaded models: the browser cache, or the desktop app's model folder. */
 export const refreshLocalChat = async (): Promise<void> => {
-	await (isDesktop() ? refreshDesktop() : refreshWeb());
+	await (isComputerApp() ? refreshDesktop() : refreshWeb());
 };
 
 /** Downloads the model `id` when missing, as when it is picked in Settings. */
 export const prepareLocalModel = (id: string): void => {
 	setState({ error: null });
-	if (isDesktop()) {
+	if (isComputerApp()) {
 		const model = desktopChatModelById(id);
 		if (!model) {
 			return;
@@ -420,7 +420,7 @@ export const prepareLocalModel = (id: string): void => {
 
 /** Stops a download. */
 export const cancelLocalDownload = (): void => {
-	if (isDesktop()) {
+	if (isComputerApp()) {
 		invoke<void>("llm_cancel").catch(() => undefined);
 		return;
 	}
@@ -434,7 +434,7 @@ export const cancelLocalDownload = (): void => {
 export const unusedDownloads = (
 	current: string
 ): { keys: string[]; size: number } => {
-	if (isDesktop()) {
+	if (isComputerApp()) {
 		const model = desktopChatModelById(current);
 		const keep = model ? quantFor(model, state.machine).file : "";
 		const quants = DESKTOP_CHAT_MODELS.flatMap((item) => item.quants);
@@ -463,7 +463,7 @@ export const deleteUnusedLocalModels = async (
 		return;
 	}
 	const { keys } = unusedDownloads(current);
-	if (isDesktop()) {
+	if (isComputerApp()) {
 		await invoke<void>("llm_delete", { files: keys });
 		await refreshDesktop();
 		return;
@@ -485,7 +485,7 @@ export const deleteUnusedLocalModels = async (
 
 /** Whether the on-device model `id` is downloaded. */
 export const localDownloaded = (saved: LocalChatState, id: string): boolean => {
-	if (isDesktop()) {
+	if (isComputerApp()) {
 		const model = desktopChatModelById(id);
 		return Boolean(
 			model && saved.downloaded.has(quantFor(model, saved.machine).file)

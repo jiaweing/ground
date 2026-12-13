@@ -32,6 +32,15 @@ export const isDesktop = (): boolean =>
 	typeof window !== "undefined" &&
 	(window as TauriWindow).__TAURI_INTERNALS__ !== undefined;
 
+const MOBILE = /Android|iPhone|iPad/i;
+
+/** Whether this is the phone app: pages live in the app's own folder and there is no folder picker. */
+export const isMobileApp = (): boolean =>
+	isDesktop() && MOBILE.test(navigator.userAgent);
+
+/** The desktop app on a computer, which runs the chat model with llama.cpp. The phone app uses the web models. */
+export const isComputerApp = (): boolean => isDesktop() && !isMobileApp();
+
 /** Calls a command of the desktop app's Tauri shell. */
 export const invoke = <T>(
 	command: string,

@@ -37,7 +37,7 @@ import {
 	WEB_CHAT_MODELS,
 	webChatModelById,
 } from "@/lib/chat-models";
-import { isDesktop } from "@/lib/desktop-folder";
+import { isComputerApp } from "@/lib/desktop-folder";
 import {
 	cancelLocalDownload,
 	deleteUnusedLocalModels,
@@ -317,7 +317,7 @@ function BroughtModel({
 
 /** Which models the picker lists: Gemma 4 sizes in the desktop app, the small web models elsewhere. */
 const deviceItems = (machine: Machine | null) =>
-	isDesktop()
+	isComputerApp()
 		? DESKTOP_CHAT_MODELS.map((model) => {
 				const quant = machine
 					? pickQuant(model, machine)
@@ -369,7 +369,7 @@ function DeviceModel({
 	value: string;
 }) {
 	const local = useLocalChat();
-	const desktop = isDesktop();
+	const desktop = isComputerApp();
 	const items = deviceItems(local.machine);
 	let id = value;
 	if (desktop && !desktopChatModelById(id)) {

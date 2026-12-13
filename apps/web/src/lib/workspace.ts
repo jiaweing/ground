@@ -31,6 +31,7 @@ import {
 import {
 	desktopFolder,
 	isDesktop,
+	isMobileApp,
 	pickDesktopFolder,
 } from "@/lib/desktop-folder";
 
@@ -78,11 +79,12 @@ const DB_NAME = "ground-app";
 const STORE = "handles";
 const FOLDER_KEY = "folder";
 
-/** Whether this browser can open a folder on disk. */
+/** Whether this browser can open a folder on disk. The phone app has no folder picker. */
 export const canOpenFolder = (): boolean =>
 	typeof window !== "undefined" &&
-	(isDesktop() ||
-		typeof (window as DirectoryPickerWindow).showDirectoryPicker ===
+	(isDesktop()
+		? !isMobileApp()
+		: typeof (window as DirectoryPickerWindow).showDirectoryPicker ===
 			"function");
 
 const entriesOf = (
