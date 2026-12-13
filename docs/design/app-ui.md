@@ -338,7 +338,7 @@ Shows only when a chat model is set and answers; until then the only AI surface 
 - **Citations.** Each claim from the notes ends with a numbered chip (`1`, 12 px, `--muted` fill, `rounded-sm`, 16 px tall). Under the answer, "Sources" in 12 px muted, then one 28 px row per source: page icon, page title, and the cited line truncated in muted text. Click a chip or a row to open the page, scroll to the block and hold `--selection` on it for 1 s.
 - **Answer actions**, on hover under the answer (always on touch): Copy, Insert into page (adds the answer as blocks at the cursor), Retry.
 - **Composer**, pinned to the bottom: a text area that grows from 1 to 6 lines, `--muted` fill, `rounded-lg`, no border, placeholder "Ask about your notes". Left under it a scope chip that toggles "All pages" and "This page". Right a 28 px primary send button; while an answer streams it becomes Stop. Enter sends, Shift Enter adds a line.
-- **Errors** show in the thread as one line in `--destructive` with the provider's message and a Retry button. No toast.
+- **Errors** show in the thread as one line in `--destructive` with the provider's message and a Try again button, the same label as in AI writing. No toast.
 
 ## AI writing
 

@@ -520,7 +520,7 @@ function TurnView({
 						onClick={onRetry}
 						type="button"
 					>
-						Retry
+						Try again
 					</button>
 				</div>
 			) : null}
