@@ -29,6 +29,7 @@ import {
 	type PlateEditor,
 	type PlateElementProps,
 	type RenderNodeWrapper,
+	useEditorSelector,
 	usePluginOption,
 } from "platejs/react";
 import { useRef, useState } from "react";
@@ -118,6 +119,20 @@ function Draggable(props: PlateElementProps) {
 	);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const handle = useRef<HTMLButtonElement | null>(null);
+	/** A phone has no hover: the block with the caret shows one handle instead. */
+	const touchHandle = useRef<HTMLButtonElement | null>(null);
+	const [menuFrom, setMenuFrom] = useState<"gutter" | "touch">("gutter");
+	const caretHere = useEditorSelector(
+		(current) => {
+			const at = current.selection?.focus.path[0];
+			return at === undefined ? false : current.children[at]?.id === element.id;
+		},
+		[element.id]
+	);
+	const openMenu = (from: "gutter" | "touch") => {
+		setMenuFrom(from);
+		setMenuOpen(true);
+	};
 
 	const addBelow = () => {
 		const path = editor.api.findPath(element);
@@ -155,11 +170,11 @@ function Draggable(props: PlateElementProps) {
 				<GutterButton
 					draggable
 					label="Drag to move, click for options"
-					onClick={() => setMenuOpen(true)}
+					onClick={() => openMenu("gutter")}
 					onContextMenu={(event) => {
 						event.preventDefault();
 						event.stopPropagation();
-						setMenuOpen(true);
+						openMenu("gutter");
 					}}
 					onMouseDown={() => {
 						// Dragging one of several selected blocks moves them all.
@@ -172,7 +187,7 @@ function Draggable(props: PlateElementProps) {
 							);
 						}
 					}}
-					popupOpen={menuOpen}
+					popupOpen={menuOpen && menuFrom === "gutter"}
 					refs={(node) => {
 						handle.current = node;
 						handleRef(node);
@@ -181,6 +196,26 @@ function Draggable(props: PlateElementProps) {
 					<GripVerticalIcon />
 				</GutterButton>
 			</div>
+			{caretHere || (menuOpen && menuFrom === "touch") ? (
+				<div
+					className={cn(
+						"absolute top-0 -left-5 flex w-5 items-center justify-center md:hidden",
+						FIRST_LINE[element.type] ?? "h-8"
+					)}
+					contentEditable={false}
+				>
+					<GutterButton
+						label="Block options"
+						onClick={() => openMenu("touch")}
+						popupOpen={menuOpen && menuFrom === "touch"}
+						refs={(node) => {
+							touchHandle.current = node;
+						}}
+					>
+						<GripVerticalIcon />
+					</GutterButton>
+				</div>
+			) : null}
 			<div data-block-body="" ref={nodeRef}>
 				{children}
 				{selected ? (
@@ -193,7 +228,7 @@ function Draggable(props: PlateElementProps) {
 			</div>
 			{menuOpen ? (
 				<BlockMenu
-					anchor={handle}
+					anchor={menuFrom === "touch" ? touchHandle : handle}
 					editor={editor}
 					element={element}
 					onOpenChange={setMenuOpen}

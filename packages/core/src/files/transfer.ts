@@ -125,6 +125,40 @@ export const linkedPaths = (pagePath: string, text: string): string[] => {
 	return [...found];
 };
 
+const TITLE_HEADING = /^#[ \t]+(.+?)[ \t]*#*[ \t]*$/;
+const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+const LEADING_BOM = /^\uFEFF/;
+const BLANK_LINES = /^(?:[ \t]*\r?\n)*/;
+const TRAILING_CR = /\r$/;
+
+/**
+ * An imported page without a first `# Heading` that only repeats its title,
+ * which the page already shows above its text. Front matter stays.
+ */
+export const withoutTitleHeading = (
+	text: string,
+	titles: readonly string[]
+): string => {
+	const body = text.replace(LEADING_BOM, "");
+	const head = FRONT_MATTER.exec(body)?.[0] ?? "";
+	const rest = body.slice(head.length);
+	const lead = BLANK_LINES.exec(rest)?.[0] ?? "";
+	const end = rest.indexOf("\n", lead.length);
+	const line = rest
+		.slice(lead.length, end === -1 ? undefined : end)
+		.replace(TRAILING_CR, "");
+	const heading = TITLE_HEADING.exec(line)?.[1];
+	if (!heading) {
+		return text;
+	}
+	const keys = new Set(titles.map((title) => nameKey(title.trim())));
+	if (!keys.has(nameKey(heading.trim()))) {
+		return text;
+	}
+	const after = end === -1 ? "" : rest.slice(end + 1).replace(BLANK_LINES, "");
+	return `${head}${after}`;
+};
+
 export interface ImportPlan {
 	/** Where each imported file goes in the workspace, by its path in the import. */
 	targets: Map<string, string>;

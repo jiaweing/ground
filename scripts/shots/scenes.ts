@@ -95,12 +95,15 @@ async function newChildPage(page: Page, variant: Variant): Promise<void> {
 	await page.locator("aside").getByRole("button", { name }).click();
 }
 
+/** A new workspace opens on its Getting started page. */
+async function guideOpen(page: Page): Promise<void> {
+	await page.getByLabel("Page content").getByText("Try it").waitFor();
+}
+
 /** Create three pages through the app, the way a user would, and end on the first. */
 async function writePages(page: Page, variant: Variant): Promise<void> {
-	await page
-		.locator("main")
-		.getByRole("button", { exact: true, name: "New page" })
-		.click();
+	await guideOpen(page);
+	await newTopPage(page, variant);
 	await nameAndWrite(page, PARENT, [
 		"## What changed",
 		"- One surface: the sidebar shares the page background",
@@ -184,11 +187,10 @@ const BLOCKS_MD = [
 	"",
 ].join("\n");
 
-async function importBlocks(page: Page): Promise<void> {
-	await page
-		.locator("main")
-		.getByRole("button", { name: "Import Markdown" })
-		.click();
+async function importBlocks(page: Page, variant: Variant): Promise<void> {
+	await guideOpen(page);
+	await openWorkspaceMenu(page, variant);
+	await page.getByRole("menuitem", { name: "Import Markdown" }).click();
 	await page.locator('input[type="file"][accept]').setInputFiles({
 		buffer: Buffer.from(BLOCKS_MD),
 		mimeType: "text/markdown",
@@ -216,14 +218,9 @@ async function openSettingsSection(
 
 export const SCENES: Scene[] = [
 	{
-		act: async (page) => {
-			await page
-				.locator("main")
-				.getByRole("button", { name: "Import Markdown" })
-				.waitFor();
-		},
+		act: (page) => guideOpen(page),
 		fresh: true,
-		name: "first-run",
+		name: "getting-started",
 	},
 	{
 		act: (page, { variant }) => writePages(page, variant),
@@ -318,7 +315,7 @@ export const SCENES: Scene[] = [
 		only: "desktop",
 	},
 	{
-		act: (page) => importBlocks(page),
+		act: (page, { variant }) => importBlocks(page, variant),
 		fresh: true,
 		name: "blocks",
 	},

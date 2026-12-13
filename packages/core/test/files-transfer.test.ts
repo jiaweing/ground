@@ -5,6 +5,7 @@ import {
 	isJunkPath,
 	linkedPaths,
 	planImport,
+	withoutTitleHeading,
 } from "../src/files/transfer";
 
 const FILES = [
@@ -149,4 +150,35 @@ test("cleanPath and isJunkPath", () => {
 	expect(cleanPath("/a\\b.md")).toBe("a/b.md");
 	expect(isJunkPath("x/Thumbs.db")).toBe(true);
 	expect(isJunkPath("x/y.md")).toBe(false);
+});
+
+describe("withoutTitleHeading", () => {
+	test("drops a first heading that repeats the title", () => {
+		expect(
+			withoutTitleHeading("# Trip plans\n\nPack light.\n", ["Trip plans"])
+		).toBe("Pack light.\n");
+	});
+	test("compares like file names: case and spacing", () => {
+		expect(withoutTitleHeading("\n#  trip PLANS  \nText", ["Trip plans"])).toBe(
+			"Text"
+		);
+	});
+	test("keeps front matter", () => {
+		expect(
+			withoutTitleHeading("---\ntags: [a]\n---\n# Plan\n\nGoals\n", ["Plan"])
+		).toBe("---\ntags: [a]\n---\nGoals\n");
+	});
+	test("keeps a heading that says something else", () => {
+		const text = "# Overview\n\nText\n";
+		expect(withoutTitleHeading(text, ["Plan"])).toBe(text);
+	});
+	test("keeps a second-level heading and a heading further down", () => {
+		const second = "## Plan\nText\n";
+		expect(withoutTitleHeading(second, ["Plan"])).toBe(second);
+		const later = "Intro\n# Plan\n";
+		expect(withoutTitleHeading(later, ["Plan"])).toBe(later);
+	});
+	test("a page that is only its heading becomes empty", () => {
+		expect(withoutTitleHeading("# Plan", ["Plan"])).toBe("");
+	});
 });

@@ -12,6 +12,7 @@ import {
 	isJunkPath,
 	linkedPaths,
 	planImport,
+	withoutTitleHeading,
 } from "@ground/core/files/transfer";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import {
@@ -221,6 +222,18 @@ export interface Imported {
 	skipped: { path: string; reason: string }[];
 }
 
+/** What an entry writes: a page loses a first heading that repeats its title. */
+const written = async (
+	entry: ImportEntry,
+	target: string
+): Promise<Blob | string> =>
+	isNotePath(target)
+		? withoutTitleHeading(await entry.data.text(), [
+				stemOf(entry.path),
+				stemOf(target),
+			])
+		: entry.data;
+
 /** Writes the entries into the workspace (planImport decides the paths), reporting each file written. */
 export const importEntries = async (
 	workspace: Workspace,
@@ -248,7 +261,7 @@ export const importEntries = async (
 			});
 		} else {
 			try {
-				await writeText(workspace.root, target, entry.data);
+				await writeText(workspace.root, target, await written(entry, target));
 				if (page) {
 					result.pages += 1;
 					if (!result.first || depth(target) < depth(result.first)) {

@@ -355,6 +355,12 @@ export function GroundApp() {
 	const [problem, setProblem] = useState<string | null>(null);
 	const [trash, setTrash] = useState<TreeNode[]>([]);
 	const [trashOpen, setTrashOpen] = useState(false);
+	// A "Moved to trash" message would sit on top of the Trash sheet on a phone.
+	useEffect(() => {
+		if (trashOpen) {
+			toast.dismiss();
+		}
+	}, [trashOpen]);
 	const flushPage = useRef<(() => Promise<void>) | null>(null);
 	/** Bumped when the sidebar changed the open page's file, so it reads it again. */
 	const [pageEpoch, setPageEpoch] = useState(0);
