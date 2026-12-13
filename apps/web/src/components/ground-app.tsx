@@ -68,7 +68,6 @@ import {
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { TrashDialog } from "@/components/trash-dialog";
-import { useEdgeSwipe } from "@/hooks/use-edge-swipe";
 import { appendBlocks } from "@/lib/block-moves";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openSource } from "@/lib/help";
@@ -496,7 +495,6 @@ export function GroundApp() {
 	const [currentPath, setCurrentPath] = useState<string | null>(null);
 	const [expanded, setExpanded] = useState<Set<string>>(new Set());
 	const [drawer, setDrawer] = useState(false);
-	useEdgeSwipe(!drawer, setDrawer);
 	const [palette, setPalette] = useState(false);
 	const [settings, setSettings] = useState(false);
 	const [exporting, setExporting] = useState<"page" | "workspace" | null>(null);
@@ -1170,9 +1168,11 @@ export function GroundApp() {
 					)}
 				</aside>
 				<Drawer
+					docked
 					header={sidebarTop(true)}
 					label="Pages"
 					onClose={() => setDrawer(false)}
+					onOpen={() => setDrawer(true)}
 					open={drawer}
 				>
 					{sidebarTree(true)}

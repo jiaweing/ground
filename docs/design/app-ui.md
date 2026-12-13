@@ -230,7 +230,7 @@ Drawer open:
   min(85vw, 320px), --sidebar
 ```
 
-- The sidebar becomes a floating left drawer (see Drawers and sheets): `min(85vw, 320px)`, opened by the menu button or a swipe from the left edge, closed by tapping the scrim, swiping left, or opening a page. 150 ms slide.
+- The sidebar becomes a left drawer docked to the screen edge (see Drawers and sheets): `min(85vw, 320px)` plus the left safe area, full height, `--sidebar` fill, only the right corners rounded. The menu button or a swipe in from the left edge opens it; tapping the scrim, swiping it left, Esc or opening a page closes it. It slides fully in and out in 240 ms (`cubic-bezier(0.32, 0.72, 0, 1)`) and the scrim fades with it. Both swipes move it under the finger: let go past 40% of the way, or flick, and it finishes; otherwise it springs back.
 - Drawer rows are 44 px tall on a touch screen, and so are the header buttons; the row `...` and `+` buttons are always visible, not on hover. A row shows its chevron only when it has pages inside. The workspace menu leaves out Hide sidebar and the shortcut hints.
 - Top bar 44 px: menu button, breadcrumb showing only the current page title (truncated), `...` menu. The sync dot is the last line of the `...` menu: the dot and "Saved at 6:59 PM", "Saving" or "Not saved" in 12 px muted. A screen with no `...` menu keeps the dot in the bar.
 - One gutter handle, on the block with the caret; tapping it opens the block menu. A long press on text keeps the system text menu (select, copy, paste).
@@ -258,7 +258,7 @@ These rules follow the pointer, not the width: they apply wherever the main poin
 
 ## Drawers and sheets
 
-Every drawer and sheet floats as a card. The first one adds `Drawer` and `Sheet` to `packages/ui` with the float and the height cap built in, plus three tokens in `globals.css`, so call sites never add them.
+Every drawer and sheet floats as a card, except the phone pages drawer, which is docked to the left edge (`Drawer docked`, see Phone). Side drawers slide fully in and out and follow the finger when swiped closed. The first one adds `Drawer` and `Sheet` to `packages/ui` with the float and the height cap built in, plus three tokens in `globals.css`, so call sites never add them.
 
 - **Gap** `--drawer-gap`: 8 px from each edge it touches on phones, 12 px from `md`, plus the safe areas (`env(safe-area-inset-*)`). A bottom drawer clears the left, right and bottom edges; a side drawer clears the top, bottom and its own edge. No sideways scroll.
 - **Height**: bottom drawers and bottom sheets on phones stop at half the screen, `--bottom-drawer-max-height: 50dvh`. Side sheets and side panels, left or right, are never capped: they run full height on their own side (top to bottom, minus the gap). In both, the header or handle and any action buttons stay pinned and only the body scrolls (`overflow-y: auto`, `overscroll-behavior: contain`), so the page behind never moves.
