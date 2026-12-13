@@ -304,18 +304,18 @@ Settings > AI. Keys go to the OS keychain and are never shown again after saving
 | State | Right side |
 |---|---|
 | Not downloaded | Secondary button "Download" |
-| Downloading | A 2 px progress bar in `--brand` across the row bottom, "124 of 195 MB", and Cancel |
+| Downloading | Cancel. Under the model line, a progress bar (no size counter) |
 | Downloaded | Secondary button "Use", and a trash icon button that deletes the file |
-| Indexing | "Indexing 1,240 of 8,000 pages". Search keeps using the old model until it finishes |
+| Indexing | "Indexing 1,240 of 8,000 pages", the progress bar and Cancel. Search keeps using the old model until it finishes |
 | In use | A 6 px `--brand` dot and "In use" |
 
-On a phone the row is too narrow for the progress words beside Cancel: "124 of 195 MB" and "Indexing 1,240 of 8,000 pages" go under the model line in 12 px muted, and only Cancel stays on the right. The voice model row follows the same rule.
+The progress bar: 4 px tall, `rounded-full`, `--foreground` at 10% for the track and `--brand` for the fill, as wide as the model line. On a phone the row is too narrow for "Indexing 1,240 of 8,000 pages" beside Cancel, so it goes under the model line in 12 px muted, and only Cancel stays on the right. The voice model row follows the same rule.
 
 Under the list: "Rebuild index" (secondary; confirm dialog with the `--destructive` button).
 
 Default downloads by itself on first start, then indexes the workspace and goes into use, so search by meaning works without a visit here. It starts only while no model is in use, not when the browser asks to save data or the connection is 2G, and never again once the user cancels a download or an index build. The other presets download when picked.
 
-- **Voice model.** The model that writes down dictation: Whisper base, quantized (80 MB, many languages), run the same way. One row in the same style, "Whisper base" and "80 MB, many languages". Right side: "Download" when missing (it also downloads by itself the first time you dictate), "40 of 80 MB" with the progress bar and Cancel while downloading (no Cancel while a recording waits for it), then a `--brand` dot, "Downloaded" and the trash button.
+- **Voice model.** The model that writes down dictation: Whisper base, quantized (80 MB, many languages), run the same way. One row in the same style, "Whisper base" and "80 MB, many languages". Right side: "Download" when missing (it also downloads by itself the first time you dictate), the progress bar and Cancel while downloading (no Cancel while a recording waits for it), then a `--brand` dot, "Downloaded" and the trash button.
 
 ## Dictation
 
@@ -323,7 +323,7 @@ Speak into the open page. The microphone in the top bar or Dictate in the comman
 
 - **Recording starts at once.** The browser asks for the microphone the first time. The voice model is never on the path: when it is missing it downloads alongside the recording, and the recording waits for it.
 - **Where the words go.** Where the caret was when recording started, with a space after a word; the spot moves along with edits made meanwhile. With no caret, a new paragraph at the end of the page (an empty last paragraph is filled instead). If the page was closed in between, the words are added to the end of its file and a toast says "Added to Trip plan". If even that fails, a toast keeps the words with a Copy button.
-- **The bar.** Fixed at the bottom centre, 44 px tall, `rounded-full`, `--popover` fill with `shadow-lg`. While recording: a pulsing 8 px `--destructive` dot, the time ("0:07"), "Voice model 12 of 80 MB" in 13 px muted while it downloads, then Stop (`--foreground` fill) and a cancel (x) icon button that throws the recording away. After Stop: a spinner and "Getting the voice model, 40 of 80 MB" until it is ready, then "Writing it down". When the model cannot load: "The voice model could not load" with Try again and Discard; the recording is kept until one is chosen.
+- **The bar.** Fixed at the bottom centre, 44 px tall, `rounded-full`, `--popover` fill with `shadow-lg`. While recording: a pulsing 8 px `--destructive` dot, the time ("0:07"), "Voice model" in 13 px muted with a 64 px progress bar while it downloads, then Stop (`--foreground` fill) and a cancel (x) icon button that throws the recording away. After Stop: a spinner and "Getting the voice model" with an 80 px progress bar until it is ready, then "Writing it down". When the model cannot load: "The voice model could not load" with Try again and Discard; the recording is kept until one is chosen.
 - Silence and sounds that are not words are left out; a recording with nothing in it shows "Nothing was heard". Leaving the page while a recording is not written down yet asks first.
 - The model leaves memory after 5 minutes without dictation and loads again from the browser cache.
 

@@ -3,6 +3,7 @@
 import { Dialog } from "@ground/ui/components/dialog";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { ProgressBar } from "@/components/progress-bar";
 import { SecondaryButton } from "@/components/secondary-button";
 import { PRESETS, type SearchPreset } from "@/lib/search-models";
 import {
@@ -16,9 +17,6 @@ import {
 	useSearchModel,
 } from "@/lib/semantic";
 import type { Workspace } from "@/lib/workspace";
-
-const megabytes = (bytes: number) =>
-	Math.round(bytes / 1_000_000).toLocaleString();
 
 /**
  * Settings > AI > Search model (docs/design/app-ui.md, AI settings): the four
@@ -98,6 +96,53 @@ export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 	);
 }
 
+type Download = NonNullable<SearchModelState["downloading"]>;
+type Indexing = NonNullable<SearchModelState["indexing"]>;
+
+/**
+ * Indexing counts pages: beside Cancel on desktop, under the model line on a
+ * phone where the row is too narrow. A download shows only its bar.
+ */
+const indexStatus = (indexing: Indexing | null): string | null => {
+	if (!indexing) {
+		return null;
+	}
+	return indexing.total
+		? `Indexing ${indexing.done.toLocaleString()} of ${indexing.total.toLocaleString()} pages`
+		: "Starting";
+};
+
+/** The bar under the model line while it downloads or indexes. */
+function JobProgress({
+	downloading,
+	indexing,
+	name,
+}: {
+	downloading: Download | null;
+	indexing: Indexing | null;
+	name: string;
+}) {
+	if (downloading) {
+		return (
+			<ProgressBar
+				className="mt-1.5 mb-0.5"
+				label={`Downloading ${name}`}
+				value={downloading.loaded / Math.max(1, downloading.total)}
+			/>
+		);
+	}
+	if (indexing) {
+		return (
+			<ProgressBar
+				className="mt-1.5 mb-0.5"
+				label={`Indexing with ${name}`}
+				value={indexing.total ? indexing.done / indexing.total : 0}
+			/>
+		);
+	}
+	return null;
+}
+
 function ModelRow({
 	preset,
 	state,
@@ -114,28 +159,17 @@ function ModelRow({
 	const inUse = state.active === preset.id && !indexing;
 	const downloaded = state.downloaded.has(preset.id);
 	const error = state.error?.id === preset.id ? state.error.message : null;
-	const total = downloading?.total ?? indexing?.total ?? 0;
-	const progress =
-		total > 0 ? (downloading?.loaded ?? indexing?.done ?? 0) / total : 0;
-
-	// Progress in words. Beside Cancel on desktop; on a phone the row is too
-	// narrow for both, so it goes under the model line.
-	let status: string | null = null;
-	if (downloading) {
-		status = `${megabytes(downloading.loaded)} of ${megabytes(downloading.total)} MB`;
-	} else if (indexing) {
-		status = indexing.total
-			? `Indexing ${indexing.done.toLocaleString()} of ${indexing.total.toLocaleString()} pages`
-			: "Starting";
-	}
+	const status = indexStatus(indexing);
 
 	let side: ReactNode;
-	if (status) {
+	if (downloading || indexing) {
 		side = (
 			<>
-				<span className="hidden text-[13px] text-muted-foreground tabular-nums md:inline">
-					{status}
-				</span>
+				{status ? (
+					<span className="hidden text-[13px] text-muted-foreground tabular-nums md:inline">
+						{status}
+					</span>
+				) : null}
 				<SecondaryButton className="bg-background" onClick={cancelJob}>
 					Cancel
 				</SecondaryButton>
@@ -187,7 +221,7 @@ function ModelRow({
 				className="relative flex min-h-14 items-center justify-between gap-3 overflow-hidden rounded-md bg-muted px-3 py-2"
 				data-model={preset.id}
 			>
-				<div className="flex min-w-0 flex-col gap-0.5">
+				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<span className="font-medium text-sm">{preset.name}</span>
 					<span className="text-muted-foreground text-xs">{preset.detail}</span>
 					{status ? (
@@ -195,14 +229,13 @@ function ModelRow({
 							{status}
 						</span>
 					) : null}
+					<JobProgress
+						downloading={downloading}
+						indexing={indexing}
+						name={preset.name}
+					/>
 				</div>
 				<div className="flex shrink-0 items-center gap-2">{side}</div>
-				{downloading || indexing ? (
-					<span
-						className="absolute bottom-0 left-0 h-0.5 bg-brand"
-						style={{ width: `${Math.round(progress * 100)}%` }}
-					/>
-				) : null}
 			</div>
 			{error ? (
 				<p className="m-0 text-[13px] text-destructive" role="alert">

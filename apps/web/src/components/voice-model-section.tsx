@@ -2,6 +2,7 @@
 
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
+import { ProgressBar } from "@/components/progress-bar";
 import { SecondaryButton } from "@/components/secondary-button";
 import {
 	cancelVoiceDownload,
@@ -11,9 +12,6 @@ import {
 	useVoice,
 	VOICE_MODEL,
 } from "@/lib/voice";
-
-const megabytes = (bytes: number) =>
-	Math.round(bytes / 1_000_000).toLocaleString();
 
 /**
  * Settings > AI > Voice model (docs/design/app-ui.md, Dictation): the model
@@ -28,27 +26,12 @@ export function VoiceModelSection() {
 		refreshVoiceModel().catch(() => undefined);
 	}, []);
 
-	// Progress in words. Beside Cancel on desktop, under the model line on a phone.
-	const status = voice.downloading
-		? `${megabytes(voice.downloading.loaded)} of ${megabytes(voice.downloading.total)} MB`
-		: null;
-
 	let side: ReactNode;
-	if (status) {
-		side = (
-			<>
-				<span className="hidden text-[13px] text-muted-foreground tabular-nums md:inline">
-					{status}
-				</span>
-				{busy ? null : (
-					<SecondaryButton
-						className="bg-background"
-						onClick={cancelVoiceDownload}
-					>
-						Cancel
-					</SecondaryButton>
-				)}
-			</>
+	if (voice.downloading) {
+		side = busy ? null : (
+			<SecondaryButton className="bg-background" onClick={cancelVoiceDownload}>
+				Cancel
+			</SecondaryButton>
 		);
 	} else if (voice.downloaded) {
 		side = (
@@ -95,24 +78,20 @@ export function VoiceModelSection() {
 					className="relative flex min-h-14 items-center justify-between gap-3 overflow-hidden rounded-md bg-muted px-3 py-2"
 					data-model="voice"
 				>
-					<div className="flex min-w-0 flex-col gap-0.5">
+					<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 						<span className="font-medium text-sm">{VOICE_MODEL.name}</span>
 						<span className="text-muted-foreground text-xs">
 							{VOICE_MODEL.detail}
 						</span>
-						{status ? (
-							<span className="text-muted-foreground text-xs tabular-nums md:hidden">
-								{status}
-							</span>
+						{voice.downloading ? (
+							<ProgressBar
+								className="mt-1.5 mb-0.5"
+								label={`Downloading ${VOICE_MODEL.name}`}
+								value={progress}
+							/>
 						) : null}
 					</div>
 					<div className="flex shrink-0 items-center gap-2">{side}</div>
-					{voice.downloading ? (
-						<span
-							className="absolute bottom-0 left-0 h-0.5 bg-brand"
-							style={{ width: `${Math.round(progress * 100)}%` }}
-						/>
-					) : null}
 				</div>
 				{voice.error && !busy ? (
 					<p className="m-0 text-[13px] text-destructive" role="alert">

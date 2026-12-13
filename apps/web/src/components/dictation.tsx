@@ -3,6 +3,7 @@
 import { cn } from "@ground/ui/lib/utils";
 import { LoaderCircleIcon, MicIcon, SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ProgressBar } from "@/components/progress-bar";
 import {
 	cancelDictation,
 	canDictate,
@@ -14,8 +15,8 @@ import {
 	type VoiceState,
 } from "@/lib/voice";
 
-const megabytes = (bytes: number) =>
-	Math.round(bytes / 1_000_000).toLocaleString();
+const share = ({ loaded, total }: { loaded: number; total: number }) =>
+	loaded / Math.max(1, total);
 
 const clock = (since: number, now: number) => {
 	const seconds = Math.max(0, Math.floor((now - since) / 1000));
@@ -74,10 +75,16 @@ function BarStatus({ now, voice }: { now: number; voice: VoiceState }) {
 					{clock(voice.recordingSince, now)}
 				</span>
 				{voice.downloading ? (
-					<span className="min-w-0 truncate text-[13px] text-muted-foreground tabular-nums">
-						Voice model {megabytes(voice.downloading.loaded)} of{" "}
-						{megabytes(voice.downloading.total)} MB
-					</span>
+					<>
+						<span className="min-w-0 truncate text-[13px] text-muted-foreground">
+							Voice model
+						</span>
+						<ProgressBar
+							className="w-16 shrink-0"
+							label="Downloading the voice model"
+							value={share(voice.downloading)}
+						/>
+					</>
 				) : null}
 			</>
 		);
@@ -92,11 +99,16 @@ function BarStatus({ now, voice }: { now: number; voice: VoiceState }) {
 	return (
 		<>
 			<LoaderCircleIcon className="size-4 shrink-0 animate-spin text-muted-foreground" />
-			<span className="min-w-0 truncate tabular-nums">
-				{voice.downloading
-					? `Getting the voice model, ${megabytes(voice.downloading.loaded)} of ${megabytes(voice.downloading.total)} MB`
-					: "Writing it down"}
+			<span className="min-w-0 truncate">
+				{voice.downloading ? "Getting the voice model" : "Writing it down"}
 			</span>
+			{voice.downloading ? (
+				<ProgressBar
+					className="w-20 shrink-0"
+					label="Downloading the voice model"
+					value={share(voice.downloading)}
+				/>
+			) : null}
 		</>
 	);
 }
