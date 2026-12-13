@@ -116,6 +116,14 @@ svg [class*="stroke-fd-foreground"],
 	display: none;
 }
 
+/* The phone header and the "On this page" bar are solid, so page text does
+   not show through them as it scrolls underneath. */
+#nd-subnav,
+[data-toc-popover] > header {
+	background-color: var(--color-fd-background);
+	backdrop-filter: none;
+}
+
 /* Keyboard focus is a fill, never a ring or an outline box. Forced-colours
    mode drops fills, so it keeps an outline. */
 :focus-visible {

@@ -2,11 +2,11 @@ import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata } from "next";
 
 import "./global.css";
-import { Inter } from "next/font/google";
+import { Geist } from "next/font/google";
 
 import { appDescription, appName, siteUrl } from "@/lib/shared";
 
-const inter = Inter({
+const geist = Geist({
 	subsets: ["latin"],
 });
 
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: LayoutProps<"/">) {
 	return (
-		<html className={inter.className} lang="en" suppressHydrationWarning>
+		<html className={geist.className} lang="en" suppressHydrationWarning>
 			<body className="flex min-h-screen flex-col">
 				{/* The site is static files, so search loads a prebuilt index. */}
 				<RootProvider search={{ options: { type: "static" } }}>
