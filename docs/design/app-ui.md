@@ -181,8 +181,8 @@ No system title bar: the window is one surface. The top bar, the sidebar header 
 - Input 48 px, 16 px text, no border; the list starts directly under it on the same fill.
 - With no query: Recent pages (last 8, icon, title, parent path in 12 px muted) and Actions.
 - With a query: Pages (title matches), then Content (full-text matches with one line of context and the match in a `--page-yellow-bg` fill), then By meaning (once a search model is in use: pages close in meaning to the query, each with its title and the matching passage on one line), then Actions. Pages and Content update per keystroke from the local index, no debounce over 50 ms. By meaning waits for 3 characters and a 120 ms pause, and leaves out pages already listed above it.
-- Actions that work today only: New page, Toggle theme, Open settings, Dictate (Stop dictation while recording, when a page is open), Import Markdown, Export workspace, and Import from Notion and Ask AI once each one works.
-- Rows 36 px, active row `--accent`. Enter opens, `Ctrl Enter` creates a page with the query as its title.
+- Actions that work today only: New page, Toggle theme, Open settings, Dictate (Stop dictation while recording, when a page is open), Open a Markdown folder (where the browser can pick one), Import Markdown, Export workspace, Trash (once it holds pages), and Import from Notion and Ask AI once each one works.
+- Rows 36 px, active row `--accent`. Enter opens, `Ctrl Enter` creates a page with the query as its title. When the query matches an action by name, that action comes first and New page goes last in Actions, so Enter runs it.
 - Add shadcn `command` to `packages/ui` for this.
 
 ## Settings dialog

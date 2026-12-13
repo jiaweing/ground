@@ -257,6 +257,19 @@ export function CommandPalette({
 	const showDictate = dictate && offered(dictateLabel);
 	const showAsk = askReady && offered("Ask AI");
 
+	// A typed action name runs that action on Enter: New page then goes last
+	// and keeps its own shortcut.
+	const actionNamed = namesAction(trimmed, [
+		["Ask AI", askReady],
+		[themeLabel, true],
+		["Open settings", true],
+		[dictateLabel, dictate],
+		[folderLabel(workspace), onOpenFolder],
+		["Import Markdown", true],
+		["Export workspace", true],
+		["Trash", onTrash],
+	]);
+
 	return (
 		<CommandDialog
 			description="Search pages and run commands"
@@ -342,20 +355,12 @@ export function CommandPalette({
 						</CommandGroup>
 					) : null}
 					<CommandGroup heading="Actions">
-						<CommandItem
-							onSelect={() => run(() => onNewPage(trimmed || null))}
-							value="action:new-page"
-						>
-							<PlusIcon />
-							<span className="truncate">
-								{trimmed ? `New page “${trimmed}”` : "New page"}
-							</span>
-							{trimmed ? (
-								<CommandShortcut className="hidden md:inline">
-									{onMac() ? "⌘ Enter" : "Ctrl Enter"}
-								</CommandShortcut>
-							) : null}
-						</CommandItem>
+						<NewPageAction
+							onNewPage={onNewPage}
+							query={trimmed}
+							run={run}
+							shown={!actionNamed}
+						/>
 						{showAsk ? (
 							<CommandItem onSelect={() => run(onAsk)} value="action:ask">
 								<SparklesIcon />
@@ -423,10 +428,63 @@ export function CommandPalette({
 							run={run}
 							value="action:trash"
 						/>
+						<NewPageAction
+							onNewPage={onNewPage}
+							query={trimmed}
+							run={run}
+							shown={actionNamed}
+						/>
 					</CommandGroup>
 				</CommandList>
 			</Command>
 		</CommandDialog>
+	);
+}
+
+/** True when the typed text names an action the palette can run right now. */
+function namesAction(
+	query: string,
+	actions: [label: string, ready: unknown][]
+): boolean {
+	const needle = query.toLowerCase();
+	return (
+		needle !== "" &&
+		actions.some(
+			([label, ready]) => Boolean(ready) && label.toLowerCase().includes(needle)
+		)
+	);
+}
+
+/** New page, named after the typed text when there is some. */
+function NewPageAction({
+	onNewPage,
+	query,
+	run,
+	shown,
+}: {
+	onNewPage: (title: string | null) => void;
+	query: string;
+	run: (action: () => void) => void;
+	shown: boolean;
+}) {
+	if (!shown) {
+		return null;
+	}
+	return (
+		<CommandItem
+			onSelect={() => run(() => onNewPage(query || null))}
+			value="action:new-page"
+		>
+			<PlusIcon />
+			<span className="truncate">
+				{query ? `New page “${query}”` : "New page"}
+			</span>
+			{query ? (
+				<CommandShortcut className="hidden md:inline">
+					{onMac() ? "⌘ Enter" : "Ctrl Enter"}
+				</CommandShortcut>
+			) : null}
+		</CommandItem>
 	);
 }
 
