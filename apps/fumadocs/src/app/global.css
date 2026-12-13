@@ -252,8 +252,11 @@ html > body[data-scroll-locked] {
 		translate: none !important;
 	}
 
+	/* The menu's positioner places it with an inline transform; the slide
+	   runs on the popup inside, so the positioner can drop it outright. */
 	:has(> [class*="animate-fd-popover"]) {
 		z-index: 50 !important;
+		transform: none !important;
 	}
 
 	#nd-sidebar-mobile,
