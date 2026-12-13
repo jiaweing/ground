@@ -8,7 +8,7 @@ import {
 	FolderIcon,
 	XIcon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { PageIconGlyph } from "@/components/page-icon";
 import { type DropPlace, moveTargets, topLevelTarget } from "@/lib/page-moves";
 import type { TreeNode } from "@/lib/workspace";
@@ -40,6 +40,7 @@ export function MovePicker({
 	onMove: (nodes: TreeNode[], target: TreeNode, place: DropPlace) => void;
 }) {
 	const [query, setQuery] = useState("");
+	const searchRef = useRef<HTMLInputElement | null>(null);
 	const targets = useMemo(() => moveTargets(nodes, moving), [nodes, moving]);
 	const top = useMemo(() => topLevelTarget(nodes, moving), [nodes, moving]);
 	const search = query.trim().toLowerCase();
@@ -58,6 +59,12 @@ export function MovePicker({
 		<Dialog
 			className="md:w-[440px]"
 			description="Pick the page the pages go into"
+			// Typing searches at once; a touch keeps the keyboard down so the list shows.
+			initialFocus={(type) =>
+				type === "touch" ||
+				window.matchMedia("(pointer: coarse)").matches ||
+				searchRef.current
+			}
 			onOpenChange={(open) => {
 				if (!open) {
 					onClose();
@@ -80,8 +87,6 @@ export function MovePicker({
 			<div className="shrink-0 px-3 pb-2">
 				<Input
 					aria-label="Search pages"
-					// Opening on a phone should not cover the list with the keyboard.
-					autoFocus={!window.matchMedia("(pointer: coarse)").matches}
 					enterKeyHint="go"
 					onChange={(event) => setQuery(event.target.value)}
 					onKeyDown={(event) => {
@@ -92,6 +97,7 @@ export function MovePicker({
 						}
 					}}
 					placeholder="Search pages"
+					ref={searchRef}
 					value={query}
 				/>
 			</div>

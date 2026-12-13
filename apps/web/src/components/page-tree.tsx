@@ -1054,6 +1054,8 @@ export function PageMenu({
 		onClose();
 		action();
 	};
+	// Move to opens a picker, which keeps the focus the menu would hand back.
+	const toPicker = useRef(false);
 	const key = shortcuts ? keys() : undefined;
 	const several = count > 1;
 	const first =
@@ -1079,7 +1081,13 @@ export function PageMenu({
 			</DropdownMenuItem>
 		) : null,
 		onMoveTo ? (
-			<DropdownMenuItem key="move" onClick={run(onMoveTo)}>
+			<DropdownMenuItem
+				key="move"
+				onClick={() => {
+					toPicker.current = true;
+					run(onMoveTo)();
+				}}
+			>
 				<FolderInputIcon />
 				{several ? `Move ${count} pages to…` : "Move to…"}
 			</DropdownMenuItem>
@@ -1098,6 +1106,7 @@ export function PageMenu({
 			<DropdownMenuContent
 				anchor={anchor}
 				className="w-max min-w-56 max-w-[calc(100vw-24px)]"
+				finalFocus={() => !toPicker.current}
 			>
 				{first}
 				{first && middle.length > 0 ? <DropdownMenuSeparator /> : null}

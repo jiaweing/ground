@@ -13,6 +13,7 @@ function Dialog({
 	children,
 	className,
 	description,
+	initialFocus,
 	onOpenChange,
 	open,
 	title,
@@ -20,6 +21,8 @@ function Dialog({
 	children: React.ReactNode;
 	className?: string;
 	description: string;
+	/** What takes the focus on open; the first button or field by default. */
+	initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 	title: string;
@@ -37,6 +40,7 @@ function Dialog({
 						className
 					)}
 					data-slot="dialog"
+					initialFocus={initialFocus}
 				>
 					<DialogPrimitive.Title className="sr-only">
 						{title}
