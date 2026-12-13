@@ -1067,7 +1067,10 @@ export function PageMenu({
 				}
 			}}
 		>
-			<DropdownMenuContent anchor={anchor} className="w-56">
+			<DropdownMenuContent
+				anchor={anchor}
+				className="w-max min-w-56 max-w-[calc(100vw-24px)]"
+			>
 				{first}
 				{first && middle.length > 0 ? <DropdownMenuSeparator /> : null}
 				{middle}
