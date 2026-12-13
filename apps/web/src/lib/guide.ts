@@ -69,7 +69,7 @@ export const guideText = (device: GuideDevice, place: string): string => {
 			? `- [ ] Start a new line, type ${slash} and pick a block`
 			: `- [ ] Press ${chip("Enter")} at the end of any line, type ${slash} and pick a block`,
 		touch
-			? "- [ ] Open the sidebar at the top left, or swipe in from the left edge, and make a page with its +"
+			? "- [ ] Open the sidebar at the top left and make a page with its +"
 			: "- [ ] Make a page with the + at the top of the sidebar",
 		touch
 			? '- [ ] Open Search in the sidebar and look for "trash"'

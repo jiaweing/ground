@@ -282,7 +282,6 @@ html > body[data-scroll-locked] {
 		overscroll-behavior: contain;
 	}
 
-	[data-toc-popover-content],
 	[class*="animate-fd-popover"] {
 		position: relative;
 		width: 100% !important;
@@ -292,7 +291,7 @@ html > body[data-scroll-locked] {
 	}
 
 	[data-toc-popover-content] {
-		position: fixed !important;
+		padding-top: 1rem;
 		padding-bottom: 0.75rem;
 	}
 
