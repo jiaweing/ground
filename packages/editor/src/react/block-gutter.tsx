@@ -199,7 +199,8 @@ function Draggable(props: PlateElementProps) {
 			{caretHere || (menuOpen && menuFrom === "touch") ? (
 				<div
 					className={cn(
-						"absolute top-0 -left-5 flex w-5 items-center justify-center md:hidden",
+						// z-10: a to-do checkbox has a wider tap area that reaches over the handle.
+						"absolute top-0 -left-5 z-10 flex w-5 items-center justify-center md:hidden",
 						FIRST_LINE[element.type] ?? "h-8"
 					)}
 					contentEditable={false}
