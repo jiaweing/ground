@@ -1,5 +1,7 @@
 "use client";
 
+import { dirname, joinPath } from "@ground/core/files/paths";
+import { decodeLocalPath, isNoteLink } from "@ground/markdown/urls";
 import { Drawer } from "@ground/ui/components/drawer";
 import {
 	DropdownMenu,
@@ -128,6 +130,26 @@ const findTitle = (nodes: TreeNode[], title: string): TreeNode | null => {
 		}
 	}
 	return null;
+};
+
+/** The workspace path a page link points to, read from the page that holds it. */
+const linkedPath = (from: string, url: string): string | null => {
+	if (!isNoteLink(url)) {
+		return null;
+	}
+	const target = decodeLocalPath(url.split("#")[0] ?? "");
+	const full = target.startsWith("/")
+		? target.slice(1)
+		: joinPath(dirname(from), target);
+	const parts: string[] = [];
+	for (const segment of full.split("/")) {
+		if (segment === "..") {
+			parts.pop();
+		} else if (segment !== "" && segment !== ".") {
+			parts.push(segment);
+		}
+	}
+	return parts.join("/");
 };
 
 const storageKey = (base: string, workspace: Workspace) =>
@@ -518,13 +540,19 @@ export function GroundApp() {
 	);
 
 	const openTitle = useCallback(
-		(title: string) => {
-			const node = tree ? findTitle(tree, title) : null;
+		(title: string, url?: string) => {
+			if (!tree) {
+				return;
+			}
+			// A link with a path opens that page; two pages can share a title.
+			const path = url && currentPath ? linkedPath(currentPath, url) : null;
+			const linked = path ? findPath(tree, path)?.at(-1) : undefined;
+			const node = linked ?? findTitle(tree, title);
 			if (node) {
 				setCurrentPath(node.path);
 			}
 		},
-		[tree]
+		[tree, currentPath]
 	);
 
 	const toggle = (path: string) =>

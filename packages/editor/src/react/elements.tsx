@@ -29,8 +29,8 @@ import { createContext, type ReactNode, use, useEffect, useState } from "react";
 export type ResolveFile = (url: string) => Promise<string | null>;
 
 export interface EditorLinks {
-	/** Opens a page by title, from a mention or a subpage block. */
-	openPage?: (title: string) => void;
+	/** Opens a page from a mention or a subpage block: by its link when it has one, else by title. */
+	openPage?: (title: string, url?: string) => void;
 	resolveFile?: ResolveFile;
 }
 
@@ -352,13 +352,14 @@ export function SubpageElement(props: PlateElementProps) {
 export function MentionElement(props: PlateElementProps) {
 	const title = stringOf(props.element, "value") ?? "";
 	const alias = stringOf(props.element, "alias");
+	const url = stringOf(props.element, "url");
 	const { openPage } = use(EditorLinksContext);
 	return (
 		<PlateElement {...props} as="span" className="inline">
 			<button
 				className="inline rounded-sm px-0.5 underline decoration-muted-foreground/40 underline-offset-2 hover:bg-accent"
 				contentEditable={false}
-				onClick={() => openPage?.(title)}
+				onClick={() => openPage?.(title, url)}
 				type="button"
 			>
 				{alias ?? title}

@@ -48,7 +48,7 @@ export function PageView({
 	/** Set to a function that writes pending edits now, before the file moves. */
 	flushRef?: RefObject<(() => Promise<void>) | null>;
 	focusTitle: boolean;
-	onOpenTitle: (title: string) => void;
+	onOpenTitle: (title: string, url?: string) => void;
 	onRenamed: (from: string, to: string) => void;
 	/** After a page's text is written, with the text, so search can index it. */
 	onSaved?: (path: string, text: string) => void;
