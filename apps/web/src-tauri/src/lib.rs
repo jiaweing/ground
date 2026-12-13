@@ -1,4 +1,5 @@
 mod folder;
+mod help;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -18,6 +19,7 @@ pub fn run() {
       folder::folder_write,
       folder::folder_mkdir,
       folder::folder_remove,
+      help::open_docs,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

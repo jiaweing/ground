@@ -12,6 +12,7 @@ import {
 } from "@ground/ui/components/dropdown-menu";
 import { cn } from "@ground/ui/lib/utils";
 import {
+	BookOpenIcon,
 	ChevronDownIcon,
 	DownloadIcon,
 	FileArchiveIcon,
@@ -53,6 +54,7 @@ import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { TrashDialog } from "@/components/trash-dialog";
 import { writeGuide } from "@/lib/guide";
+import { openDocs } from "@/lib/help";
 import {
 	autoStartModel,
 	indexPage,
@@ -1000,6 +1002,10 @@ function SidebarHeader({
 							Trash
 						</DropdownMenuItem>
 					) : null}
+					<DropdownMenuItem onClick={openDocs}>
+						<BookOpenIcon />
+						Help and docs
+					</DropdownMenuItem>
 					{touch ? null : (
 						<DropdownMenuItem onClick={onToggle}>
 							{hidden ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}

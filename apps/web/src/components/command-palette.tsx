@@ -16,6 +16,7 @@ import {
 	CommandShortcut,
 } from "@ground/ui/components/command";
 import {
+	BookOpenIcon,
 	DownloadIcon,
 	FileArchiveIcon,
 	FileTextIcon,
@@ -34,6 +35,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toggleDictation } from "@/components/dictation";
 import { settingsShortcut } from "@/components/settings-dialog";
 import { chatReady, useChatModel } from "@/lib/chat-model";
+import { openDocs } from "@/lib/help";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
 import { useVoice } from "@/lib/voice";
 import { readText, type TreeNode, type Workspace } from "@/lib/workspace";
@@ -260,6 +262,7 @@ export function CommandPalette({
 	const dictateLabel = recording ? "Stop dictation" : "Dictate";
 	const showDictate = dictate && offered(dictateLabel);
 	const showAsk = askReady && offered("Ask AI");
+	const showHelp = offered("Help and docs");
 
 	// A typed action name runs that action on Enter: New page then goes last
 	// and keeps its own shortcut.
@@ -273,6 +276,7 @@ export function CommandPalette({
 		["Import from Notion", true],
 		["Export workspace", true],
 		["Trash", onTrash],
+		["Help and docs", true],
 	]);
 
 	return (
@@ -442,6 +446,12 @@ export function CommandPalette({
 							run={run}
 							value="action:trash"
 						/>
+						{showHelp ? (
+							<CommandItem onSelect={() => run(openDocs)} value="action:help">
+								<BookOpenIcon />
+								Help and docs
+							</CommandItem>
+						) : null}
 						<NewPageAction
 							onNewPage={onNewPage}
 							query={trimmed}

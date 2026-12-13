@@ -9,6 +9,9 @@ export const docsImageRoute = "/og/docs";
 /** Public address of the docs, for metadata that needs a full URL. */
 export const siteUrl = "https://docs-ground.amajor.ai";
 
+/** The web app the docs describe. */
+export const appUrl = "https://ground-app.j14.workers.dev";
+
 const getImageUrl = createGetUrl(docsImageRoute);
 
 export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {
