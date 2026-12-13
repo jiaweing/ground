@@ -24,6 +24,7 @@ import {
 	PlusIcon,
 	SearchIcon,
 	SettingsIcon,
+	SignpostIcon,
 	Trash2Icon,
 	UploadIcon,
 } from "lucide-react";
@@ -54,8 +55,9 @@ import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { TrashDialog } from "@/components/trash-dialog";
-import { writeGuide } from "@/lib/guide";
+import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openSource } from "@/lib/help";
+import { canDrop, type DropPlace, dropPage } from "@/lib/page-moves";
 import {
 	autoStartModel,
 	indexPage,
@@ -67,6 +69,7 @@ import {
 	canOpenFolder,
 	createPage,
 	deleteForever,
+	duplicatePage,
 	openFolder,
 	reopenFolder,
 	restorePage,
@@ -81,7 +84,8 @@ import {
 
 const LAST_PAGE_KEY = "ground:last-page";
 const EXPANDED_KEY = "ground:expanded";
-const GUIDE_KEY = "ground:guide";
+/** Bumped when people who already had pages should get the guide too. */
+const GUIDE_KEY = "ground:guide-2";
 const SIDEBAR_WIDTH_KEY = "ground:sidebar-width";
 const SIDEBAR_HIDDEN_KEY = "ground:sidebar-hidden";
 const SIDEBAR_WIDTH = 248;
@@ -172,25 +176,28 @@ const storageKey = (base: string, workspace: Workspace) =>
 	`${base}:${workspace.local ? workspace.label : ""}`;
 
 /**
- * The first time Ground opens with no pages in its own storage, it writes the
- * Getting started page. Only once: deleting the guide or every page later
- * does not bring it back, and a folder the user picked is left alone.
+ * The first time Ground opens its own storage, it writes the Getting started
+ * page and opens it, also when pages are already there. Only once: trashing
+ * the guide later does not bring it back, and a folder the user picked is
+ * left alone. "Getting started" in the workspace menu adds it again.
  */
 const withGuide = async (
 	workspace: Workspace,
 	nodes: TreeNode[]
-): Promise<TreeNode[]> => {
+): Promise<{ guide: boolean; nodes: TreeNode[] }> => {
 	const key = storageKey(GUIDE_KEY, workspace);
 	const seen = localStorage.getItem(key);
 	localStorage.setItem(key, "1");
-	if (seen || workspace.local || firstPage(nodes)) {
-		return nodes;
+	if (seen || workspace.local || findPath(nodes, GUIDE_PATH)) {
+		return { guide: false, nodes };
 	}
 	const written = await writeGuide(workspace).then(
 		() => true,
 		() => false
 	);
-	return written ? scanWorkspace(workspace) : nodes;
+	return written
+		? { guide: true, nodes: await scanWorkspace(workspace) }
+		: { guide: false, nodes };
 };
 
 /**
@@ -349,6 +356,8 @@ export function GroundApp() {
 	const [trash, setTrash] = useState<TreeNode[]>([]);
 	const [trashOpen, setTrashOpen] = useState(false);
 	const flushPage = useRef<(() => Promise<void>) | null>(null);
+	/** Bumped when the sidebar changed the open page's file, so it reads it again. */
+	const [pageEpoch, setPageEpoch] = useState(0);
 	const dictation = useCanDictate();
 	const {
 		peek,
@@ -361,24 +370,33 @@ export function GroundApp() {
 		toggleSidebar,
 	} = useSidebarLayout();
 
-	const load = useCallback(async (next: Workspace, openPath?: string) => {
-		const [scanned, trashed] = await Promise.all([
-			scanWorkspace(next),
-			scanTrash(next).then(trashedPages, () => []),
-		]);
-		const nodes = await withGuide(next, scanned);
-		const saved =
-			openPath ?? localStorage.getItem(storageKey(LAST_PAGE_KEY, next));
-		const start = (saved && findPath(nodes, saved)?.at(-1)) || firstPage(nodes);
-		const opened: string[] = JSON.parse(
-			localStorage.getItem(storageKey(EXPANDED_KEY, next)) ?? "[]"
-		);
-		setWorkspace(next);
-		setTree(nodes);
-		setTrash(trashed);
-		setExpanded(new Set(opened));
-		setCurrentPath(start?.kind === "page" ? start.path : null);
-	}, []);
+	const load = useCallback(
+		async (next: Workspace, openPath?: string, reread = false) => {
+			const [scanned, trashed] = await Promise.all([
+				scanWorkspace(next),
+				scanTrash(next).then(trashedPages, () => []),
+			]);
+			const { guide, nodes } = await withGuide(next, scanned);
+			const saved =
+				openPath ??
+				(guide ? GUIDE_PATH : null) ??
+				localStorage.getItem(storageKey(LAST_PAGE_KEY, next));
+			const start =
+				(saved && findPath(nodes, saved)?.at(-1)) || firstPage(nodes);
+			const opened: string[] = JSON.parse(
+				localStorage.getItem(storageKey(EXPANDED_KEY, next)) ?? "[]"
+			);
+			setWorkspace(next);
+			setTree(nodes);
+			setTrash(trashed);
+			setExpanded(new Set(opened));
+			setCurrentPath(start?.kind === "page" ? start.path : null);
+			if (reread) {
+				setPageEpoch((count) => count + 1);
+			}
+		},
+		[]
+	);
 
 	useEffect(() => {
 		setFolderSupport(canOpenFolder());
@@ -528,27 +546,153 @@ export function GroundApp() {
 		await load(workspace, path);
 	};
 
-	// The page goes to `.trash/` with its subpages; its parent opens, or the
-	// first page when it was at the top.
+	/**
+	 * Saves the open page, a pending rename included, and returns the tree as
+	 * the files are now, with `at` giving a path's place after that rename.
+	 */
+	const settle = async (): Promise<{
+		at: (path: string) => string;
+		nodes: TreeNode[];
+	} | null> => {
+		if (!workspace) {
+			return null;
+		}
+		lastMove.current = null;
+		await flushPage.current?.();
+		const move = lastMove.current as { from: string; to: string } | null;
+		return {
+			at: (path) => (move ? movedPath(path, move.from, move.to) : path),
+			nodes: await scanWorkspace(workspace),
+		};
+	};
+
+	/** Open rows follow a page that moved from `from` to `to`; `expand` opens too. */
+	const followMove = (
+		next: Workspace,
+		from: string,
+		to: string,
+		expand?: string
+	) => {
+		const key = storageKey(EXPANDED_KEY, next);
+		const opened: string[] = JSON.parse(localStorage.getItem(key) ?? "[]");
+		const paths = opened.map((path) => movedPath(path, from, to));
+		localStorage.setItem(
+			key,
+			JSON.stringify(
+				expand && !paths.includes(expand) ? [...paths, expand] : paths
+			)
+		);
+	};
+
+	// The page goes to `.trash/` with its subpages. When it was open, its
+	// parent opens, or the first page when it was at the top; another open
+	// page stays open.
 	// A message says so and offers Undo.
 	const moveToTrash = async (path: string) => {
-		if (!workspace) {
+		const settled = await settle();
+		if (!(workspace && settled)) {
 			return;
 		}
-		await flushPage.current?.();
-		const parent = trail.at(-2);
-		const trashed = await trashPage(workspace, path);
-		await load(workspace, parent?.kind === "page" ? parent.path : "");
+		const target = settled.at(path);
+		const opened = currentPath ? settled.at(currentPath) : "";
+		const parent = findPath(settled.nodes, target)?.at(-2);
+		const trashed = await trashPage(workspace, target);
+		const inside =
+			opened === target ||
+			opened.startsWith(`${target.slice(0, -".md".length)}/`);
+		const above = parent?.kind === "page" ? parent.path : "";
+		setNewPath(null);
+		await load(workspace, inside ? above : opened, true);
 		toast("Moved to trash", {
 			action: {
 				label: "Undo",
 				onClick: () => {
 					restorePage(workspace, trashed)
-						.then((restored) => load(workspace, restored))
+						.then((restored) => load(workspace, restored, true))
 						.catch(() => toast.error("The page could not be put back."));
 				},
 			},
 		});
+	};
+
+	// Rename from the sidebar: the page opens with its title selected.
+	const renameFromTree = async (node: TreeNode) => {
+		const settled = await settle();
+		if (!settled) {
+			return;
+		}
+		const path = settled.at(node.path);
+		setNewPath(path);
+		setCurrentPath(path);
+		setPageEpoch((count) => count + 1);
+		setDrawer(false);
+	};
+
+	// Opens the guide, writing it first when it is not in the workspace.
+	const openGuide = async () => {
+		const settled = await settle();
+		if (!(workspace && settled)) {
+			return;
+		}
+		try {
+			if (!findPath(settled.nodes, GUIDE_PATH)) {
+				await writeGuide(workspace);
+			}
+			setNewPath(null);
+			await load(workspace, GUIDE_PATH, true);
+			setDrawer(false);
+		} catch {
+			toast.error("The guide could not be added.");
+		}
+	};
+
+	// The copy, with its subpages, goes beside the page and opens.
+	const duplicateFromTree = async (node: TreeNode) => {
+		const settled = await settle();
+		if (!(workspace && settled)) {
+			return;
+		}
+		try {
+			const copy = await duplicatePage(workspace, settled.at(node.path));
+			setNewPath(null);
+			await load(workspace, copy, true);
+			setDrawer(false);
+		} catch {
+			toast.error("The page could not be copied.");
+		}
+	};
+
+	// A page dragged in the sidebar moves there with its subpages; the open
+	// page stays open, at its new path if it was the one that moved.
+	const moveFromTree = async (
+		node: TreeNode,
+		target: TreeNode,
+		place: DropPlace
+	) => {
+		const settled = await settle();
+		if (!(workspace && settled)) {
+			return;
+		}
+		const moving = findPath(settled.nodes, settled.at(node.path))?.at(-1);
+		const onto = findPath(settled.nodes, settled.at(target.path))?.at(-1);
+		if (!(moving && onto && canDrop(moving, onto, place))) {
+			return;
+		}
+		try {
+			const to = await dropPage(workspace, settled.nodes, moving, onto, place);
+			followMove(
+				workspace,
+				moving.path,
+				to,
+				place === "inside" ? onto.path : undefined
+			);
+			const opened = currentPath ? settled.at(currentPath) : undefined;
+			setNewPath(null);
+			await load(workspace, opened && movedPath(opened, moving.path, to), true);
+		} catch {
+			toast.error("The page could not be moved.");
+			await load(workspace, currentPath ?? undefined, true);
+		}
 	};
 
 	const restoreFromTrash = async (page: TreeNode) => {
@@ -665,6 +809,7 @@ export function GroundApp() {
 				setDrawer(false);
 				setExporting("workspace");
 			}}
+			onGuide={openGuide}
 			onImport={() => {
 				setDrawer(false);
 				setImporting(true);
@@ -705,8 +850,22 @@ export function GroundApp() {
 					expanded={expanded}
 					nodes={tree}
 					onCreate={(parent) => newPage(parent)}
+					onDuplicate={(node) => {
+						duplicateFromTree(node).catch(() => undefined);
+					}}
+					onMove={(node, target, place) => {
+						moveFromTree(node, target, place).catch(() => undefined);
+					}}
 					onOpen={(node) => open(node.path)}
+					onRename={(node) => {
+						renameFromTree(node).catch(() => undefined);
+					}}
 					onToggle={toggle}
+					onTrash={(node) => {
+						moveToTrash(node.path).catch(() =>
+							toast.error("The page could not be moved to the trash.")
+						);
+					}}
 					touch={touch}
 				/>
 			) : (
@@ -860,6 +1019,7 @@ export function GroundApp() {
 							childTitles={childTitles}
 							flushRef={flushPage}
 							focusTitle={newPath === currentPath}
+							key={pageEpoch}
 							onOpenNew={openNew}
 							onOpenPath={open}
 							onOpenTitle={openTitle}
@@ -895,6 +1055,7 @@ export function GroundApp() {
 				dictate={current?.kind === "page" && dictation}
 				onAsk={() => setAsking(true)}
 				onExport={() => setExporting("workspace")}
+				onGuide={openGuide}
 				onImport={() => setImporting(true)}
 				onImportNotion={() => setImportingNotion(true)}
 				onNewPage={(title) => newPage(null, title ?? undefined)}
@@ -977,6 +1138,7 @@ function SidebarHeader({
 	hidden,
 	name,
 	onExport,
+	onGuide,
 	onImport,
 	onImportNotion,
 	onNewPage,
@@ -991,6 +1153,8 @@ function SidebarHeader({
 	hidden: boolean;
 	name: string;
 	onExport: () => void;
+	/** Opens the Getting started page, adding it back when it is gone. */
+	onGuide: () => void;
 	onImport: () => void;
 	onImportNotion: () => void;
 	onNewPage: () => void;
@@ -1055,6 +1219,10 @@ function SidebarHeader({
 							Trash
 						</DropdownMenuItem>
 					) : null}
+					<DropdownMenuItem onClick={onGuide}>
+						<SignpostIcon />
+						Getting started
+					</DropdownMenuItem>
 					<DropdownMenuItem onClick={openDocs}>
 						<BookOpenIcon />
 						Help and docs

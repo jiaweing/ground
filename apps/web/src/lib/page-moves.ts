@@ -1,0 +1,114 @@
+import { placeAt } from "@ground/core/files/order";
+import { childrenDirOf, dirname } from "@ground/core/files/paths";
+import {
+	movePage,
+	pageDirOf,
+	setPageOrder,
+	type TreeNode,
+	type Workspace,
+} from "@/lib/workspace";
+
+/** Where a page dropped on a sidebar row goes: above it, below it, or inside it. */
+export type DropPlace = "after" | "before" | "inside";
+
+interface Slot {
+	/** The page or folder the node is in; null at the top. */
+	parent: TreeNode | null;
+	/** The list the node is in, as the sidebar shows it. */
+	siblings: TreeNode[];
+}
+
+const slotOf = (
+	nodes: TreeNode[],
+	path: string,
+	parent: TreeNode | null = null
+): Slot | null => {
+	for (const node of nodes) {
+		if (node.path === path) {
+			return { parent, siblings: nodes };
+		}
+		const inner = slotOf(node.children, path, node);
+		if (inner) {
+			return inner;
+		}
+	}
+	return null;
+};
+
+/** Whether `path` is `node` or one of its subpages. */
+const isWithin = (path: string, node: TreeNode): boolean => {
+	if (path === node.path) {
+		return true;
+	}
+	const dir = node.kind === "page" ? childrenDirOf(node.path) : node.path;
+	return path.startsWith(`${dir}/`);
+};
+
+/**
+ * Whether a dragged page can land there: not on itself or inside its own
+ * subpages, not into a database (its rows show in its grid), and not
+ * "inside" the page it is already in.
+ */
+export const canDrop = (
+	node: TreeNode,
+	target: TreeNode,
+	place: DropPlace
+): boolean => {
+	if (node.kind !== "page" || isWithin(target.path, node)) {
+		return false;
+	}
+	if (place === "inside") {
+		return !target.database && dirname(node.path) !== pageDirOf(target);
+	}
+	return true;
+};
+
+/**
+ * Moves `node` next to or into `target` and writes the `order` keys that put
+ * it there (docs/format.md, `order`). Returns the page's new path.
+ */
+export const dropPage = async (
+	workspace: Workspace,
+	tree: TreeNode[],
+	node: TreeNode,
+	target: TreeNode,
+	place: DropPlace
+): Promise<string> => {
+	if (place === "inside") {
+		const moved = await movePage(workspace, node.path, target);
+		// Among its new siblings it sorts by title, not by a key from elsewhere.
+		if (node.order !== null) {
+			await setPageOrder(workspace, moved, null);
+		}
+		return moved;
+	}
+	const slot = slotOf(tree, target.path);
+	if (!slot) {
+		return node.path;
+	}
+	const moved = await movePage(workspace, node.path, slot.parent);
+	// Folders have no `order`; the page's place counts the pages shown above it.
+	const shown = slot.siblings.filter((sibling) => sibling.path !== node.path);
+	const pages = shown.filter((sibling) => sibling.kind === "page");
+	const above = shown
+		.slice(
+			0,
+			shown.findIndex((sibling) => sibling.path === target.path)
+		)
+		.filter((sibling) => sibling.kind === "page").length;
+	const index = above + (place === "after" && target.kind === "page" ? 1 : 0);
+	const placement = placeAt(
+		pages.map((page) => page.order),
+		index
+	);
+	await Promise.all([
+		...placement.siblings.map(({ index: at, key }) => {
+			const sibling = pages[at];
+			return sibling
+				? setPageOrder(workspace, sibling.path, key)
+				: Promise.resolve();
+		}),
+		setPageOrder(workspace, moved, placement.key),
+	]);
+	return moved;
+};

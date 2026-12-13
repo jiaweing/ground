@@ -256,6 +256,12 @@
 	::selection {
 		background-color: var(--selection);
 	}
+	/* The box drawn while dragging from the page margin to select blocks. */
+	.slate-selection-area {
+		background-color: var(--selection);
+		border: 1px solid color-mix(in oklab, var(--drop-line) 50%, transparent);
+		border-radius: 4px;
+	}
 	/* Keyboard focus is a fill, never an outline box (docs/design/app-ui.md).
 	   Without this the browser draws its own focus line on any control that
 	   sets none. Forced-colours mode drops fills, so it keeps an outline. */

@@ -25,6 +25,7 @@ import {
 	MoonIcon,
 	PlusIcon,
 	SettingsIcon,
+	SignpostIcon,
 	SparklesIcon,
 	SunIcon,
 	Trash2Icon,
@@ -97,6 +98,7 @@ export function CommandPalette({
 	dictate,
 	onAsk,
 	onExport,
+	onGuide,
 	onImport,
 	onImportNotion,
 	onNewPage,
@@ -115,6 +117,8 @@ export function CommandPalette({
 	/** Offer Dictate: a page is open and the browser can record. */
 	dictate: boolean;
 	onExport: () => void;
+	/** Opens the Getting started page, adding it back when it is gone. */
+	onGuide: () => void;
 	onImport: () => void;
 	onImportNotion: () => void;
 	onNewPage: (title: string | null) => void;
@@ -263,6 +267,7 @@ export function CommandPalette({
 	const showDictate = dictate && offered(dictateLabel);
 	const showAsk = askReady && offered("Ask AI");
 	const showHelp = offered("Help and docs");
+	const showGuide = offered("Getting started");
 
 	// A typed action name runs that action on Enter: New page then goes last
 	// and keeps its own shortcut.
@@ -276,6 +281,7 @@ export function CommandPalette({
 		["Import from Notion", true],
 		["Export workspace", true],
 		["Trash", onTrash],
+		["Getting started", true],
 		["Help and docs", true],
 	]);
 
@@ -446,6 +452,12 @@ export function CommandPalette({
 							run={run}
 							value="action:trash"
 						/>
+						{showGuide ? (
+							<CommandItem onSelect={() => run(onGuide)} value="action:guide">
+								<SignpostIcon />
+								Getting started
+							</CommandItem>
+						) : null}
 						{showHelp ? (
 							<CommandItem onSelect={() => run(openDocs)} value="action:help">
 								<BookOpenIcon />

@@ -285,11 +285,3 @@ export function duplicateBlock(editor: PlateEditor, path: Path): void {
 	const { id: _id, ...copy } = structuredClone(node);
 	editor.tf.insertNodes(copy as TElement, { at: PathApi.next(path) });
 }
-
-/** Removes the block at `path`, leaving one empty paragraph if it was the last. */
-export function deleteBlock(editor: PlateEditor, path: Path): void {
-	editor.tf.removeNodes({ at: path });
-	if (editor.children.length === 0) {
-		editor.tf.insertNodes(paragraph(), { at: [0] });
-	}
-}

@@ -3,12 +3,13 @@
 import type { PageValue } from "@ground/core/model/content";
 import type { DictationHandle } from "@ground/editor/lib/dictation";
 import {
+	type AddedFile,
 	type CreatedSubpage,
 	type EditorValue,
 	GroundEditor,
 } from "@ground/editor/react/ground-editor";
+import { mediaKind } from "@ground/markdown/urls";
 import { cn } from "@ground/ui/lib/utils";
-
 import {
 	type RefObject,
 	useCallback,
@@ -27,6 +28,7 @@ import {
 	openPage,
 	pageText,
 	renamePage,
+	saveAttachment,
 	type Workspace,
 	writeText,
 } from "@/lib/workspace";
@@ -219,6 +221,19 @@ export function PageView({
 		[workspace, path]
 	);
 
+	// A pasted or dropped image or file is saved to attachments/ and embedded.
+	const addFile = useCallback(
+		async (file: File): Promise<AddedFile | null> => {
+			const kind = mediaKind(file.name || "image.png");
+			if (kind === "note") {
+				return null;
+			}
+			const name = await saveAttachment(workspace, file);
+			return { kind, name, url: name };
+		},
+		[workspace]
+	);
+
 	// "Page" in the slash menu: the subpage is made here, its block goes in
 	// the body, and once that is saved the subpage opens.
 	const createSubpage =
@@ -304,6 +319,7 @@ export function PageView({
 				/>
 			) : null}
 			<GroundEditor
+				addFile={addFile}
 				ai={ai}
 				createSubpage={createSubpage}
 				key={`editor-${loads}`}

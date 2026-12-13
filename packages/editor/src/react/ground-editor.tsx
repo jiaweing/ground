@@ -49,6 +49,7 @@ import {
 	VideoPlugin,
 } from "@platejs/media/react";
 import { MentionPlugin } from "@platejs/mention/react";
+import { BlockSelectionPlugin } from "@platejs/selection/react";
 import { SlashInputPlugin, SlashPlugin } from "@platejs/slash-command/react";
 import {
 	TableCellHeaderPlugin,
@@ -57,11 +58,12 @@ import {
 	TableRowPlugin,
 } from "@platejs/table/react";
 import { TogglePlugin } from "@platejs/toggle/react";
-import { KEYS, type Value } from "platejs";
+import { KEYS, type TElement, type Value } from "platejs";
 import {
 	BlockPlaceholderPlugin,
 	createPlatePlugin,
 	Plate,
+	PlateContainer,
 	PlateContent,
 	usePlateEditor,
 } from "platejs/react";
@@ -78,7 +80,12 @@ import {
 	aiTarget,
 	releaseTarget,
 } from "./ai-panel";
-import { BlockDraggable } from "./block-gutter";
+import {
+	BlockDraggable,
+	BlockMenu,
+	type BlockMenuAnchor,
+	pointAnchor,
+} from "./block-gutter";
 import { insertBlockKind, insertSubpage } from "./block-transforms";
 import {
 	BlockList,
@@ -113,6 +120,7 @@ import {
 	TableRowElement,
 	ToggleElement,
 } from "./elements";
+import { type AddFile, dropFiles, FilesPlugin } from "./files";
 import { LeaveBlockPlugin } from "./leave-block";
 import {
 	SlashInputElement,
@@ -272,10 +280,15 @@ export const plugins = [
 	TableRowPlugin.withComponent(TableRowElement),
 	TableCellPlugin.withComponent(TableCellElement),
 	TableCellHeaderPlugin.withComponent(TableHeaderCellElement),
-	ImagePlugin.withComponent(ImageElement),
+	// Pasted and dropped files go to FilesPlugin, which saves them next to the page.
+	ImagePlugin.configure({
+		node: { component: ImageElement },
+		options: { disableUploadInsert: true },
+	}),
 	VideoPlugin.withComponent(MediaFileElement),
 	AudioPlugin.withComponent(MediaFileElement),
 	FilePlugin.withComponent(MediaFileElement),
+	FilesPlugin,
 	MentionPlugin.withComponent(MentionElement),
 	DatePlugin.withComponent(DateElement),
 	SubpagePlugin,
@@ -293,8 +306,17 @@ export const plugins = [
 	}),
 	SlashInputPlugin.withComponent(SlashInputElement),
 	DndPlugin.configure({
-		options: { enableScroller: true },
+		options: { enableScroller: true, onDropFiles: dropFiles },
 		render: { aboveNodes: BlockDraggable, aboveSlate: DragAndDrop },
+	}),
+	// Drag from the margin to select blocks, Esc or Ctrl+A twice to select
+	// them by keyboard, right-click a selection for the block menu.
+	BlockSelectionPlugin.configure({
+		options: {
+			areaOptions: { features: { singleTap: { allow: false }, touch: false } },
+			enableContextMenu: true,
+			isSelectable: (_element, path) => path.length === 1,
+		},
 	}),
 	BlockPlaceholderPlugin.configure({
 		options: {
@@ -324,10 +346,14 @@ export const plugins = [
 	LeaveBlockPlugin,
 ];
 
+export type { AddedFile, AddFile } from "./files";
+
 /** A page body as the editor holds it. */
 export type EditorValue = Value;
 
 export interface GroundEditorProps extends EditorLinks {
+	/** Saves a pasted or dropped file next to the page; leave out to paste files as nothing. */
+	addFile?: AddFile;
 	/** AI writing; leave out when no chat model works, and the editor shows none. */
 	ai?: EditorAI;
 	/** Makes a subpage for the slash menu's "Page"; leave out to hide that item. */
@@ -342,6 +368,7 @@ export interface GroundEditorProps extends EditorLinks {
 
 /** The page editor: Plate with Ground's blocks, Markdown shortcuts and styles. */
 export function GroundEditor({
+	addFile,
 	ai,
 	createSubpage,
 	onChange,
@@ -360,6 +387,14 @@ export function GroundEditor({
 		[openPage, resolveFile]
 	);
 	useEffect(() => onEditor?.(dictationHandle(editor)), [editor, onEditor]);
+	useEffect(() => {
+		editor.setOption(FilesPlugin, "add", addFile ?? null);
+	}, [editor, addFile]);
+	const [menu, setMenu] = useState<{
+		anchor: BlockMenuAnchor;
+		element: TElement;
+		key: string;
+	} | null>(null);
 	const [panel, setPanel] = useState<{
 		action: AIAction | null;
 		target: AITarget;
@@ -396,10 +431,51 @@ export function GroundEditor({
 						onChange(next);
 					}}
 				>
-					<PlateContent
-						aria-label="Page content"
-						className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none [&_strong]:font-medium"
-					/>
+					<PlateContainer
+						className="-mx-5 px-5 md:-mx-24 md:px-24"
+						data-plate-selectable="true"
+						onContextMenu={(event) => {
+							// Reaches here when the right-click selected a block, not when it
+							// was on text being edited: that keeps the browser's menu.
+							const [first] = editor
+								.getApi(BlockSelectionPlugin)
+								.blockSelection.getNodes({ sort: true });
+							if (first) {
+								event.preventDefault();
+								setMenu({
+									anchor: pointAnchor(event.clientX, event.clientY),
+									element: first[0] as TElement,
+									key: `${event.clientX},${event.clientY}`,
+								});
+							}
+						}}
+						onPointerDownCapture={(event) => {
+							// A long press on a phone keeps the system's text menu.
+							editor.setOption(
+								BlockSelectionPlugin,
+								"enableContextMenu",
+								event.pointerType !== "touch"
+							);
+						}}
+					>
+						<PlateContent
+							aria-label="Page content"
+							className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none [&_strong]:font-medium"
+						/>
+					</PlateContainer>
+					{menu ? (
+						<BlockMenu
+							anchor={menu.anchor}
+							editor={editor}
+							element={menu.element}
+							key={menu.key}
+							onOpenChange={(open) => {
+								if (!open) {
+									setMenu(null);
+								}
+							}}
+						/>
+					) : null}
 					{ai && !panel ? <AskAISelection onOpen={openOnSelection} /> : null}
 					{ai && panel ? (
 						<AIPanel

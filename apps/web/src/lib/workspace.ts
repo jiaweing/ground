@@ -1,18 +1,21 @@
 import {
 	emptyNoteMeta,
 	joinFrontMatter,
+	type NoteMeta,
 	type Props,
 	parseFrontMatter,
 	splitFrontMatter,
 } from "@ground/core/files/front-matter";
 import { writeFrontMatter } from "@ground/core/files/front-matter-write";
 import {
+	attachmentFileName,
 	compareTitles,
 	fileStemForTitle,
 	nameKey,
 	titleFromFile,
 	uniqueStem,
 } from "@ground/core/files/names";
+import { compareOrder } from "@ground/core/files/order";
 import {
 	ATTACHMENTS_DIR,
 	childrenDirOf,
@@ -53,6 +56,8 @@ export interface TreeNode {
 	database: boolean;
 	icon: string | null;
 	kind: "folder" | "page";
+	/** The `order` key: its place among siblings after a manual reorder. */
+	order: string | null;
 	/** Workspace path: `Notes/Plan.md` for a page, `Notes` for a folder. */
 	path: string;
 	title: string;
@@ -264,12 +269,18 @@ const hasPages = (nodes: TreeNode[]): boolean =>
 const pageHeader = async (
 	handle: FileSystemFileHandle,
 	stem: string
-): Promise<{ database: boolean; icon: string | null; title: string }> => {
+): Promise<{
+	database: boolean;
+	icon: string | null;
+	order: string | null;
+	title: string;
+}> => {
 	const text = await (await handle.getFile()).text();
 	const { meta } = parseFrontMatter(splitFrontMatter(text).yaml);
 	return {
 		database: meta.database !== null,
 		icon: meta.icon,
+		order: meta.order,
 		title: titleFromFile(stem, meta.title),
 	};
 };
@@ -314,6 +325,7 @@ const scanDir = async (
 				database: false,
 				icon: null,
 				kind: "folder",
+				order: null,
 				path: joinPath(path, name),
 				title: name,
 			})
@@ -321,7 +333,11 @@ const scanDir = async (
 	const nodes = await Promise.all([...pages, ...folders]);
 	return nodes
 		.filter((node) => node.kind === "page" || hasPages(node.children))
-		.sort((left, right) => compareTitles(left.title, right.title));
+		.sort(
+			(left, right) =>
+				compareOrder(left.order, right.order) ||
+				compareTitles(left.title, right.title)
+		);
 };
 
 /** Every page and folder of the workspace, as the sidebar shows them. */
@@ -349,7 +365,7 @@ const takenStems = async (
 type Parent = Pick<TreeNode, "kind" | "path">;
 
 /** The directory new pages go in: the workspace root, a folder, or a page's own folder. */
-const pageDirOf = (parent: Parent | null): string => {
+export const pageDirOf = (parent: Parent | null): string => {
 	if (!parent) {
 		return "";
 	}
@@ -822,6 +838,28 @@ const CRLF = /\r\n/g;
 const LF = /\n/g;
 const BOM = "\uFEFF";
 
+/**
+ * A note's text with its front matter changed by `edit`. Only the front
+ * matter changes: the body, the line endings and a byte order mark stay as
+ * they were written.
+ */
+const withFrontMatter = (
+	read: string,
+	edit: (meta: NoteMeta, props: Props) => { meta: NoteMeta; props: Props }
+): string => {
+	const bom = read.startsWith(BOM) ? BOM : "";
+	const raw = read.slice(bom.length);
+	const crlf = raw.includes("\r\n");
+	const { body, yaml } = splitFrontMatter(raw.replace(CRLF, "\n"));
+	const previous = parseFrontMatter(yaml);
+	const next = edit(previous.meta, previous.props);
+	const text = joinFrontMatter(
+		writeFrontMatter(previous, next.meta, next.props),
+		body
+	);
+	return bom + (crlf ? text.replace(LF, "\r\n") : text);
+};
+
 /** A database's rows: the notes in its folder, in title order. */
 export const readRows = async (
 	workspace: Workspace,
@@ -865,32 +903,22 @@ export const setRowValues = async (
 	changes: Props
 ): Promise<void> => {
 	const read = await readText(workspace.root, rowPath);
-	const bom = read.startsWith(BOM) ? BOM : "";
-	const raw = read.slice(bom.length);
-	const crlf = raw.includes("\r\n");
-	const { body, yaml } = splitFrontMatter(raw.replace(CRLF, "\n"));
-	const previous = parseFrontMatter(yaml);
-	const props: Props = { ...previous.props };
-	for (const [name, value] of Object.entries(changes)) {
-		const empty =
-			value === null ||
-			value === "" ||
-			(Array.isArray(value) && value.length === 0);
-		if (empty) {
-			delete props[name];
-		} else {
-			props[name] = value;
+	const text = withFrontMatter(read, (meta, previous) => {
+		const props: Props = { ...previous };
+		for (const [name, value] of Object.entries(changes)) {
+			const empty =
+				value === null ||
+				value === "" ||
+				(Array.isArray(value) && value.length === 0);
+			if (empty) {
+				delete props[name];
+			} else {
+				props[name] = value;
+			}
 		}
-	}
-	const text = joinFrontMatter(
-		writeFrontMatter(previous, previous.meta, props),
-		body
-	);
-	await writeText(
-		workspace.root,
-		rowPath,
-		bom + (crlf ? text.replace(LF, "\r\n") : text)
-	);
+		return { meta, props };
+	});
+	await writeText(workspace.root, rowPath, text);
 };
 
 /** Renames a row note (and its own subpages folder); returns its new path. */
@@ -911,9 +939,15 @@ export const fileUrl = async (
 	url: string
 ): Promise<string | null> => {
 	const decoded = decodeURIComponent(url.split("#")[0] ?? "");
+	// Beside the page, from the workspace root, then the attachments folder,
+	// where `![[cover.png]]` finds a file added in Ground.
 	const candidates = decoded.startsWith("/")
 		? [decoded.slice(1)]
-		: [joinPath(dirname(pagePath), decoded), decoded];
+		: [
+				joinPath(dirname(pagePath), decoded),
+				decoded,
+				joinPath(ATTACHMENTS_DIR, decoded),
+			];
 	for (const candidate of candidates) {
 		const parts: string[] = [];
 		for (const segment of segmentsOf(candidate)) {
@@ -974,3 +1008,165 @@ export const readFile = (
 		(handle) => handle.getFile(),
 		() => null
 	);
+
+/** The text of a copied note: a new `id` when it had one, so the copy is a page of its own. */
+const freshCopy = (text: string): string =>
+	withFrontMatter(text, (meta, props) => ({
+		meta: meta.id === null ? meta : { ...meta, id: newId() },
+		props,
+	}));
+
+/** Copies a folder of notes, each note with a new `id`; other files as they are. */
+const copyDirFresh = async (
+	from: FileSystemDirectoryHandle,
+	to: FileSystemDirectoryHandle
+): Promise<void> => {
+	const entries: [string, FileSystemHandle][] = [];
+	for await (const entry of entriesOf(from)) {
+		entries.push(entry);
+	}
+	await Promise.all(
+		entries.map(async ([name, handle]) => {
+			if (handle.kind === "directory") {
+				return copyDirFresh(
+					handle as FileSystemDirectoryHandle,
+					await to.getDirectoryHandle(name, { create: true })
+				);
+			}
+			if (name.toLowerCase().endsWith(NOTE_EXT)) {
+				const file = await (handle as FileSystemFileHandle).getFile();
+				return writeText(to, name, freshCopy(await file.text()));
+			}
+			return copyFile(handle as FileSystemFileHandle, to, name);
+		})
+	);
+};
+
+/**
+ * Copies a page and its subpages beside it, as "Plan 1" for "Plan". The copy
+ * and each subpage get a new `id`; the parent page shows the copy in its
+ * body. Returns the copy's path.
+ */
+export const duplicatePage = async (
+	workspace: Workspace,
+	path: string
+): Promise<string> => {
+	const dirPath = dirname(path);
+	const stem = stemOf(path);
+	const dir = await dirAt(workspace.root, dirPath);
+	const name = uniqueStem(stem, await takenStems(dir));
+	const read = await readText(workspace.root, path);
+	const title = titleFromFile(
+		stem,
+		parseFrontMatter(splitFrontMatter(read).yaml).meta.title
+	);
+	const copyTitle = `${title}${name.slice(stem.length)}`;
+	const text = withFrontMatter(read, (meta, props) => ({
+		meta: {
+			...metaWithTitle(meta, copyTitle, name),
+			created: new Date().toISOString(),
+			id: newId(),
+		},
+		props,
+	}));
+	const copyPath = joinPath(dirPath, `${name}${NOTE_EXT}`);
+	await writeText(workspace.root, copyPath, text);
+	const children = await dir.getDirectoryHandle(stem).catch(() => null);
+	if (children) {
+		await copyDirFresh(
+			children,
+			await dir.getDirectoryHandle(name, { create: true })
+		);
+	}
+	const named = await titleAt(workspace, copyPath);
+	if (named) {
+		await linkInParent(workspace, copyPath, named);
+	}
+	return copyPath;
+};
+
+/**
+ * Moves a page and its subpages under `parent` (a page, a folder, or the top
+ * when null). The old parent page drops its subpage block and the new one
+ * shows it. A name already in use there gets a number. Returns the new path.
+ */
+export const movePage = async (
+	workspace: Workspace,
+	path: string,
+	parent: Parent | null
+): Promise<string> => {
+	const fromPath = dirname(path);
+	const toPath = pageDirOf(parent);
+	if (nameKey(fromPath) === nameKey(toPath)) {
+		return path;
+	}
+	const own = nameKey(childrenDirOf(path));
+	const target = nameKey(toPath);
+	if (target === own || target.startsWith(`${own}/`)) {
+		throw new Error("A page cannot go inside itself.");
+	}
+	const stem = stemOf(path);
+	const from = await dirAt(workspace.root, fromPath);
+	const to = await dirAt(workspace.root, toPath, true);
+	const name = uniqueStem(stem, await takenStems(to));
+	const title = await titleAt(workspace, path);
+	await moveNote(from, stem, to, name);
+	const moved = joinPath(toPath, `${name}${NOTE_EXT}`);
+	if (title) {
+		await relinkInParent(workspace, path, title, null);
+	}
+	const named = await titleAt(workspace, moved);
+	if (named) {
+		await linkInParent(workspace, moved, named);
+	}
+	// The last subpage out leaves no empty folder behind.
+	if (fromPath !== "" && (await isEmptyDir(from))) {
+		const above = await dirAt(workspace.root, dirname(fromPath));
+		await above.removeEntry(from.name).catch(() => undefined);
+	}
+	return moved;
+};
+
+/** Sets a page's `order` key; null removes it, so the page sorts by title. */
+export const setPageOrder = async (
+	workspace: Workspace,
+	path: string,
+	order: string | null
+): Promise<void> => {
+	const read = await readText(workspace.root, path);
+	const text = withFrontMatter(read, (meta, props) => ({
+		meta: { ...meta, order },
+		props,
+	}));
+	if (text !== read) {
+		await writeText(workspace.root, path, text);
+	}
+};
+
+/** Attachments save one at a time, so two pasted at once get different names. */
+let attaching: Promise<unknown> = Promise.resolve();
+
+/**
+ * Saves a file dropped or pasted into a page to `attachments/` under its own
+ * name, or "cover 1.png" when "cover.png" is taken (docs/format.md,
+ * Attachments). Returns the name to embed, as in `![[cover.png]]`.
+ */
+export const saveAttachment = (
+	workspace: Workspace,
+	file: File
+): Promise<string> => {
+	const run = attaching.then(async () => {
+		const dir = await workspace.root.getDirectoryHandle(ATTACHMENTS_DIR, {
+			create: true,
+		});
+		const taken = new Set<string>();
+		for await (const [name] of entriesOf(dir)) {
+			taken.add(nameKey(name));
+		}
+		const name = attachmentFileName(file.name || "image.png", taken);
+		await writeText(dir, name, file);
+		return name;
+	});
+	attaching = run.catch(() => undefined);
+	return run;
+};

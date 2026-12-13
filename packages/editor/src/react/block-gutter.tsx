@@ -4,33 +4,36 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuShortcut,
 	DropdownMenuSub,
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
 } from "@ground/ui/components/dropdown-menu";
 import { cn } from "@ground/ui/lib/utils";
-import { useDraggable, useDropLine } from "@platejs/dnd";
+import { DndPlugin, useDraggable, useDropLine } from "@platejs/dnd";
 import {
+	BlockSelectionPlugin,
+	copySelectedBlocks,
+} from "@platejs/selection/react";
+import {
+	ClipboardCopyIcon,
 	CopyIcon,
 	GripVerticalIcon,
 	PlusIcon,
 	RepeatIcon,
 	Trash2Icon,
 } from "lucide-react";
-import { KEYS, PathApi, type TElement } from "platejs";
-import type {
-	PlateEditor,
-	PlateElementProps,
-	RenderNodeWrapper,
+import { KEYS, type Path, PathApi, type TElement } from "platejs";
+import {
+	type PlateEditor,
+	type PlateElementProps,
+	type RenderNodeWrapper,
+	usePluginOption,
 } from "platejs/react";
 import { useRef, useState } from "react";
 import { BLOCK_ITEMS, type BlockKind } from "../lib/blocks";
-import {
-	deleteBlock,
-	duplicateBlock,
-	focusEditor,
-	setBlockKind,
-} from "./block-transforms";
+import { duplicateBlock, focusEditor, setBlockKind } from "./block-transforms";
 import { BLOCK_ICONS, openSlashMenu } from "./slash-menu";
 
 /** Height of a block's first line, so the gutter centres on it (docs/design/app-ui.md, Editor blocks). */
@@ -68,6 +71,35 @@ const kindOf = (element: TElement): BlockKind | undefined => {
 	return TURN_INTO.find((item) => item.kind === element.type)?.kind;
 };
 
+/** Where a block menu opens: the drag handle, or the point of a right-click. */
+export type BlockMenuAnchor =
+	| React.RefObject<HTMLButtonElement | null>
+	| { getBoundingClientRect: () => DOMRect };
+
+/** A point for a menu opened with a right-click. */
+export const pointAnchor = (x: number, y: number): BlockMenuAnchor => ({
+	getBoundingClientRect: () => DOMRect.fromRect({ height: 0, width: 0, x, y }),
+});
+
+const selectedIds = (editor: PlateEditor): Set<string> =>
+	editor.getOption(BlockSelectionPlugin, "selectedIds") ?? new Set();
+
+/** The selected blocks in page order, as ids. */
+const selectedInOrder = (editor: PlateEditor): string[] =>
+	editor
+		.getApi(BlockSelectionPlugin)
+		.blockSelection.getNodes({ sort: true })
+		.map(([node]) => node.id as string);
+
+/** The blocks a menu on `element` acts on: the whole selection when it is part of it. */
+const targetIds = (editor: PlateEditor, element: TElement): string[] => {
+	const id = element.id as string;
+	return selectedIds(editor).has(id) ? selectedInOrder(editor) : [id];
+};
+
+const pathOfId = (editor: PlateEditor, id: string): Path | undefined =>
+	editor.api.node<TElement>({ at: [], match: { id } })?.[1];
+
 /** Wraps top-level blocks with the hover gutter: `+` and the drag handle. */
 export const BlockDraggable: RenderNodeWrapper = ({ editor, path }) => {
 	if (editor.dom.readOnly || path.length !== 1) {
@@ -79,6 +111,11 @@ export const BlockDraggable: RenderNodeWrapper = ({ editor, path }) => {
 function Draggable(props: PlateElementProps) {
 	const { children, editor, element } = props;
 	const { handleRef, isDragging, nodeRef } = useDraggable({ element });
+	const selected = usePluginOption(
+		BlockSelectionPlugin,
+		"isSelected",
+		element.id as string
+	);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const handle = useRef<HTMLButtonElement | null>(null);
 
@@ -119,6 +156,22 @@ function Draggable(props: PlateElementProps) {
 					draggable
 					label="Drag to move, click for options"
 					onClick={() => setMenuOpen(true)}
+					onContextMenu={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						setMenuOpen(true);
+					}}
+					onMouseDown={() => {
+						// Dragging one of several selected blocks moves them all.
+						const ids = selectedIds(editor);
+						if (ids.size > 1 && ids.has(element.id as string)) {
+							editor.setOption(
+								DndPlugin,
+								"draggingId",
+								selectedInOrder(editor)
+							);
+						}
+					}}
 					popupOpen={menuOpen}
 					refs={(node) => {
 						handle.current = node;
@@ -128,8 +181,14 @@ function Draggable(props: PlateElementProps) {
 					<GripVerticalIcon />
 				</GutterButton>
 			</div>
-			<div ref={nodeRef}>
+			<div data-block-body="" ref={nodeRef}>
 				{children}
+				{selected ? (
+					<div
+						className="pointer-events-none absolute inset-0 rounded-sm bg-selection"
+						contentEditable={false}
+					/>
+				) : null}
 				<DropLine />
 			</div>
 			{menuOpen ? (
@@ -149,6 +208,8 @@ function GutterButton({
 	draggable = false,
 	label,
 	onClick,
+	onContextMenu,
+	onMouseDown,
 	popupOpen,
 	refs,
 }: {
@@ -156,6 +217,8 @@ function GutterButton({
 	draggable?: boolean;
 	label: string;
 	onClick: () => void;
+	onContextMenu?: (event: React.MouseEvent) => void;
+	onMouseDown?: () => void;
 	popupOpen?: boolean;
 	refs?: (node: HTMLButtonElement | null) => void;
 }) {
@@ -165,11 +228,13 @@ function GutterButton({
 			className="flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground data-popup-open:bg-accent [&_svg]:size-4"
 			data-popup-open={popupOpen ? "" : undefined}
 			onClick={onClick}
+			onContextMenu={onContextMenu}
 			onMouseDown={(event) => {
 				// Keep the editor's focus, but let the drag handle start a native drag.
 				if (!draggable) {
 					event.preventDefault();
 				}
+				onMouseDown?.();
 			}}
 			ref={refs}
 			title={label}
@@ -196,23 +261,38 @@ function DropLine() {
 	);
 }
 
-function BlockMenu({
+/** Turn into, copy, duplicate and delete, for one block or every selected block. */
+export function BlockMenu({
 	anchor,
 	editor,
 	element,
 	onOpenChange,
 }: {
-	anchor: React.RefObject<HTMLButtonElement | null>;
+	anchor: BlockMenuAnchor;
 	editor: PlateEditor;
 	element: TElement;
 	onOpenChange: (open: boolean) => void;
 }) {
-	const pathOf = () => editor.api.findPath(element);
-	const current = kindOf(element);
+	const ids = targetIds(editor, element);
+	const many = ids.length > 1;
+	const current = many ? undefined : kindOf(element);
+	const turnable = ids.every((id) => {
+		const path = pathOfId(editor, id);
+		const node = path ? editor.api.node<TElement>(path)?.[0] : undefined;
+		return node ? TEXT_TYPES.has(node.type) : false;
+	});
+	const selection = editor.getApi(BlockSelectionPlugin).blockSelection;
 	const run = (action: () => void) => {
 		onOpenChange(false);
 		action();
-		focusEditor(editor);
+		if (!many) {
+			focusEditor(editor);
+		}
+	};
+	const select = () => {
+		if (!many) {
+			selection.set(ids);
+		}
 	};
 	return (
 		<DropdownMenu defaultOpen modal={false} onOpenChange={onOpenChange}>
@@ -222,7 +302,7 @@ function BlockMenu({
 				side="bottom"
 				sideOffset={4}
 			>
-				{TEXT_TYPES.has(element.type) ? (
+				{turnable ? (
 					<DropdownMenuSub>
 						<DropdownMenuSubTrigger>
 							<RepeatIcon />
@@ -237,10 +317,14 @@ function BlockMenu({
 										key={item.kind}
 										onClick={() =>
 											run(() => {
-												const path = pathOf();
-												if (path) {
-													setBlockKind(editor, item.kind, path);
-												}
+												editor.tf.withoutNormalizing(() => {
+													for (const id of ids) {
+														const path = pathOfId(editor, id);
+														if (path) {
+															setBlockKind(editor, item.kind, path);
+														}
+													}
+												});
 											})
 										}
 									>
@@ -255,7 +339,28 @@ function BlockMenu({
 				<DropdownMenuItem
 					onClick={() =>
 						run(() => {
-							const path = pathOf();
+							select();
+							copySelectedBlocks(editor);
+							if (!many) {
+								selection.clear();
+							}
+						})
+					}
+				>
+					<ClipboardCopyIcon />
+					Copy
+					<DropdownMenuShortcut>Ctrl+C</DropdownMenuShortcut>
+				</DropdownMenuItem>
+				<DropdownMenuItem
+					onClick={() =>
+						run(() => {
+							if (many) {
+								editor
+									.getTransforms(BlockSelectionPlugin)
+									.blockSelection.duplicate();
+								return;
+							}
+							const path = pathOfId(editor, ids[0] ?? "");
 							if (path) {
 								duplicateBlock(editor, path);
 							}
@@ -264,13 +369,27 @@ function BlockMenu({
 				>
 					<CopyIcon />
 					Duplicate
+					<DropdownMenuShortcut>Ctrl+D</DropdownMenuShortcut>
 				</DropdownMenuItem>
+				<DropdownMenuSeparator />
 				<DropdownMenuItem
 					onClick={() =>
 						run(() => {
-							const path = pathOf();
-							if (path) {
-								deleteBlock(editor, path);
+							const paths = ids
+								.map((id) => pathOfId(editor, id))
+								.filter((path): path is Path => path !== undefined)
+								.reverse();
+							selection.clear();
+							editor.tf.withoutNormalizing(() => {
+								for (const path of paths) {
+									editor.tf.removeNodes({ at: path });
+								}
+							});
+							if (editor.children.length === 0) {
+								editor.tf.insertNodes(
+									{ children: [{ text: "" }], type: KEYS.p },
+									{ at: [0] }
+								);
 							}
 						})
 					}
@@ -278,6 +397,7 @@ function BlockMenu({
 				>
 					<Trash2Icon />
 					Delete
+					<DropdownMenuShortcut>Del</DropdownMenuShortcut>
 				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
