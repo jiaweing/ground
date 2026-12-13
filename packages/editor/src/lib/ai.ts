@@ -169,6 +169,10 @@ export const cleanReply = (reply: string): string => {
 	return (fenced?.[1] ?? trimmed).trim();
 };
 
+/** Markdown for the prompt: the serializer's escaped edge spaces (`&#x20;`) back to spaces, trimmed. */
+export const promptMarkdown = (markdown: string): string =>
+	markdown.replaceAll("&#x20;", " ").trim();
+
 const BEFORE_LIMIT = 12_000;
 const AFTER_LIMIT = 4000;
 

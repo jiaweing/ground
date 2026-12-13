@@ -5,6 +5,7 @@ import {
 	cleanReply,
 	pageAround,
 	pageWhole,
+	promptMarkdown,
 } from "../src/lib/ai";
 import { matchesQuery } from "../src/lib/blocks";
 
@@ -106,5 +107,12 @@ describe("matchesQuery", () => {
 		expect(matchesQuery("page", entry)).toBe(true);
 		expect(matchesQuery("tl", entry)).toBe(true);
 		expect(matchesQuery("table", entry)).toBe(false);
+	});
+});
+
+describe("promptMarkdown", () => {
+	test("turns escaped edge spaces back into spaces and trims", () => {
+		expect(promptMarkdown("Sam writes the&#x20;\n\n")).toBe("Sam writes the");
+		expect(promptMarkdown("&#x20;a b")).toBe("a b");
 	});
 });

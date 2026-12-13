@@ -28,6 +28,7 @@ import {
 	type EditorAI,
 	pageAround,
 	pageWhole,
+	promptMarkdown,
 	WRITE_ACTIONS,
 } from "../lib/ai";
 import { matchesQuery } from "../lib/blocks";
@@ -71,7 +72,7 @@ export const aiTarget = (
 			page: pageWhole(ai.toMarkdown(children)),
 			range: editor.api.rangeRef(selection),
 			replaceEmpty: false,
-			selection: ai.toMarkdown(fragment),
+			selection: promptMarkdown(ai.toMarkdown(fragment)),
 		};
 	}
 	const replaceEmpty = Boolean(node && editor.api.isEmpty(node));
