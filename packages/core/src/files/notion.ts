@@ -1,4 +1,12 @@
+import { TITLE_PROPERTY_ID } from "../model/database";
+import type { JsonValue } from "./front-matter";
 import { nameForTitle, nameKey } from "./names";
+import {
+	type ColumnType,
+	cellValue,
+	columnType,
+	propertyDef,
+} from "./notion-database";
 import { dirname, joinPath, NOTE_EXT } from "./paths";
 
 /**
@@ -6,8 +14,9 @@ import { dirname, joinPath, NOTE_EXT } from "./paths";
  * Notion import). Notion names every page `Title <32 hex id>.md` and its
  * subpages folder `Title <id>/`; Ground names them `Title.md` and `Title/`.
  * So this strips the ids, keeps the nesting, rewrites the links, turns
- * `<aside>` callouts into `> [!note]`, moves a row's properties into front
- * matter and turns each database CSV into a page with the rows as a table.
+ * `<aside>` callouts into `> [!note]` and turns each database CSV into a
+ * Ground database (docs/format.md, Databases): a note whose front matter
+ * holds the properties, and one row note per CSV row holding its values.
  */
 
 /** One file of the export. `text` is set for `.md` and `.csv` files. */
@@ -24,7 +33,7 @@ export interface NotionFile {
 }
 
 export interface NotionImport {
-	/** The pages made from database CSVs. */
+	/** The database notes made from CSVs. */
 	databases: string[];
 	files: NotionFile[];
 	pages: number;
@@ -45,8 +54,6 @@ const LEADING_EMOJI =
 	/^\p{Extended_Pictographic}(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D)*\s*/u;
 const BOM = /^\uFEFF/;
 const NEWLINES = /\r\n?/g;
-const LINE_BREAKS = /\s*\n\s*/g;
-const PIPE = /\|/g;
 const PLAIN_KEY = /^[\p{L}\p{N}_][\p{L}\p{N} _-]*$/u;
 const OPEN_PAREN = /\(/g;
 const CLOSE_PAREN = /\)/g;
@@ -191,19 +198,25 @@ export const parseCsv = (text: string): string[][] => {
 	return rows.filter((cells) => cells.some((value) => value.trim() !== ""));
 };
 
-const yamlKey = (key: string): string => {
-	const safe = RESERVED.has(key.toLowerCase()) ? `Notion ${key}` : key;
-	return PLAIN_KEY.test(safe) ? safe : JSON.stringify(safe);
-};
+/** A Notion property's name in Ground: one of Ground's own keys gets a prefix. */
+const propName = (key: string): string =>
+	RESERVED.has(key.toLowerCase()) ? `Notion ${key}` : key;
 
-/** Front matter: Ground's own `title`, then the Notion properties. */
+const yamlKey = (name: string): string =>
+	PLAIN_KEY.test(name) ? name : JSON.stringify(name);
+
+/** Front matter: Ground's own `title` and `database`, then the row values. */
 const frontMatter = (
 	title: string | null,
-	props: [string, string][]
+	values: readonly [string, JsonValue][],
+	database?: JsonValue
 ): string => {
 	const lines = [
 		...(title ? [`title: ${JSON.stringify(title)}`] : []),
-		...props.map(([key, value]) => `${yamlKey(key)}: ${JSON.stringify(value)}`),
+		...(database ? [`database: ${JSON.stringify(database)}`] : []),
+		...values.map(
+			([name, value]) => `${yamlKey(name)}: ${JSON.stringify(value)}`
+		),
 	];
 	return lines.length === 0 ? "" : `---\n${lines.join("\n")}\n---\n`;
 };
@@ -217,9 +230,6 @@ const callouts = (body: string): string =>
 			...lines.map((line) => (line ? `> ${line}` : ">")),
 		].join("\n");
 	});
-
-const tableCell = (value: string): string =>
-	value.replace(LINE_BREAKS, " ").replace(PIPE, "\\|").trim();
 
 /** Plain code-unit order, the same on every machine. */
 const byPath = (a: string, b: string): number => {
@@ -452,62 +462,153 @@ const takeProperties = (lines: string[]): [string, string][] => {
 	return props;
 };
 
-const pageText = (item: Planned, isRow: boolean, layout: Layout): string => {
+interface Column {
+	index: number;
+	kind: { includeTime: boolean; type: ColumnType };
+	/** The property name in Ground. */
+	name: string;
+	/** The column name in Notion. */
+	source: string;
+}
+
+interface Database {
+	columns: Column[];
+	path: string;
+	/** CSV rows by the `nameKey` of their title. */
+	rows: Map<string, string[]>;
+	schema: JsonValue;
+	/** Row titles in CSV order. */
+	titles: string[];
+}
+
+/** A database CSV as a schema: the first column is the title, the others typed from their values. */
+const readDatabase = (item: Planned): Database => {
+	const [header = [], ...cells] = parseCsv(item.source.text ?? "");
+	const titleName = header[0]?.trim() || "Name";
+	const taken = new Set([titleName.toLowerCase()]);
+	const columns: Column[] = [];
+	const properties: JsonValue[] = [
+		{ id: TITLE_PROPERTY_ID, name: titleName, type: "title" },
+	];
+	for (const [index, key] of header.entries()) {
+		if (index === 0) {
+			continue;
+		}
+		const source = key.trim() || `Column ${index + 1}`;
+		const base = propName(source);
+		let name = base;
+		for (let count = 2; taken.has(name.toLowerCase()); count += 1) {
+			name = `${base} ${count}`;
+		}
+		taken.add(name.toLowerCase());
+		const raw = cells.map((row) => row[index] ?? "");
+		const kind = columnType(name, raw);
+		properties.push(propertyDef(`p${index}`, name, raw, kind));
+		columns.push({ index, kind, name, source });
+	}
+	const rows = new Map<string, string[]>();
+	const titles: string[] = [];
+	for (const row of cells) {
+		const title = (row[0] ?? "").trim();
+		if (title && !rows.has(nameKey(title))) {
+			rows.set(nameKey(title), row);
+			titles.push(title);
+		}
+	}
+	return {
+		columns,
+		path: item.path,
+		rows,
+		schema: {
+			properties,
+			views: [{ id: "table", name: "Table", type: "table" }],
+		},
+		titles,
+	};
+};
+
+/**
+ * A row's values in column order: its CSV cells, typed, or its own
+ * `Key: Value` lines when the CSV has no row for it. Lines for no column
+ * stay as text.
+ */
+const rowValues = (
+	database: Database,
+	title: string,
+	lines: readonly [string, string][]
+): [string, JsonValue][] => {
+	const cells = database.rows.get(nameKey(title));
+	const own = new Map(lines.map(([key, value]) => [key.toLowerCase(), value]));
+	const values: [string, JsonValue][] = [];
+	for (const column of database.columns) {
+		const raw = cells
+			? (cells[column.index] ?? "")
+			: (own.get(column.source.toLowerCase()) ?? "");
+		const value = cellValue(raw, column.kind);
+		if (value !== undefined) {
+			values.push([column.name, value]);
+		}
+	}
+	const known = new Set(
+		database.columns.map((column) => column.source.toLowerCase())
+	);
+	for (const [key, raw] of lines) {
+		if (!known.has(key.toLowerCase()) && raw.trim() !== "") {
+			values.push([propName(key), raw.trim()]);
+		}
+	}
+	return values;
+};
+
+const rowTitle = (item: Planned): string =>
+	(item.source.text ? headingOf(item.source.text) : null) ??
+	stemOfPath(item.path);
+
+const pageText = (
+	item: Planned,
+	layout: Layout,
+	row: Database | undefined,
+	database: Database | undefined
+): string => {
 	const lines = clean(item.source.text ?? "").split("\n");
 	dropBlankLines(lines);
 	if (lines[0] && HEADING.test(lines[0])) {
 		lines.shift();
 		dropBlankLines(lines);
 	}
-	const props = isRow ? takeProperties(lines) : [];
+	const values = row
+		? rowValues(row, rowTitle(item), takeProperties(lines))
+		: [];
 	const rest = relink(callouts(lines.join("\n")), item, layout).trimEnd();
-	return `${frontMatter(item.title, props)}${rest ? `${rest}\n` : ""}`;
+	const head = frontMatter(item.title, values, database?.schema);
+	return `${head}${rest ? `${rest}\n` : ""}`;
 };
 
-/** Row pages by their database's key and title, for the table's links. */
-const rowLinks = (
-	planned: readonly Planned[],
-	databaseKeys: ReadonlySet<string>
-): Map<string, Map<string, string>> => {
-	const byDatabase = new Map<string, Map<string, string>>();
-	for (const item of planned) {
-		if (
-			databaseKeys.has(item.parentKey) &&
-			item.path.toLowerCase().endsWith(NOTE_EXT)
-		) {
-			const rows = byDatabase.get(item.parentKey) ?? new Map<string, string>();
-			const title =
-				(item.source.text ? headingOf(item.source.text) : null) ??
-				stemOfPath(item.path);
-			if (!rows.has(nameKey(title))) {
-				rows.set(nameKey(title), item.path);
-			}
-			byDatabase.set(item.parentKey, rows);
+/** Row notes for the CSV rows the export has no page for. */
+const missingRows = (
+	database: Database,
+	texts: ReadonlyMap<string, string>,
+	rowKeys: ReadonlySet<string>
+): [string, string][] => {
+	const folder = database.path.slice(0, -NOTE_EXT.length);
+	const siblings = [...texts.keys()]
+		.filter((path) => dirname(path) === folder)
+		.map(stemOfPath);
+	const made: [string, string][] = [];
+	for (const title of database.titles) {
+		if (!rowKeys.has(nameKey(title))) {
+			const named = nameForTitle(title, siblings);
+			siblings.push(named.stem);
+			made.push([
+				joinPath(folder, `${named.stem}${NOTE_EXT}`),
+				frontMatter(
+					named.title === named.stem ? null : named.title,
+					rowValues(database, title, [])
+				),
+			]);
 		}
 	}
-	return byDatabase;
-};
-
-/** The CSV as a Markdown table, each row's first cell linking to its page. */
-const tableText = (
-	item: Planned,
-	links: ReadonlyMap<string, string>
-): string => {
-	const [header = [], ...rows] = parseCsv(item.source.text ?? "");
-	const from = dirname(item.path);
-	const body = rows.map((row) => {
-		const cells = header.map((_, index) => tableCell(row[index] ?? ""));
-		const page = links.get(nameKey((row[0] ?? "").trim()));
-		if (page && cells[0]) {
-			cells[0] = `[${cells[0]}](${encode(relative(from, page))})`;
-		}
-		return `| ${cells.join(" | ")} |`;
-	});
-	return [
-		`| ${header.map(tableCell).join(" | ")} |`,
-		`| ${header.map(() => "---").join(" | ")} |`,
-		...body,
-	].join("\n");
+	return made;
 };
 
 const topNames = (files: readonly NotionFile[]): string[] => {
@@ -521,6 +622,32 @@ const topNames = (files: readonly NotionFile[]): string[] => {
 	return top;
 };
 
+/** Databases by the id key of their rows' folder, and by note path. */
+const databasesOf = (planned: readonly Planned[]) => {
+	const byKey = new Map<string, Database>();
+	const notes = new Map<string, Database>();
+	for (const item of planned) {
+		const name = nameOf(item.source.path);
+		if (name?.ext === ".csv" && item.source.text !== undefined) {
+			const database = readDatabase(item);
+			byKey.set(`${item.oldDir}/${name.id}`, database);
+			notes.set(item.path, database);
+		}
+	}
+	return { byKey, notes };
+};
+
+/** Notes which rows of a database already have a page. */
+const addRowKey = (
+	rowKeys: Map<Database, Set<string>>,
+	database: Database,
+	item: Planned
+) => {
+	const keys = rowKeys.get(database) ?? new Set<string>();
+	keys.add(nameKey(rowTitle(item)));
+	rowKeys.set(database, keys);
+};
+
 /**
  * The export as Ground files. Paths are relative to the export's root; the
  * caller places them in the workspace (planImport).
@@ -528,44 +655,44 @@ const topNames = (files: readonly NotionFile[]): string[] => {
 export const fromNotion = (sources: readonly NotionSource[]): NotionImport => {
 	const kept = dropCsvTwins(sources);
 	const layout = planPaths(kept, titlesById(kept));
-	const databaseKeys = new Set<string>();
-	for (const item of layout.planned) {
-		const name = nameOf(item.source.path);
-		if (name?.ext === ".csv") {
-			databaseKeys.add(`${item.oldDir}/${name.id}`);
-		}
-	}
-	const rows = rowLinks(layout.planned, databaseKeys);
+	const { byKey, notes } = databasesOf(layout.planned);
 
-	// A page and its database share a path: the page's text comes first, then the table.
-	const pages = new Map<string, string>();
-	const tables = new Map<string, string>();
+	const texts = new Map<string, string>();
+	const rowKeys = new Map<Database, Set<string>>();
 	const files: NotionFile[] = [];
 	for (const item of layout.planned) {
 		const name = nameOf(item.source.path);
 		if (item.source.text === undefined || !name) {
 			files.push({ from: item.source.path, path: item.path });
 		} else if (name.ext === ".md") {
-			const isRow = databaseKeys.has(item.parentKey);
-			pages.set(item.path, pageText(item, isRow, layout));
-		} else if (name.ext === ".csv") {
-			const links = rows.get(`${item.oldDir}/${name.id}`) ?? new Map();
-			tables.set(item.path, tableText(item, links));
-		} else {
+			const row = byKey.get(item.parentKey);
+			if (row) {
+				addRowKey(rowKeys, row, item);
+			}
+			texts.set(item.path, pageText(item, layout, row, notes.get(item.path)));
+		} else if (name.ext !== ".csv") {
 			files.push({ from: item.source.path, path: item.path });
 		}
 	}
-	const texts = new Map(pages);
-	for (const [path, table] of tables) {
-		const page = pages.get(path)?.trimEnd();
-		texts.set(path, page ? `${page}\n\n${table}\n` : `${table}\n`);
+	// A database without a page of its own still gets its note.
+	for (const item of layout.planned) {
+		const database = notes.get(item.path);
+		if (database && !texts.has(item.path)) {
+			texts.set(item.path, frontMatter(item.title, [], database.schema));
+		}
+	}
+	for (const database of notes.values()) {
+		const keys = rowKeys.get(database) ?? new Set<string>();
+		for (const [path, text] of missingRows(database, texts, keys)) {
+			texts.set(path, text);
+		}
 	}
 	for (const [path, text] of texts) {
 		files.push({ from: path, path, text });
 	}
 	files.sort((a, b) => byPath(a.path, b.path));
 	return {
-		databases: [...tables.keys()],
+		databases: [...notes.keys()],
 		files,
 		pages: texts.size,
 		top: topNames(files),

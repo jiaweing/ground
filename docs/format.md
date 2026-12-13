@@ -73,6 +73,7 @@ Obsidian-flavoured Markdown, written and read by `@ground/markdown`:
 | Tables | GFM tables |
 | Callout | `> [!note]` (type from the callout, optional title after it) |
 | Toggle | Foldable callout `> [!note]-` |
+| Subpage | A paragraph holding only a link to a child page, `[[Title]]`. A page shows each of its subpages this way: one it does not link yet is added at the end of its body, and renaming or trashing a subpage updates or removes the line. A database's rows are not listed in its body. |
 | Page link and mention | `[[Title]]`, `[[Title\|alias]]`, `[[Title#Heading]]`; standard `[text](Title.md)` links are read too, and a setting writes them instead |
 | Image and file | `![[cover.png]]` embed, resolved by name like Obsidian |
 | Date mention | Plain ISO date text, for example `2026-12-10` |

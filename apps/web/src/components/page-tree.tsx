@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@ground/ui/lib/utils";
-import { ChevronRightIcon, PlusIcon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon, Table2Icon } from "lucide-react";
 import type { TreeNode } from "@/lib/workspace";
 
 /** Pages and folders, as the sidebar lists them (docs/design/app-ui.md, Sidebar). */
@@ -42,6 +42,33 @@ export function PageTree({
 	);
 }
 
+/**
+ * A page with nothing inside shows no chevron: on hover only with a pointer,
+ * and not at all on touch, where it would open nothing. A database never
+ * shows one.
+ */
+function chevronVisibility(node: TreeNode, shown: boolean, touch: boolean) {
+	if (node.database) {
+		return "invisible";
+	}
+	if (shown) {
+		return null;
+	}
+	return touch
+		? "invisible"
+		: "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100";
+}
+
+/** The page's emoji; a database without one shows a table icon. */
+function RowIcon({ node }: { node: TreeNode }) {
+	if (node.icon && !node.icon.includes("/")) {
+		return <span className="shrink-0 text-sm leading-none">{node.icon}</span>;
+	}
+	return node.database ? (
+		<Table2Icon className="size-3.5 shrink-0 text-muted-foreground/70" />
+	) : null;
+}
+
 function TreeRow({
 	currentPath,
 	depth,
@@ -65,8 +92,9 @@ function TreeRow({
 	const current = node.path === currentPath;
 	// A folder or a page with pages inside keeps its chevron in view, so the
 	// tree reads without an icon on every row.
-	const branch = node.kind === "folder" || node.children.length > 0;
-	const emoji = node.icon && !node.icon.includes("/") ? node.icon : null;
+	// A database's rows show in its grid, not here.
+	const children = node.database ? [] : node.children;
+	const branch = node.kind === "folder" || children.length > 0;
 	return (
 		<li>
 			<div
@@ -86,12 +114,7 @@ function TreeRow({
 						"flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
 						// Phones: the 20 px button keeps its place and takes a 36 px tap area.
 						touch && "relative after:absolute after:-inset-2",
-						// A page with nothing inside shows no chevron: on hover only with
-						// a pointer, and not at all on touch, where it would open nothing.
-						!(branch || open) &&
-							(touch
-								? "invisible"
-								: "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100")
+						chevronVisibility(node, branch || open, touch)
 					)}
 					onClick={() => onToggle(node.path)}
 					type="button"
@@ -110,13 +133,11 @@ function TreeRow({
 					}
 					type="button"
 				>
-					{emoji ? (
-						<span className="shrink-0 text-sm leading-none">{emoji}</span>
-					) : null}
+					<RowIcon node={node} />
 					<span className="truncate">{node.title}</span>
 				</button>
 				<button
-					aria-label={`New page in ${node.title}`}
+					aria-label={`New ${node.database ? "row" : "page"} in ${node.title}`}
 					className={cn(
 						"flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
 						touch && "relative after:absolute after:-inset-2",
@@ -129,9 +150,9 @@ function TreeRow({
 					<PlusIcon className="size-3.5" />
 				</button>
 			</div>
-			{open && node.children.length > 0 ? (
+			{open && children.length > 0 ? (
 				<ul className="m-0 list-none p-0">
-					{node.children.map((child) => (
+					{children.map((child) => (
 						<TreeRow
 							currentPath={currentPath}
 							depth={depth + 1}
@@ -146,7 +167,7 @@ function TreeRow({
 					))}
 				</ul>
 			) : null}
-			{open && node.children.length === 0 ? (
+			{open && !node.database && children.length === 0 ? (
 				<p
 					className={cn(
 						"m-0 flex items-center text-muted-foreground text-xs",

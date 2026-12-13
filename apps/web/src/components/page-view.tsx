@@ -3,9 +3,11 @@
 import type { PageValue } from "@ground/core/model/content";
 import type { DictationHandle } from "@ground/editor/lib/dictation";
 import {
+	type CreatedSubpage,
 	type EditorValue,
 	GroundEditor,
 } from "@ground/editor/react/ground-editor";
+import { cn } from "@ground/ui/lib/utils";
 
 import {
 	type RefObject,
@@ -15,9 +17,11 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { DatabaseView, databaseSchemaOf } from "@/components/database-view";
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { registerDictationTarget } from "@/lib/voice";
 import {
+	createPage,
 	fileUrl,
 	type OpenedPage,
 	openPage,
@@ -37,10 +41,13 @@ export function PageView({
 	childTitles,
 	flushRef,
 	focusTitle,
+	onOpenNew,
+	onOpenPath,
 	onOpenTitle,
 	onRenamed,
 	onSaved,
 	onSaveState,
+	onTreeChange,
 	path,
 	workspace,
 }: {
@@ -48,11 +55,16 @@ export function PageView({
 	/** Set to a function that writes pending edits now, before the file moves. */
 	flushRef?: RefObject<(() => Promise<void>) | null>;
 	focusTitle: boolean;
+	/** Opens a subpage just made from the slash menu, with its title ready to type. */
+	onOpenNew: (path: string) => void;
+	onOpenPath: (path: string) => void;
 	onOpenTitle: (title: string, url?: string) => void;
-	onRenamed: (from: string, to: string) => void;
+	onRenamed: (from: string, to: string) => Promise<void>;
 	/** After a page's text is written, with the text, so search can index it. */
 	onSaved?: (path: string, text: string) => void;
 	onSaveState: (state: SaveState) => void;
+	/** After pages under this one were added, renamed or trashed (database rows). */
+	onTreeChange: () => void;
 	path: string;
 	workspace: Workspace;
 }) {
@@ -110,27 +122,28 @@ export function PageView({
 			return;
 		}
 		// Write the page being left before its value is replaced.
-		save();
 		let live = true;
 		setError(null);
-		openPage(workspace, path, childTitles).then(
-			(opened) => {
-				if (!live) {
-					return;
+		save()
+			.then(() => openPage(workspace, path, childTitles))
+			.then(
+				(opened) => {
+					if (!live) {
+						return;
+					}
+					pageRef.current = opened;
+					value.current = opened.file.value;
+					lastText.current = opened.text;
+					setPage(opened);
+					loaded.current += 1;
+					setLoads((count) => count + 1);
+				},
+				() => {
+					if (live) {
+						setError("This page could not be read from the folder.");
+					}
 				}
-				pageRef.current = opened;
-				value.current = opened.file.value;
-				lastText.current = opened.text;
-				setPage(opened);
-				loaded.current += 1;
-				setLoads((count) => count + 1);
-			},
-			() => {
-				if (live) {
-					setError("This page could not be read from the folder.");
-				}
-			}
-		);
+			);
 		return () => {
 			live = false;
 		};
@@ -206,28 +219,59 @@ export function PageView({
 		[workspace, path]
 	);
 
-	const rename = async (title: string) => {
-		const { current } = pageRef;
-		if (!current || title.trim() === current.title) {
-			return;
-		}
-		await save();
-		onSaveState("saving");
-		try {
-			const renamed = await renamePage(
+	// "Page" in the slash menu: the subpage is made here, its block goes in
+	// the body, and once that is saved the subpage opens.
+	const createSubpage =
+		useCallback(async (): Promise<CreatedSubpage | null> => {
+			const { current } = pageRef;
+			if (!current) {
+				return null;
+			}
+			const made = await createPage(
 				workspace,
-				current,
-				value.current ?? current.file.value,
-				title
+				{ kind: "page", path: current.path },
+				undefined,
+				false
 			);
-			pageRef.current = renamed;
-			lastText.current = renamed.text;
-			setPage(renamed);
-			onSaveState("saved");
-			onRenamed(current.path, renamed.path);
-		} catch {
-			onSaveState("error");
-		}
+			return {
+				open: () => {
+					save().then(() => onOpenNew(made.path));
+				},
+				title: made.title,
+			};
+		}, [workspace, save, onOpenNew]);
+
+	const schema = useMemo(
+		() => databaseSchemaOf(page?.file.frontMatter.meta.database ?? null),
+		[page]
+	);
+
+	// The rename waits behind pending writes and later ones wait for it, so a
+	// page opened right after reads the renamed files.
+	const rename = (title: string) => {
+		save();
+		saving.current = saving.current.then(async () => {
+			const { current } = pageRef;
+			if (!current || title.trim() === current.title) {
+				return;
+			}
+			onSaveState("saving");
+			try {
+				const renamed = await renamePage(
+					workspace,
+					current,
+					value.current ?? current.file.value,
+					title
+				);
+				pageRef.current = renamed;
+				lastText.current = renamed.text;
+				setPage(renamed);
+				onSaveState("saved");
+				await onRenamed(current.path, renamed.path);
+			} catch {
+				onSaveState("error");
+			}
+		});
 	};
 
 	if (error) {
@@ -237,15 +281,31 @@ export function PageView({
 		return null;
 	}
 	return (
-		<article className="mx-auto w-full max-w-[912px] px-5 pt-8 md:px-24 md:pt-20">
+		<article
+			className={cn(
+				"mx-auto w-full px-5 pt-8 md:px-24 md:pt-20",
+				// A database page takes the full width, so its columns fit.
+				schema ? "max-w-[1440px]" : "max-w-[912px]"
+			)}
+		>
 			<TitleInput
 				autoFocus={focusTitle}
 				key={`title-${loads}`}
 				onCommit={rename}
 				title={page.title}
 			/>
+			{schema ? (
+				<DatabaseView
+					onChanged={onTreeChange}
+					onOpenRow={onOpenPath}
+					path={page.path}
+					schema={schema}
+					workspace={workspace}
+				/>
+			) : null}
 			<GroundEditor
 				ai={ai}
+				createSubpage={createSubpage}
 				key={`editor-${loads}`}
 				onChange={(next) => {
 					value.current = next as PageValue;

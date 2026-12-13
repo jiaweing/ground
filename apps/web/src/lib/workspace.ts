@@ -1,8 +1,11 @@
 import {
 	emptyNoteMeta,
+	joinFrontMatter,
+	type Props,
 	parseFrontMatter,
 	splitFrontMatter,
 } from "@ground/core/files/front-matter";
+import { writeFrontMatter } from "@ground/core/files/front-matter-write";
 import {
 	compareTitles,
 	fileStemForTitle,
@@ -20,6 +23,7 @@ import {
 	stemOf,
 	TRASH_DIR,
 } from "@ground/core/files/paths";
+import type { Block, PageValue } from "@ground/core/model/content";
 import { newId } from "@ground/core/model/ids";
 import { UNTITLED } from "@ground/core/model/page";
 import {
@@ -43,7 +47,10 @@ import {
  */
 
 export interface TreeNode {
+	/** Subpages; for a database, its rows. */
 	children: TreeNode[];
+	/** A database note (docs/format.md, Databases): its children are rows. */
+	database: boolean;
 	icon: string | null;
 	kind: "folder" | "page";
 	/** Workspace path: `Notes/Plan.md` for a page, `Notes` for a folder. */
@@ -257,10 +264,14 @@ const hasPages = (nodes: TreeNode[]): boolean =>
 const pageHeader = async (
 	handle: FileSystemFileHandle,
 	stem: string
-): Promise<{ icon: string | null; title: string }> => {
+): Promise<{ database: boolean; icon: string | null; title: string }> => {
 	const text = await (await handle.getFile()).text();
 	const { meta } = parseFrontMatter(splitFrontMatter(text).yaml);
-	return { icon: meta.icon, title: titleFromFile(stem, meta.title) };
+	return {
+		database: meta.database !== null,
+		icon: meta.icon,
+		title: titleFromFile(stem, meta.title),
+	};
 };
 
 const scanDir = async (
@@ -300,6 +311,7 @@ const scanDir = async (
 		.map(
 			async ([name, handle]): Promise<TreeNode> => ({
 				children: await scanDir(handle, joinPath(path, name)),
+				database: false,
 				icon: null,
 				kind: "folder",
 				path: joinPath(path, name),
@@ -334,20 +346,186 @@ const takenStems = async (
 	return taken;
 };
 
+type Parent = Pick<TreeNode, "kind" | "path">;
+
 /** The directory new pages go in: the workspace root, a folder, or a page's own folder. */
-const pageDirOf = (parent: TreeNode | null): string => {
+const pageDirOf = (parent: Parent | null): string => {
 	if (!parent) {
 		return "";
 	}
 	return parent.kind === "page" ? childrenDirOf(parent.path) : parent.path;
 };
 
-/** Creates an empty page under `parent` (or at the top), named `title` if given, and returns its path. */
+const SUBPAGE = "page";
+
+const subpageBlock = (title: string): Block => ({
+	children: [{ text: "" }],
+	type: SUBPAGE,
+	value: title,
+});
+
+const isSubpage = (node: unknown): boolean =>
+	typeof node === "object" &&
+	node !== null &&
+	(node as Block).type === SUBPAGE &&
+	typeof (node as Block).value === "string";
+
+/** Titles of the subpage blocks anywhere in a body. */
+const linkedTitles = (
+	blocks: readonly unknown[],
+	found = new Set<string>()
+): Set<string> => {
+	for (const block of blocks) {
+		if (isSubpage(block)) {
+			found.add((block as Block).value as string);
+		} else if (Array.isArray((block as Block | null)?.children)) {
+			linkedTitles((block as Block).children, found);
+		}
+	}
+	return found;
+};
+
+const isBlankBody = (value: PageValue): boolean =>
+	value.length === 0 ||
+	(value.length === 1 &&
+		value[0]?.type === "p" &&
+		value[0].children.every(
+			(child) => "text" in child && (child as { text: string }).text === ""
+		));
+
+/** The body with a subpage block for each child page it does not show yet. */
+const withSubpages = (
+	value: PageValue,
+	titles: readonly string[]
+): PageValue => {
+	const linked = linkedTitles(value);
+	const missing = titles.filter((title) => !linked.has(title));
+	if (missing.length === 0) {
+		return value;
+	}
+	const blocks = missing.map(subpageBlock);
+	return isBlankBody(value) ? blocks : [...value, ...blocks];
+};
+
+/** Maps the subpage blocks anywhere in a body; null drops the block. */
+const mapSubpages = (
+	value: readonly Block[],
+	map: (title: string) => string | null
+): Block[] =>
+	value.flatMap((block): Block[] => {
+		// A text leaf inside an inline element (a link) has no children.
+		if (!Array.isArray(block.children)) {
+			return [block];
+		}
+		if (isSubpage(block)) {
+			const next = map(block.value as string);
+			if (next === null) {
+				return [];
+			}
+			if (next === block.value) {
+				return [block];
+			}
+			const { url: _url, ...rest } = block;
+			return [{ ...rest, value: next }];
+		}
+		if (block.children.some((child) => "children" in child)) {
+			return [
+				{ ...block, children: mapSubpages(block.children as Block[], map) },
+			];
+		}
+		return [block];
+	});
+
+const noteOfDir = (dirPath: string): string | null =>
+	dirPath === "" ? null : `${dirPath}${NOTE_EXT}`;
+
+/**
+ * Edits the subpage blocks in the page that holds `childPath`, when that
+ * parent is a page and not a database. `edit` gets the parent's body with
+ * its subpage blocks read, and returns the new body or null to leave it.
+ */
+const editParent = async (
+	workspace: Workspace,
+	childPath: string,
+	titles: readonly string[],
+	edit: (value: PageValue) => PageValue | null
+): Promise<void> => {
+	const parentPath = noteOfDir(dirname(childPath));
+	if (!parentPath) {
+		return;
+	}
+	const text = await readText(workspace.root, parentPath).catch(() => null);
+	if (text === null) {
+		return;
+	}
+	const known = new Set(titles);
+	const file = readPageFile(text, {
+		isChildPage: (title) => known.has(title),
+		stem: stemOf(parentPath),
+	});
+	if (file.frontMatter.meta.database !== null) {
+		return;
+	}
+	const value = edit(file.value);
+	if (!value) {
+		return;
+	}
+	await writeText(
+		workspace.root,
+		parentPath,
+		writePageFile(
+			{
+				meta: file.frontMatter.meta,
+				props: file.frontMatter.props,
+				value,
+			},
+			{ previous: file }
+		)
+	);
+};
+
+/** Shows a new subpage in its parent page's body, at the end. */
+const linkInParent = (
+	workspace: Workspace,
+	childPath: string,
+	title: string
+): Promise<void> =>
+	editParent(workspace, childPath, [title], (value) =>
+		linkedTitles(value).has(title) ? null : withSubpages(value, [title])
+	);
+
+/** Renames a subpage block in the parent, or removes it when `to` is null. */
+const relinkInParent = (
+	workspace: Workspace,
+	childPath: string,
+	from: string,
+	to: string | null
+): Promise<void> =>
+	editParent(workspace, childPath, [from], (value) =>
+		linkedTitles(value).has(from)
+			? mapSubpages(value, (title) => (title === from ? to : title))
+			: null
+	);
+
+const titleAt = async (
+	workspace: Workspace,
+	path: string
+): Promise<string | null> => {
+	const handle = await fileAt(workspace.root, path).catch(() => null);
+	return handle ? (await pageHeader(handle, stemOf(path))).title : null;
+};
+
+/**
+ * Creates an empty page under `parent` (or at the top), named `title` if
+ * given, and returns its path and title. A subpage shows in its parent's
+ * body unless `link` is false (the editor places the block itself).
+ */
 export const createPage = async (
 	workspace: Workspace,
-	parent: TreeNode | null,
-	title?: string
-): Promise<string> => {
+	parent: Parent | null,
+	title?: string,
+	link = true
+): Promise<{ path: string; title: string }> => {
 	const dirPath = pageDirOf(parent);
 	const dir = await dirAt(workspace.root, dirPath, true);
 	const clean = title?.trim() ?? "";
@@ -371,7 +549,11 @@ export const createPage = async (
 			value: [{ children: [{ text: "" }], type: "p" }],
 		})
 	);
-	return path;
+	const named = titleFromFile(stem, meta.title);
+	if (link && parent?.kind === "page") {
+		await linkInParent(workspace, path, named);
+	}
+	return { path, title: named };
 };
 
 export interface OpenedPage {
@@ -381,7 +563,11 @@ export interface OpenedPage {
 	title: string;
 }
 
-/** Reads a page; `childTitles` turns links to its subpages into subpage blocks. */
+/**
+ * Reads a page; `childTitles` turns links to its subpages into subpage
+ * blocks, and a subpage the body does not link yet shows at its end (not
+ * for a database, whose children are rows).
+ */
 export const openPage = async (
 	workspace: Workspace,
 	path: string,
@@ -389,10 +575,14 @@ export const openPage = async (
 ): Promise<OpenedPage> => {
 	const text = await readText(workspace.root, path);
 	const children = new Set(childTitles);
-	const file = readPageFile(text, {
+	const read = readPageFile(text, {
 		isChildPage: (title) => children.has(title),
 		stem: stemOf(path),
 	});
+	const file =
+		read.frontMatter.meta.database === null
+			? { ...read, value: withSubpages(read.value, childTitles) }
+			: read;
 	return { file, path, text, title: file.title ?? stemOf(path) };
 };
 
@@ -472,7 +662,11 @@ export const renamePage = async (
 		}
 	}
 	const file = readPageFile(text, { stem });
-	return { file, path, text, title: file.title ?? stem };
+	const renamed = file.title ?? stem;
+	if (renamed !== page.title) {
+		await relinkInParent(workspace, path, page.title, renamed);
+	}
+	return { file, path, text, title: renamed };
 };
 
 const copyFile = async (
@@ -549,7 +743,11 @@ export const trashPage = async (
 	const from = await dirAt(workspace.root, dirPath);
 	const to = await dirAt(workspace.root, joinPath(TRASH_DIR, dirPath), true);
 	const name = uniqueStem(stem, await takenStems(to));
+	const title = await titleAt(workspace, path);
 	await moveNote(from, stem, to, name);
+	if (title) {
+		await relinkInParent(workspace, path, title, null);
+	}
 	return joinPath(dirPath, `${name}${NOTE_EXT}`);
 };
 
@@ -592,7 +790,12 @@ export const restorePage = async (
 	const name = uniqueStem(stem, await takenStems(to));
 	await moveNote(from, stem, to, name);
 	await pruneTrash(workspace.root, dirPath);
-	return joinPath(toPath, `${name}${NOTE_EXT}`);
+	const path = joinPath(toPath, `${name}${NOTE_EXT}`);
+	const title = await titleAt(workspace, path);
+	if (title) {
+		await linkInParent(workspace, path, title);
+	}
+	return path;
 };
 
 /** Removes a trashed page and its subpages for good. */
@@ -606,6 +809,99 @@ export const deleteForever = async (
 	await dir.removeEntry(`${stem}${NOTE_EXT}`);
 	await dir.removeEntry(stem, { recursive: true }).catch(() => undefined);
 	await pruneTrash(workspace.root, dirPath);
+};
+
+/** One row of a database: a child note and its values by property name. */
+export interface DatabaseRow {
+	path: string;
+	title: string;
+	values: Props;
+}
+
+const CRLF = /\r\n/g;
+const LF = /\n/g;
+const BOM = "\uFEFF";
+
+/** A database's rows: the notes in its folder, in title order. */
+export const readRows = async (
+	workspace: Workspace,
+	databasePath: string
+): Promise<DatabaseRow[]> => {
+	const dirPath = childrenDirOf(databasePath);
+	const dir = await dirAt(workspace.root, dirPath).catch(() => null);
+	if (!dir) {
+		return [];
+	}
+	const notes: [string, FileSystemFileHandle][] = [];
+	for await (const [name, handle] of entriesOf(dir)) {
+		if (handle.kind === "file" && name.toLowerCase().endsWith(NOTE_EXT)) {
+			notes.push([name, handle as FileSystemFileHandle]);
+		}
+	}
+	const rows = await Promise.all(
+		notes.map(async ([name, handle]): Promise<DatabaseRow> => {
+			const text = (await (await handle.getFile()).text()).replace(BOM, "");
+			const stem = name.slice(0, -NOTE_EXT.length);
+			const { meta, props } = parseFrontMatter(
+				splitFrontMatter(text.replace(CRLF, "\n")).yaml
+			);
+			return {
+				path: joinPath(dirPath, name),
+				title: titleFromFile(stem, meta.title),
+				values: props,
+			};
+		})
+	);
+	return rows.sort((left, right) => compareTitles(left.title, right.title));
+};
+
+/**
+ * Sets values in a row's front matter; null removes the key. Only the front
+ * matter changes, so the row's body stays as it was written.
+ */
+export const setRowValues = async (
+	workspace: Workspace,
+	rowPath: string,
+	changes: Props
+): Promise<void> => {
+	const read = await readText(workspace.root, rowPath);
+	const bom = read.startsWith(BOM) ? BOM : "";
+	const raw = read.slice(bom.length);
+	const crlf = raw.includes("\r\n");
+	const { body, yaml } = splitFrontMatter(raw.replace(CRLF, "\n"));
+	const previous = parseFrontMatter(yaml);
+	const props: Props = { ...previous.props };
+	for (const [name, value] of Object.entries(changes)) {
+		const empty =
+			value === null ||
+			value === "" ||
+			(Array.isArray(value) && value.length === 0);
+		if (empty) {
+			delete props[name];
+		} else {
+			props[name] = value;
+		}
+	}
+	const text = joinFrontMatter(
+		writeFrontMatter(previous, previous.meta, props),
+		body
+	);
+	await writeText(
+		workspace.root,
+		rowPath,
+		bom + (crlf ? text.replace(LF, "\r\n") : text)
+	);
+};
+
+/** Renames a row note (and its own subpages folder); returns its new path. */
+export const renameRow = async (
+	workspace: Workspace,
+	rowPath: string,
+	title: string
+): Promise<string> => {
+	const page = await openPage(workspace, rowPath, []);
+	const renamed = await renamePage(workspace, page, page.file.value, title);
+	return renamed.path;
 };
 
 /** A blob URL for a file a page links to (images, attachments), or null. */

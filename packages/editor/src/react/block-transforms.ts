@@ -201,6 +201,19 @@ function placeBlock(
 	editor.tf.select(editor.api.start(at) ?? at);
 }
 
+/** Places a subpage block for the page `title`, like a block from the slash menu. */
+export function insertSubpage(editor: PlateEditor, title: string): void {
+	const entry = currentBlock(editor);
+	if (!entry) {
+		return;
+	}
+	placeBlock(
+		editor,
+		{ children: emptyText(), type: "page", value: title },
+		entry
+	);
+}
+
 /** Puts a divider before an empty block, or after the current one, and keeps typing below it. */
 function placeDivider(
 	editor: PlateEditor,

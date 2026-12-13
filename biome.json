@@ -104,7 +104,8 @@
         "apps/fumadocs/src/lib/cn.ts",
         "apps/server/src/env.server.ts",
         "packages/db/src/schema/index.ts",
-        "packages/ui/src/lib/utils.ts"
+        "packages/ui/src/lib/utils.ts",
+        "packages/ui/src/components/direction.tsx"
       ],
       "linter": {
         "rules": {
@@ -128,6 +129,19 @@
             "noExportedImports": "off"
           }
         }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/components/data-grid/**",
+        "apps/web/src/hooks/use-badge-overflow.ts",
+        "apps/web/src/hooks/use-data-grid.ts",
+        "apps/web/src/hooks/use-debounced-callback.ts",
+        "apps/web/src/lib/data-grid-*.ts",
+        "packages/ui/src/components/calendar.tsx"
+      ],
+      "linter": {
+        "enabled": false
       }
     }
   ]

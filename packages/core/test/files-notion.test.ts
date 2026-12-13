@@ -114,25 +114,83 @@ describe("fromNotion", () => {
 		);
 	});
 
-	test("a database becomes a page with its rows as a table, from the _all CSV", () => {
-		expect(byPath("Projects/Tasks.md").text).toBe(
-			[
-				"| Name | Status | Notes |",
-				"| --- | --- | --- |",
-				"| [Write docs](Tasks/Write%20docs.md) | Done |  |",
-				"| [Ship](Tasks/Ship.md) | In progress | Has a, comma \\| pipe |",
-				"",
-			].join("\n")
+	test("a database becomes a database note, typed from the _all CSV", () => {
+		const text = byPath("Projects/Tasks.md").text ?? "";
+		const json = text.slice("---\ndatabase: ".length, -"\n---\n".length);
+		expect(text.startsWith("---\ndatabase: {")).toBe(true);
+		expect(JSON.parse(json)).toEqual({
+			properties: [
+				{ id: "title", name: "Name", type: "title" },
+				{
+					id: "p1",
+					name: "Status",
+					options: [
+						{ color: "gray", group: "todo", id: "p1o1", name: "Not started" },
+						{
+							color: "blue",
+							group: "in-progress",
+							id: "p1o2",
+							name: "In progress",
+						},
+						{ color: "green", group: "done", id: "p1o3", name: "Done" },
+					],
+					type: "status",
+				},
+				{ id: "p2", name: "Notes", type: "text" },
+			],
+			views: [{ id: "table", name: "Table", type: "table" }],
+		});
+	});
+
+	test("a row's values come from the CSV; other lines stay as text, reserved names get a prefix", () => {
+		expect(byPath("Projects/Tasks/Write docs.md").text).toBe(
+			'---\nStatus: "Done"\n---\nThe body.\n'
+		);
+		expect(byPath("Projects/Tasks/Ship.md").text).toBe(
+			'---\nStatus: "In progress"\nNotes: "Has a, comma | pipe"\nNotion Created: "December 10, 2026"\n---\n'
 		);
 	});
 
-	test("a row's properties move into front matter, reserved names get a prefix", () => {
-		expect(byPath("Projects/Tasks/Write docs.md").text).toBe(
-			'---\nStatus: "Done"\nNotes: ""\n---\nThe body.\n'
+	test("columns get types from their values, and rows without a page get one", () => {
+		const csv = [
+			"Title,Done,Pages,Due,Link,Topics,Kind,About",
+			'Alpha,Yes,120,"December 10, 2026",https://a.example,"x, y",Book,Long text one',
+			'Beta,No,"1,200","January 2, 2027 3:45 PM",,y,Book,Two',
+			'Gamma,No,3,,,"x, y",Paper,Three',
+		].join("\n");
+		const result = fromNotion([
+			{ path: `Reading ${T}.csv`, text: csv },
+			{ path: `Reading ${T}/Alpha ${R1}.md`, text: "# Alpha\n\nDone: Yes\n" },
+		]);
+		const files = new Map(result.files.map((file) => [file.path, file.text]));
+		const head = files.get("Reading.md") ?? "";
+		const schema = JSON.parse(
+			head.slice("---\ndatabase: ".length, -"\n---\n".length)
 		);
-		expect(byPath("Projects/Tasks/Ship.md").text).toBe(
-			'---\nStatus: "In progress"\nNotion Created: "December 10, 2026"\n---\n'
+		expect(
+			schema.properties.map((p: { name: string; type: string }) => [
+				p.name,
+				p.type,
+			])
+		).toEqual([
+			["Title", "title"],
+			["Done", "checkbox"],
+			["Pages", "number"],
+			["Due", "date"],
+			["Link", "url"],
+			["Topics", "multi-select"],
+			["Kind", "select"],
+			["About", "text"],
+		]);
+		expect(schema.properties[3].includeTime).toBe(true);
+		expect(files.get("Reading/Alpha.md")).toBe(
+			'---\nDone: true\nPages: 120\nDue: "2026-12-10"\nLink: "https://a.example"\nTopics: ["x","y"]\nKind: "Book"\nAbout: "Long text one"\n---\n'
 		);
+		expect(files.get("Reading/Beta.md")).toBe(
+			'---\nDone: false\nPages: 1200\nDue: "2027-01-02T15:45"\nTopics: ["y"]\nKind: "Book"\nAbout: "Two"\n---\n'
+		);
+		expect(files.has("Reading/Gamma.md")).toBe(true);
+		expect(result.databases).toEqual(["Reading.md"]);
 	});
 
 	test("the page's own title names the file; one a file name cannot hold goes to front matter", () => {

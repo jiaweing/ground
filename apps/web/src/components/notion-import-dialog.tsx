@@ -151,7 +151,7 @@ export function NotionImportDialog({
 						/>
 						<p className="m-0 text-[13px] text-muted-foreground">
 							In Notion: Settings, Export all workspace content, format Markdown
-							& CSV. Databases come in as tables, their rows as subpages.
+							& CSV. Databases come in as editable grids, each row its own page.
 						</p>
 						{error ? (
 							<p className="m-0 text-destructive text-sm" role="alert">

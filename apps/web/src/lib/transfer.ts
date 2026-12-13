@@ -179,7 +179,7 @@ export interface NotionPlan {
 
 /**
  * A Notion export ("Markdown & CSV") as Ground files: ids out of the names,
- * links rewritten, databases as tables (fromNotion). Null when the files are
+ * links rewritten, databases as database notes (fromNotion). Null when the files are
  * not a Notion export.
  */
 export const planNotion = async (

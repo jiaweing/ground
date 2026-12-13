@@ -79,7 +79,7 @@ import {
 	releaseTarget,
 } from "./ai-panel";
 import { BlockDraggable } from "./block-gutter";
-import { insertBlockKind } from "./block-transforms";
+import { insertBlockKind, insertSubpage } from "./block-transforms";
 import {
 	BlockList,
 	BlockquoteElement,
@@ -161,6 +161,36 @@ const SLASH: SlashMenuSource = {
 	items: BLOCK_ITEMS.filter((item) => item.group === "Basic"),
 	run: insertBlockKind,
 };
+
+/** A new subpage the app made: its title, and how to open it. */
+export interface CreatedSubpage {
+	open: () => void;
+	title: string;
+}
+
+/** The slash menu with "Page", which makes a subpage, puts its block here and opens it. */
+const withSubpages = (
+	createSubpage: () => Promise<CreatedSubpage | null>
+): SlashMenuSource => ({
+	items: BLOCK_ITEMS.filter(
+		(item) => item.group === "Basic" || item.kind === "page"
+	),
+	run: (editor, kind) => {
+		if (kind !== "page") {
+			insertBlockKind(editor, kind);
+			return;
+		}
+		createSubpage().then(
+			(created) => {
+				if (created) {
+					insertSubpage(editor, created.title);
+					setTimeout(created.open, 0);
+				}
+			},
+			() => undefined
+		);
+	},
+});
 
 /** "Ask AI" opens the prompt; the others run at once. */
 const ASK: AIAction = {
@@ -300,6 +330,8 @@ export type EditorValue = Value;
 export interface GroundEditorProps extends EditorLinks {
 	/** AI writing; leave out when no chat model works, and the editor shows none. */
 	ai?: EditorAI;
+	/** Makes a subpage for the slash menu's "Page"; leave out to hide that item. */
+	createSubpage?: () => Promise<CreatedSubpage | null>;
 	/** Called with the new value after each edit. */
 	onChange: (value: Value) => void;
 	/** Called once the editor is ready, with what dictation needs; returns the cleanup. */
@@ -311,6 +343,7 @@ export interface GroundEditorProps extends EditorLinks {
 /** The page editor: Plate with Ground's blocks, Markdown shortcuts and styles. */
 export function GroundEditor({
 	ai,
+	createSubpage,
 	onChange,
 	onEditor,
 	openPage,
@@ -331,23 +364,23 @@ export function GroundEditor({
 		action: AIAction | null;
 		target: AITarget;
 	} | null>(null);
-	const slash = useMemo<SlashMenuSource>(
-		() =>
-			ai
-				? {
-						...SLASH,
-						actions: SLASH_AI,
-						runAction: (current, id) => {
-							const target = aiTarget(current, ai, "write");
-							const action = SLASH_AI.find((entry) => entry.id === id);
-							if (target && action) {
-								setPanel({ action: action === ASK ? null : action, target });
-							}
-						},
-					}
-				: SLASH,
-		[ai]
-	);
+	const slash = useMemo<SlashMenuSource>(() => {
+		const blocks = createSubpage ? withSubpages(createSubpage) : SLASH;
+		if (!ai) {
+			return blocks;
+		}
+		return {
+			...blocks,
+			actions: SLASH_AI,
+			runAction: (current, id) => {
+				const target = aiTarget(current, ai, "write");
+				const action = SLASH_AI.find((entry) => entry.id === id);
+				if (target && action) {
+					setPanel({ action: action === ASK ? null : action, target });
+				}
+			},
+		};
+	}, [ai, createSubpage]);
 	const openOnSelection = () => {
 		const target = ai ? aiTarget(editor, ai, "edit") : null;
 		if (target) {

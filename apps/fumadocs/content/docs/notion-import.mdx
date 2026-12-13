@@ -24,11 +24,13 @@ To export a single page instead, open the page's **⋯** menu and choose **Expor
 | In Notion | In Ground |
 |---|---|
 | Page with subpages | `Page.md` with its subpages in `Page/` |
-| Database | A page with the database as a table; each row links to its page |
+| Database | A database page: its columns and their types go in the front matter, and its rows show as an editable grid |
 | Database row | A subpage of the database page; its properties go in the front matter |
 | Callout | A `> [!note]` callout |
 | Links between pages | Relative links to the imported pages, including links to headings |
 | Images and files | Kept in the folder of the page that uses them |
+
+Each column's type comes from its values: checkbox, number, date, link, status, select, multi-select or text.
 
 Notion's 32-character ids are removed from file names. When two pages in the same place share a title, the second gets a number, as in `Notes 1.md`. A property whose name Ground uses itself, such as `Created`, is renamed to `Notion Created`.
 

@@ -88,6 +88,17 @@ const SIDEBAR_WIDTH = 248;
 const SIDEBAR_MIN = 200;
 const SIDEBAR_MAX = 400;
 
+/** Where `path` is after the page at `from` moved to `to`, with its subpages. */
+const movedPath = (path: string, from: string, to: string): string => {
+	if (path === from) {
+		return to;
+	}
+	const fromDir = `${from.slice(0, -".md".length)}/`;
+	return path.startsWith(fromDir)
+		? `${to.slice(0, -".md".length)}/${path.slice(fromDir.length)}`
+		: path;
+};
+
 const clampSidebar = (width: number): number =>
 	Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width)));
 
@@ -472,10 +483,16 @@ export function GroundApp() {
 		}
 	}, [trail, expanded]);
 
-	const open = (path: string) => {
-		setCurrentPath(path);
+	// The page being left finishes saving first, a title change included, so
+	// the next page reads what it wrote; a path the rename moved follows it.
+	const lastMove = useRef<{ from: string; to: string } | null>(null);
+	const open = useCallback(async (path: string) => {
+		lastMove.current = null;
+		await flushPage.current?.();
+		const move = lastMove.current as { from: string; to: string } | null;
+		setCurrentPath(move ? movedPath(path, move.from, move.to) : path);
 		setDrawer(false);
-	};
+	}, []);
 
 	const onSaveState = useCallback((state: SaveState) => {
 		setSaveState(state);
@@ -488,13 +505,27 @@ export function GroundApp() {
 		if (!workspace) {
 			return;
 		}
-		const path = await createPage(workspace, parent, title);
+		// Saves the open page first: a subpage is added to its parent's body.
+		await flushPage.current?.();
+		const { path } = await createPage(workspace, parent, title);
 		if (parent) {
 			setExpanded((old) => new Set([...old, parent.path]));
 		}
 		setNewPath(path);
 		await load(workspace, path);
 		setDrawer(false);
+	};
+
+	// A subpage made from the editor's slash menu: the tree shows it and it opens.
+	const openNew = async (path: string) => {
+		if (!workspace) {
+			return;
+		}
+		if (currentPath) {
+			setExpanded((old) => new Set([...old, currentPath]));
+		}
+		setNewPath(path);
+		await load(workspace, path);
 	};
 
 	// The page goes to `.trash/` with its subpages; its parent opens, or the
@@ -558,13 +589,27 @@ export function GroundApp() {
 		}
 	};
 
+	const onTreeChange = useCallback(() => {
+		if (workspace) {
+			load(workspace, currentPath ?? undefined);
+		}
+	}, [workspace, load, currentPath]);
+
+	// The tree picks up the new name; the open page stays open, at its new path
+	// if the rename moved it.
 	const onRenamed = useCallback(
-		(_from: string, to: string) => {
-			if (workspace) {
-				load(workspace, to);
+		async (from: string, to: string) => {
+			if (!workspace) {
+				return;
 			}
+			lastMove.current = { from, to };
+			setTree(await scanWorkspace(workspace));
+			setExpanded(
+				(old) => new Set([...old].map((path) => movedPath(path, from, to)))
+			);
+			setCurrentPath((old) => old && movedPath(old, from, to));
 		},
-		[workspace, load]
+		[workspace]
 	);
 
 	const openTitle = useCallback(
@@ -575,12 +620,16 @@ export function GroundApp() {
 			// A link with a path opens that page; two pages can share a title.
 			const path = url && currentPath ? linkedPath(currentPath, url) : null;
 			const linked = path ? findPath(tree, path)?.at(-1) : undefined;
-			const node = linked ?? findTitle(tree, title);
+			// A subpage of the open page wins over another page with its title.
+			const node =
+				linked ??
+				current?.children.find((child) => child.title === title) ??
+				findTitle(tree, title);
 			if (node) {
-				setCurrentPath(node.path);
+				open(node.path);
 			}
 		},
-		[tree, currentPath]
+		[tree, currentPath, current, open]
 	);
 
 	const toggle = (path: string) =>
@@ -811,10 +860,13 @@ export function GroundApp() {
 							childTitles={childTitles}
 							flushRef={flushPage}
 							focusTitle={newPath === currentPath}
+							onOpenNew={openNew}
+							onOpenPath={open}
 							onOpenTitle={openTitle}
 							onRenamed={onRenamed}
 							onSaved={onSaved}
 							onSaveState={onSaveState}
+							onTreeChange={onTreeChange}
 							path={currentPath}
 							workspace={workspace}
 						/>
