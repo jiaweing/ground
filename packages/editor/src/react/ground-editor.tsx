@@ -317,7 +317,51 @@ export const plugins = [
 			enableContextMenu: true,
 			isSelectable: (_element, path) => path.length === 1,
 		},
-	}),
+	}).overrideEditor(
+		({
+			api,
+			getOption,
+			setOption,
+			tf: { escape: toBlock, selectAll, setSelection },
+		}) => {
+			// Selected blocks take the keys through a hidden input. Focus moving
+			// there makes the editor report its caret once more, which the
+			// plugin reads as a click in the text that clears the selection.
+			// Esc and Ctrl+A move the focus themselves and keep the blocks.
+			let moving = false;
+			const keep = (handled: boolean | undefined) => {
+				if (handled && getOption("isSelectingSome")) {
+					moving = true;
+					try {
+						api.blockSelection.focus();
+					} finally {
+						moving = false;
+					}
+				}
+				return handled;
+			};
+			return {
+				transforms: {
+					escape: () => keep(toBlock()),
+					selectAll: () => {
+						moving = true;
+						try {
+							return keep(selectAll());
+						} finally {
+							moving = false;
+						}
+					},
+					setSelection: (props) => {
+						const ids = getOption("selectedIds");
+						setSelection(props);
+						if (moving && ids && ids.size > 0) {
+							setOption("selectedIds", ids);
+						}
+					},
+				},
+			};
+		}
+	),
 	BlockPlaceholderPlugin.configure({
 		options: {
 			className:
