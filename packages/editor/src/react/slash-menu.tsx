@@ -380,7 +380,7 @@ function MenuPopup({
 	}
 	return createPortal(
 		<div
-			className="fade-in-0 slide-in-from-top-1 fixed z-50 animate-in overflow-y-auto overscroll-contain rounded-lg bg-popover p-1 text-popover-foreground shadow-float duration-150"
+			className="fade-in-0 slide-in-from-top-1 fixed z-50 animate-in overflow-y-auto overscroll-contain rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-float duration-150"
 			data-slot="slash-menu"
 			style={style}
 		>
@@ -416,7 +416,7 @@ function BlockOption({
 		<div
 			aria-selected={active}
 			className={cn(
-				"flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm",
+				"flex h-8 cursor-default select-none items-center gap-2.5 rounded-2xl px-2.5 text-sm",
 				active && "bg-accent text-accent-foreground"
 			)}
 			id={id}
@@ -425,7 +425,7 @@ function BlockOption({
 			ref={ref}
 			role="option"
 		>
-			<span className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted">
+			<span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-muted">
 				<Icon className="size-3.5" />
 			</span>
 			<span className="flex-1 truncate">{entry.label}</span>

@@ -71,7 +71,7 @@ function TreeRow({
 		<li>
 			<div
 				className={cn(
-					"group/row flex items-center gap-2 rounded-md pr-1 text-sm hover:bg-sidebar-accent hover:text-foreground has-[:focus-visible]:bg-sidebar-accent has-[:focus-visible]:text-foreground",
+					"group/row flex items-center gap-2 rounded-xl pr-1 text-sm hover:bg-sidebar-accent hover:text-foreground has-[:focus-visible]:bg-sidebar-accent has-[:focus-visible]:text-foreground",
 					touch ? "h-9" : "h-7",
 					current
 						? "bg-sidebar-accent font-medium text-foreground"
@@ -83,7 +83,7 @@ function TreeRow({
 					aria-expanded={open}
 					aria-label={open ? `Collapse ${node.title}` : `Expand ${node.title}`}
 					className={cn(
-						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
+						"flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
 						// Phones: the 20 px button keeps its place and takes a 36 px tap area.
 						touch && "relative after:absolute after:-inset-2",
 						// A page with nothing inside shows no chevron: on hover only with
@@ -118,7 +118,7 @@ function TreeRow({
 				<button
 					aria-label={`New page in ${node.title}`}
 					className={cn(
-						"flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
+						"flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10",
 						touch && "relative after:absolute after:-inset-2",
 						!touch &&
 							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"

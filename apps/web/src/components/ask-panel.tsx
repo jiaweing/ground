@@ -355,7 +355,7 @@ export function AskPanel({
 
 	const composer = (
 		<div className="shrink-0 px-3 pt-1 pb-3">
-			<div className="flex flex-col gap-1.5 rounded-lg bg-muted p-2">
+			<div className="flex flex-col gap-1.5 rounded-3xl bg-muted p-2.5">
 				<textarea
 					aria-label="Question"
 					className="max-h-[132px] min-h-[22px] w-full resize-none bg-transparent px-1 text-sm leading-[22px] outline-none [field-sizing:content] placeholder:text-muted-foreground"
@@ -368,7 +368,7 @@ export function AskPanel({
 				/>
 				<div className="flex items-center justify-between">
 					<button
-						className="h-6 rounded-md bg-background px-2 text-muted-foreground text-xs hover:text-foreground disabled:opacity-50"
+						className="h-6 rounded-full bg-background px-2.5 text-muted-foreground text-xs hover:text-foreground disabled:opacity-50"
 						disabled={!currentPath && scope === "all"}
 						onClick={() => setScope(scope === "all" ? "page" : "all")}
 						title={
@@ -383,7 +383,7 @@ export function AskPanel({
 					{busy ? (
 						<button
 							aria-label="Stop"
-							className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
+							className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
 							onClick={stop}
 							type="button"
 						>
@@ -392,7 +392,7 @@ export function AskPanel({
 					) : (
 						<button
 							aria-label="Send"
-							className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
+							className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
 							disabled={!draft.trim()}
 							onClick={send}
 							type="button"
@@ -470,7 +470,7 @@ export function AskButton({
 }
 
 const ICON_BUTTON =
-	"flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:opacity-40 disabled:hover:bg-transparent";
+	"flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:opacity-40 disabled:hover:bg-transparent";
 
 function TurnView({
 	busy,
@@ -501,7 +501,7 @@ function TurnView({
 	};
 	return (
 		<div className="group flex flex-col gap-3">
-			<p className="m-0 max-w-[85%] self-end whitespace-pre-wrap rounded-lg bg-muted px-3 py-2 text-sm leading-[22px]">
+			<p className="m-0 max-w-[85%] self-end whitespace-pre-wrap rounded-3xl bg-muted px-4 py-2 text-sm leading-[22px]">
 				{turn.question}
 			</p>
 			{turn.answer ? (
@@ -535,7 +535,7 @@ function TurnView({
 						{turn.error}
 					</p>
 					<button
-						className="h-7 shrink-0 rounded-md bg-muted px-2.5 font-medium text-[13px] hover:bg-accent"
+						className="h-8 shrink-0 rounded-full bg-muted px-3 font-medium text-[13px] hover:bg-accent"
 						onClick={onRetry}
 						type="button"
 					>
@@ -548,7 +548,7 @@ function TurnView({
 					<span className="text-muted-foreground text-xs">Sources</span>
 					{rows.map(({ line, source }) => (
 						<button
-							className="flex h-7 min-w-0 items-center gap-2 rounded-md px-1 text-left text-[13px] hover:bg-accent"
+							className="flex h-8 min-w-0 items-center gap-2 rounded-2xl px-2 text-left text-[13px] hover:bg-accent"
 							key={source.n}
 							onClick={() => onOpenSource(source.path, line)}
 							type="button"

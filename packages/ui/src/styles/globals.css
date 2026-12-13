@@ -64,7 +64,7 @@
 	   one corner radius. Bottom drawers stop at half the screen; side drawers
 	   run full height on their side. */
 	--drawer-gap: 8px;
-	--drawer-radius: var(--radius);
+	--drawer-radius: var(--radius-4xl);
 	--bottom-drawer-max-height: 50dvh;
 	/* Menus, dialogs, drawers and floating cards lift off the page with a soft
 	   shadow. Nothing in the app draws a line around a surface. */

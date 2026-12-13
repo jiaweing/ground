@@ -253,6 +253,7 @@ export const plugins = [
 	InlineEquationPlugin,
 	IndentPlugin.configure({
 		inject: { isBlock: true, targetPlugins: INDENTABLE },
+		options: { indentMax: 8 },
 	}),
 	SlashPlugin.configure({
 		options: {

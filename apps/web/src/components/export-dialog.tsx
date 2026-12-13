@@ -91,7 +91,7 @@ export function ExportDialog({
 				<h2 className="m-0 font-medium text-base">Export</h2>
 				<DialogClose
 					aria-label="Close export"
-					className="flex size-9 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+					className="flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 				>
 					<XIcon className="size-4" />
 				</DialogClose>
@@ -103,7 +103,7 @@ export function ExportDialog({
 						{options.map((option) => (
 							<label
 								className={cn(
-									"relative flex h-9 cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 text-sm hover:bg-accent has-focus-visible:bg-accent",
+									"relative flex h-9 cursor-pointer items-center justify-between gap-2.5 rounded-2xl px-3 text-sm hover:bg-accent has-focus-visible:bg-accent",
 									what === option.value && "bg-muted font-medium"
 								)}
 								key={option.value}
@@ -148,7 +148,7 @@ export function ExportDialog({
 				) : null}
 				<div className="flex justify-end">
 					<button
-						className="h-9 rounded-md bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-60"
+						className="h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-60"
 						disabled={busy}
 						onClick={run}
 						type="button"

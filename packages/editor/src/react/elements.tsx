@@ -97,7 +97,7 @@ export function CodeBlockElement(props: PlateElementProps) {
 	return (
 		<PlateElement
 			{...props}
-			className="my-1 overflow-x-auto rounded-md bg-muted p-4 font-mono text-sm leading-[1.55]"
+			className="my-1 overflow-x-auto rounded-2xl bg-muted p-4 font-mono text-sm leading-[1.55]"
 		>
 			<pre className="m-0 font-mono">
 				<code>{props.children}</code>
@@ -115,7 +115,7 @@ export function CalloutElement(props: PlateElementProps) {
 	return (
 		<PlateElement
 			{...props}
-			className="my-1 flex gap-3 rounded-md bg-muted p-4"
+			className="my-1 flex gap-3 rounded-2xl bg-muted p-4"
 		>
 			{icon ? (
 				<span
@@ -137,7 +137,7 @@ export function ToggleElement(props: PlateElementProps) {
 		<PlateElement {...props} className={cn(BLOCK, "relative pl-6")}>
 			<button
 				aria-label={open ? "Collapse" : "Expand"}
-				className="absolute top-[5px] left-0 flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
+				className="absolute top-[5px] left-0 flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent"
 				contentEditable={false}
 				type="button"
 				{...buttonProps}
@@ -168,7 +168,7 @@ export function LinkElement(props: PlateElementProps) {
 
 export function TableElement(props: PlateElementProps) {
 	return (
-		<PlateElement {...props} className="my-2 overflow-x-auto rounded-md">
+		<PlateElement {...props} className="my-2 overflow-x-auto rounded-2xl">
 			<table className="w-full border-collapse text-[15px]">
 				<tbody>{props.children}</tbody>
 			</table>
@@ -260,7 +260,7 @@ export function ImageElement(props: PlateElementProps) {
 					// biome-ignore lint/correctness/useImageSize: the size comes from the file, or from the page's width
 					<img
 						alt={caption}
-						className="max-w-full rounded-md"
+						className="max-w-full rounded-xl"
 						src={src}
 						style={typeof width === "number" ? { width } : undefined}
 					/>
@@ -286,7 +286,7 @@ function FileRow({ href, label }: { href?: string | null; label: string }) {
 		</>
 	);
 	const className =
-		"flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm";
+		"flex items-center gap-2 rounded-2xl bg-muted px-3.5 py-2 text-sm";
 	return href ? (
 		<a className={className} download={label} href={href}>
 			{inner}
@@ -308,7 +308,7 @@ export function MediaFileElement(props: PlateElementProps) {
 			<div contentEditable={false}>
 				{type === "video" && href ? (
 					// biome-ignore lint/a11y/useMediaCaption: user files carry no caption track
-					<video className="max-w-full rounded-md" controls src={href} />
+					<video className="max-w-full rounded-xl" controls src={href} />
 				) : null}
 				{type === "audio" && href ? (
 					// biome-ignore lint/a11y/useMediaCaption: user files carry no caption track
@@ -389,7 +389,7 @@ export function EquationElement(props: PlateElementProps) {
 	return (
 		<PlateElement {...props} className="py-1">
 			<div
-				className="overflow-x-auto rounded-md bg-muted px-4 py-3 font-mono text-sm"
+				className="overflow-x-auto rounded-2xl bg-muted px-4 py-3 font-mono text-sm"
 				contentEditable={false}
 			>
 				{tex}
@@ -436,7 +436,7 @@ export function KbdLeaf(props: PlateLeafProps) {
 		<PlateLeaf
 			{...props}
 			as="kbd"
-			className="rounded-sm bg-muted px-1 font-mono text-[0.875em]"
+			className="rounded-sm bg-muted px-1 font-sans text-[0.875em]"
 		/>
 	);
 }

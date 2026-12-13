@@ -172,7 +172,7 @@ export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 							Cancel
 						</SecondaryButton>
 						<button
-							className="h-8 rounded-md bg-destructive px-3 font-medium text-sm text-white hover:bg-destructive/90"
+							className="h-8 rounded-full bg-destructive px-3 font-medium text-sm text-white hover:bg-destructive/90"
 							onClick={() => {
 								setConfirm(false);
 								rebuildIndex(workspace);

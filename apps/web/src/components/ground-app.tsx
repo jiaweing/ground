@@ -297,7 +297,7 @@ const asideClass = (
 		// Inset window take the sidebar fill.
 		style === "standard" && !hidden ? "bg-background" : "bg-sidebar",
 		(style === "floating" || hidden) &&
-			"md:overflow-hidden md:rounded-xl md:shadow-float",
+			"md:overflow-hidden md:rounded-2xl md:shadow-float",
 		style === "floating" && !hidden && "md:my-2 md:ml-2",
 		// Hidden: the sidebar leaves the layout and slides in over the page
 		// while the pointer is at the left edge.
@@ -311,7 +311,7 @@ const pageColumnClass = (style: SidebarStyle, hidden: boolean): string =>
 	cn(
 		"flex min-w-0 flex-1 flex-col bg-background",
 		style === "inset" &&
-			"md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:shadow-sm",
+			"md:my-2 md:mr-2 md:overflow-hidden md:rounded-2xl md:shadow-sm",
 		style === "inset" && hidden && "md:ml-2"
 	);
 
@@ -760,7 +760,7 @@ export function GroundApp() {
 									<span className="hidden opacity-50 md:inline">/</span>
 								) : null}
 								<button
-									className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+									className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
 									disabled={node.kind !== "page"}
 									onClick={() => open(node.path)}
 									type="button"
@@ -798,7 +798,7 @@ export function GroundApp() {
 								{reopenName} needs your permission again.
 							</span>
 							<button
-								className="rounded-md bg-muted px-2.5 py-1 font-medium hover:bg-accent"
+								className="rounded-full bg-muted px-3 py-1 font-medium hover:bg-accent"
 								onClick={reopen}
 								type="button"
 							>
@@ -915,7 +915,7 @@ export function GroundApp() {
 
 /** Icon buttons in the top bar: dim until the pointer or the keyboard is on them. */
 const BAR_BUTTON =
-	"flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:size-7";
+	"flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:size-7";
 
 /**
  * The top of the sidebar: the workspace name, which opens the workspace menu,
@@ -953,7 +953,7 @@ function SidebarHeader({
 	touch: boolean;
 }) {
 	const button = cn(
-		"flex shrink-0 items-center justify-center rounded-md text-muted-foreground/70 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground",
+		"flex shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground",
 		touch ? "size-9" : "size-7"
 	);
 	return (
@@ -961,7 +961,7 @@ function SidebarHeader({
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					className={cn(
-						"flex min-w-0 items-center gap-2 rounded-md pr-1.5 pl-1 font-medium text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[popup-open]:bg-sidebar-accent",
+						"flex min-w-0 items-center gap-2 rounded-xl pr-1.5 pl-1 font-medium text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[popup-open]:bg-sidebar-accent",
 						touch ? "h-9" : "h-7"
 					)}
 				>
@@ -1236,7 +1236,7 @@ function FirstRunRow({
 }) {
 	return (
 		<button
-			className="flex h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-muted-foreground text-sm outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:h-9 [&_svg]:size-4"
+			className="flex h-11 w-full items-center gap-2.5 rounded-2xl px-3 text-left text-muted-foreground text-sm outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:h-9 [&_svg]:size-4"
 			onClick={onClick}
 			type="button"
 		>

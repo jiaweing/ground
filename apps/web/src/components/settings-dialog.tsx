@@ -103,7 +103,7 @@ export function SettingsDialog({
 					<button
 						aria-current={section === item.value ? "page" : undefined}
 						className={cn(
-							"flex h-7 items-center rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
+							"flex h-7 items-center rounded-xl px-2 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
 							section === item.value && "bg-sidebar-accent font-medium"
 						)}
 						key={item.value}
@@ -114,12 +114,12 @@ export function SettingsDialog({
 					</button>
 				))}
 			</nav>
-			<div className="flex min-h-0 flex-1 flex-col md:my-2 md:mr-2 md:overflow-hidden md:rounded-xl md:bg-background md:shadow-sm">
+			<div className="flex min-h-0 flex-1 flex-col md:my-2 md:mr-2 md:overflow-hidden md:rounded-2xl md:bg-background md:shadow-sm">
 				<div className="flex h-12 shrink-0 items-center gap-1 pr-2 pl-5 md:h-14 md:pr-3 md:pl-8">
 					{pushed ? (
 						<button
 							aria-label="Back to settings"
-							className="-ml-3 flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:hidden"
+							className="-ml-3 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:hidden"
 							onClick={() => setPushed(false)}
 							type="button"
 						>
@@ -132,7 +132,7 @@ export function SettingsDialog({
 					</h2>
 					<DialogClose
 						aria-label="Close settings"
-						className="flex size-9 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+						className="flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 					>
 						<XIcon className="size-4" />
 					</DialogClose>
@@ -146,7 +146,7 @@ export function SettingsDialog({
 				>
 					{SECTIONS.map((item) => (
 						<button
-							className="flex h-11 shrink-0 items-center justify-between gap-3 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
+							className="flex h-11 shrink-0 items-center justify-between gap-3 rounded-2xl px-3 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
 							key={item.value}
 							onClick={() => {
 								setSection(item.value);
@@ -269,12 +269,12 @@ function ThemeRow() {
 	const { setTheme, theme } = useTheme();
 	return (
 		<Row label="Theme">
-			<div className="flex rounded-md bg-muted p-0.5">
+			<div className="flex rounded-full bg-muted p-0.5">
 				{THEMES.map((option) => (
 					<button
 						aria-pressed={theme === option.value}
 						className={cn(
-							"flex h-8 items-center gap-1.5 rounded-sm px-3 text-muted-foreground text-sm hover:text-foreground [&_svg]:size-4",
+							"flex h-8 items-center gap-1.5 rounded-full px-3 text-muted-foreground text-sm hover:text-foreground [&_svg]:size-4",
 							theme === option.value &&
 								"bg-background font-medium text-foreground"
 						)}
@@ -311,7 +311,7 @@ function SidebarRow() {
 					>
 						<span
 							className={cn(
-								"block rounded-lg p-2.5",
+								"block rounded-2xl p-2.5",
 								current === style
 									? "bg-foreground/15"
 									: "bg-foreground/5 group-hover:bg-foreground/10 group-focus-visible:bg-foreground/10"
@@ -355,7 +355,7 @@ function StylePreview({ style }: { style: SidebarStyle }) {
 	return (
 		<span
 			className={cn(
-				"flex h-[76px] w-[124px] overflow-hidden rounded-md shadow-sm",
+				"flex h-[76px] w-[124px] overflow-hidden rounded-lg shadow-sm",
 				style === "inset" ? "bg-muted" : "bg-background"
 			)}
 		>

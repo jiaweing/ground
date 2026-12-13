@@ -22,7 +22,7 @@ function SelectGroupLabel({
 }: SelectPrimitive.GroupLabel.Props) {
 	return (
 		<SelectPrimitive.GroupLabel
-			className={cn("px-2 py-1.5 text-muted-foreground text-xs", className)}
+			className={cn("px-3 py-2 text-muted-foreground text-xs", className)}
 			data-slot="select-group-label"
 			{...props}
 		/>
@@ -47,7 +47,7 @@ function SelectTrigger({
 	return (
 		<SelectPrimitive.Trigger
 			className={cn(
-				"flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md bg-muted pr-2 pl-2.5 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-accent data-placeholder:text-muted-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-3xl bg-muted pr-2.5 pl-3 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-accent data-placeholder:text-muted-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 				className
 			)}
 			data-slot="select-trigger"
@@ -87,7 +87,7 @@ function SelectContent({
 			>
 				<SelectPrimitive.Popup
 					className={cn(
-						"cn-menu-target cn-menu-translucent data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 relative z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-y-auto overflow-x-hidden overscroll-contain rounded-md bg-popover p-1 text-popover-foreground shadow-float outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
+						"cn-menu-target cn-menu-translucent data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 relative z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-y-auto overflow-x-hidden overscroll-contain rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-float outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
 						className
 					)}
 					data-slot="select-content"
@@ -108,7 +108,7 @@ function SelectItem({
 	return (
 		<SelectPrimitive.Item
 			className={cn(
-				"relative flex w-full cursor-default select-none items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-hidden data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"relative flex w-full cursor-default select-none items-center gap-2.5 rounded-2xl py-2 pr-8 pl-3 text-sm outline-hidden data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 				className
 			)}
 			data-slot="select-item"
@@ -119,7 +119,7 @@ function SelectItem({
 			</SelectPrimitive.ItemText>
 			<SelectPrimitive.ItemIndicator
 				render={
-					<span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
+					<span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center" />
 				}
 			>
 				<CheckIcon />
@@ -134,7 +134,7 @@ function SelectSeparator({
 }: SelectPrimitive.Separator.Props) {
 	return (
 		<SelectPrimitive.Separator
-			className={cn("-mx-1 my-1 h-px bg-border", className)}
+			className={cn("-mx-1.5 my-1.5 h-px bg-border", className)}
 			data-slot="select-separator"
 			{...props}
 		/>

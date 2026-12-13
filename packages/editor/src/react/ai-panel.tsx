@@ -390,7 +390,7 @@ export function AIPanel({ action, ai, onClose, target }: AIPanelProps) {
 	return createPortal(
 		<div
 			aria-label="AI writing"
-			className="fade-in-0 slide-in-from-top-1 fixed z-50 flex animate-in flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-float duration-150"
+			className="fade-in-0 slide-in-from-top-1 fixed z-50 flex animate-in flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-float duration-150"
 			data-slot="ai-panel"
 			role="dialog"
 			style={style}
@@ -447,7 +447,7 @@ function PromptStep({
 	const optionId = (index: number) => `${listId}-${index}`;
 	return (
 		<>
-			<div className="flex items-center gap-2 px-3 pt-2 pb-1">
+			<div className="flex items-center gap-2 px-4 pt-2.5 pb-1">
 				<SparklesIcon className="size-4 shrink-0 text-muted-foreground" />
 				<input
 					aria-activedescendant={
@@ -490,7 +490,7 @@ function PromptStep({
 			</div>
 			<div
 				aria-label="AI actions"
-				className="overflow-y-auto overscroll-contain p-1"
+				className="overflow-y-auto overscroll-contain p-1.5"
 				id={listId}
 				role="listbox"
 			>
@@ -500,7 +500,7 @@ function PromptStep({
 					<div
 						aria-selected={index === activeIndex}
 						className={cn(
-							"flex h-8 cursor-default select-none items-center rounded-md px-2 text-sm",
+							"flex h-8 cursor-default select-none items-center rounded-2xl px-2.5 text-sm",
 							index === activeIndex && "bg-accent text-accent-foreground"
 						)}
 						id={optionId(index)}
@@ -567,17 +567,17 @@ function ResultStep({
 				) : null}
 			</div>
 			{phase === "writing" ? (
-				<div className="flex justify-end px-2 pb-2">
+				<div className="flex justify-end px-2.5 pb-2.5">
 					<Button onClick={onStop} size="sm" variant="ghost">
 						<SquareIcon className="fill-current" />
 						Stop
 					</Button>
 				</div>
 			) : (
-				<div className="flex flex-col gap-2 px-2 pb-2">
+				<div className="flex flex-col gap-2 px-2.5 pb-2.5">
 					{phase === "done" ? (
 						<form
-							className="flex items-center gap-2 rounded-md bg-foreground/5 pr-1 pl-3"
+							className="flex items-center gap-2 rounded-3xl bg-foreground/5 pr-1 pl-3"
 							onSubmit={(event) => {
 								event.preventDefault();
 								if (change.trim()) {

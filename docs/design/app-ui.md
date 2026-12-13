@@ -37,7 +37,7 @@ Weights stop at medium: 400 for text, 500 for titles, headings, labels and bold 
 | Sidebar rows, menus, palette, settings | 14 / 20 | 400, active 500 |
 | Section labels, hints, shortcuts | 12 / 16 | 500, `text-muted-foreground` |
 
-The shadcn style is `base-lyra` (square corners, 12 px menu text). That is too tight for a writing app. Ground is the only consumer of `packages/ui`, so change the base components once rather than overriding at each call site: `rounded-md` on buttons, inputs, menu items and popovers, `rounded-lg` on dialogs, and `text-sm` for menu items and inputs.
+The shadcn style is `base-luma`: soft, round shapes and roomy controls. Ground keeps its own colours, Geist and the no-borders rule, and takes Luma's shapes and sizes. `packages/ui` is the only place they are set: buttons and icon buttons are pills (`rounded-4xl`, 36 px tall), inputs and dropdowns `rounded-3xl` at 36 px, text areas `rounded-2xl`, menus and popovers `rounded-3xl` with 6 px padding, menu and list rows `rounded-2xl`, dialogs, sheets and the command palette `rounded-4xl` (26 px), cards `rounded-4xl`. App screens follow the same scale: row hovers `rounded-xl` or `rounded-2xl`, icon-only buttons `rounded-full`, filled panels `rounded-2xl`, a card inset in a dialog `rounded-2xl` so its corner sits concentric with the dialog's.
 
 ## Tokens
 
@@ -116,8 +116,8 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 ## Sidebar
 
 - **Width** 248 px, drag the edge to resize between 200 and 400 px, remembered per device. The drag handle is the last 6 px of the sidebar and takes `--foreground` at 10% on hover and while dragging.
-- **Hide.** `Ctrl+\` hides it, and so does "Hide sidebar" in the workspace menu. Hidden, the page takes the full width, a 28 px "Show sidebar" button sits first in the top bar, and moving the pointer to the left edge slides the sidebar in over the page as a floating card (8 px gap, `rounded-xl`, `shadow-md`, 150 ms); it slides away when the pointer leaves. The card keeps the drag edge, so it resizes the same way and stays open while dragging. Hidden or shown is remembered per device.
-- **Rows** 28 px tall, `gap-2`, `rounded-md`, 14 px text in `--muted-foreground`. Text only: no default page or folder icon; the page emoji shows before the title only when one is set. Hover: `--sidebar-accent` and `--foreground` text. Current page: `--sidebar-accent`, `--foreground` text, weight 500.
+- **Hide.** `Ctrl+\` hides it, and so does "Hide sidebar" in the workspace menu. Hidden, the page takes the full width, a 28 px "Show sidebar" button sits first in the top bar, and moving the pointer to the left edge slides the sidebar in over the page as a floating card (8 px gap, `rounded-2xl`, `shadow-md`, 150 ms); it slides away when the pointer leaves. The card keeps the drag edge, so it resizes the same way and stays open while dragging. Hidden or shown is remembered per device.
+- **Rows** 28 px tall, `gap-2`, `rounded-xl`, 14 px text in `--muted-foreground`. Text only: no default page or folder icon; the page emoji shows before the title only when one is set. Hover: `--sidebar-accent` and `--foreground` text. Current page: `--sidebar-accent`, `--foreground` text, weight 500.
 - **Header**, one 44 px line and the only fixed part of the sidebar: the workspace button (the mark at 20 px, the name in 14 px weight 500, a 14 px chevron) and, at the right, two 28 px icon buttons, Search and New page, with the shortcut in the tooltip. There are no labelled Search, Settings or New page rows.
 - **Workspace menu**, 224 px, opened by the workspace button: Settings (`Ctrl ,`), Open a Markdown folder (where the browser can), Import Markdown, Export workspace, Help and docs, Source code on GitHub (with the GitHub mark), and Hide sidebar (`Ctrl \`, desktop only). Trash and Import from Notion join it once each works. Help and docs opens the docs site (docs-ground.amajor.ai) and Source code on GitHub opens the repository, each in a new tab, or in the default browser from the desktop app; the docs link back with "Open the app" in their sidebar.
 - **Favorites** section shows only when at least one page is starred. Starring is from the page top bar or the row menu.
@@ -127,8 +127,8 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - **No bottom block.** Nothing is pinned to the foot of the sidebar; folder, import, export and Trash live in the workspace menu.
 - **Style**, picked in Settings > General (desktop only; phones always use the drawer):
   - **Standard.** One surface: the sidebar and the page both sit on `--background`, with no line and no fill between them.
-  - **Inset.** The whole window is `--sidebar`; the page column floats 8 px from the top, right and bottom as a `rounded-xl` card on `--background` with `shadow-sm` and no ring.
-  - **Floating.** The window is `--background`; the sidebar floats 8 px from the top, left and bottom as a `rounded-xl` card on `--sidebar` with `shadow-float` and no ring.
+  - **Inset.** The whole window is `--sidebar`; the page column floats 8 px from the top, right and bottom as a `rounded-2xl` card on `--background` with `shadow-sm` and no ring.
+  - **Floating.** The window is `--background`; the sidebar floats 8 px from the top, left and bottom as a `rounded-2xl` card on `--sidebar` with `shadow-float` and no ring.
 - **Trash** opens from the workspace menu as a popover under the workspace button, 360 px wide, 420 px max height: a filter input, then rows of title, parent path in 12 px muted, and two icon buttons: restore and delete forever. Delete forever asks once in a small confirm dialog. Empty trash shows one muted line: "Trash is empty". Moving a page to trash shows one message, "Moved to trash", with an Undo button that puts the page back where it was.
 
 ## Top bar
@@ -162,22 +162,22 @@ No system title bar: the window is one surface. The top bar, the sidebar header 
 - **Leaving a block.** Quote, callout and toggle hold more than one line, so they need a way out: Enter on an empty last line leaves the block and makes a plain paragraph below it. Backspace at the start of an empty first line turns the block back into a paragraph. Enter on an empty list or to-do item does the same (outdent first when nested). Markdown shortcuts work inside them (a code fence typed in a toggle makes a code block).
 - **Toggle.** 20 px chevron rotates 90 degrees in 100 ms.
 - **Quote.** 3 px left bar in `--foreground`, 14 px left padding, 18 px text.
-- **Callout.** `--muted` fill (or a `--page-*-bg` the user picks), `rounded-md`, 16 px padding, emoji at 20 px.
-- **Code.** Geist Mono 14 / 1.55, `--muted` fill, `rounded-md`, 16 px padding, language picker top left in 12 px muted, copy button top right on hover.
+- **Callout.** `--muted` fill (or a `--page-*-bg` the user picks), `rounded-2xl`, 16 px padding, emoji at 20 px.
+- **Code.** Geist Mono 14 / 1.55, `--muted` fill, `rounded-2xl`, 16 px padding, language picker top left in 12 px muted, copy button top right on hover.
 - **Inline.** Links underline with `decoration-muted-foreground/40 underline-offset-2`, hover to full colour. Inline code: Geist Mono 0.875em, `--muted` fill, `--page-red` text, 4 px x padding, `rounded-sm`.
 - **Floating toolbar** on text selection: one row, 32 px buttons, `--popover` with `shadow-md`: turn into, bold, italic, underline, strike, code, link, colour, comment only when comments exist.
 
 ## Slash menu
 
-- Opens on `/` at the cursor, 320 px wide, max 360 px tall, scrolls, `--popover`, `shadow-md`, `rounded-lg`, 4 px padding.
-- Rows 32 px: a 20 px icon tile (`--muted` fill, `rounded-sm`), label 14 px, Markdown shortcut right-aligned in 12 px muted (`#`, `##`, `-`, `1.`, `[]`, `>`, ```` ``` ````, `---`). No descriptions.
+- Opens on `/` at the cursor, 320 px wide, max 360 px tall, scrolls, `--popover`, `shadow-md`, `rounded-3xl`, 6 px padding.
+- Rows 32 px, `rounded-2xl`: a 20 px icon tile (`--muted` fill, `rounded-md`), label 14 px, Markdown shortcut right-aligned in 12 px muted (`#`, `##`, `-`, `1.`, `[]`, `>`, ```` ``` ````, `---`). No descriptions.
 - Groups, each with a 12 px muted header: Basic (text, headings 1 to 3, bulleted, numbered, to-do, toggle, quote, callout, divider, code), Media (image, file), Pages (page, link to page), AI (see AI writing; only once a chat model answers), and a Database group once that milestone lands.
 - Typing filters by label and alias (`h1`, `todo`, `ul`). The first match is active. Arrow keys move, Enter inserts and removes the typed text, Esc closes and keeps it. Two typed characters with no match close the menu.
 - Build on Plate's slash and inline combobox plugins; style the items to this spec.
 
 ## Command palette
 
-- `Ctrl K` (Cmd K on macOS) and the Search button in the sidebar header. Dialog 640 px wide, 12vh from the top, max 480 px tall, `rounded-lg`, `shadow-md`, the page dims under `--foreground` at 20% (dark 50%), no blur.
+- `Ctrl K` (Cmd K on macOS) and the Search button in the sidebar header. Dialog 640 px wide, 12vh from the top, max 480 px tall, `rounded-4xl`, `shadow-md`, the page dims under `--foreground` at 20% (dark 50%), no blur.
 - Input 48 px, 16 px text, no border; the list starts directly under it on the same fill.
 - With no query: Recent pages (last 8, icon, title, parent path in 12 px muted) and Actions.
 - With a query: Pages (title matches), then Content (full-text matches with one line of context and the match in a `--page-yellow-bg` fill), then By meaning (once a search model is in use: pages close in meaning to the query, each with its title and the matching passage on one line), then Actions. Pages and Content update per keystroke from the local index, no debounce over 50 ms. By meaning waits for 3 characters and a 120 ms pause, and leaves out pages already listed above it.
@@ -187,7 +187,7 @@ No system title bar: the window is one surface. The top bar, the sidebar header 
 
 ## Settings dialog
 
-- Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-lg`, laid out like the Inset sidebar: the whole dialog is `--sidebar`, the left nav (220 px, 28 px rows like the sidebar) sits on it with no fill of its own, and the right pane is an inset `--background` card (8 px from the top, right and bottom edges, `rounded-xl`, `shadow-sm`, no ring), 32 px padding, content max 560 px.
+- Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-4xl`, laid out like the Inset sidebar: the whole dialog is `--sidebar`, the left nav (220 px, 28 px rows like the sidebar) sits on it with no fill of its own, and the right pane is an inset `--background` card (8 px from the top, right and bottom edges, `rounded-2xl`, `shadow-sm`, no ring), 32 px padding, content max 560 px.
 - Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only; Source code, a GitHub button to the repository), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
 - Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 500.
 - Changes save on change, no Save button. Destructive actions (remove device, reset index) use a confirm dialog with the `--destructive` button.
@@ -198,7 +198,7 @@ No system title bar: the window is one surface. The top bar, the sidebar header 
 No sample pages and no fake content. When the workspace has no pages, the main area shows one centered block, 280 px wide:
 
 - The Ground mark at 32 px, in `--foreground`. No heading.
-- Action rows, 36 px tall (phone 44), no fill at rest, `rounded-md`, a 16 px icon and the label in 14 px `--muted-foreground`; hover takes `--accent` and `--foreground`: New page, Open a Markdown folder (desktop and browsers that can open folders), Import Markdown, and Import from Notion once import works.
+- Action rows, 36 px tall (phone 44), no fill at rest, `rounded-2xl`, a 16 px icon and the label in 14 px `--muted-foreground`; hover takes `--accent` and `--foreground`: New page, Open a Markdown folder (desktop and browsers that can open folders), Import Markdown, and Import from Notion once import works.
 - One 13 px line in `--muted-foreground` 70% with the real folder path, for example "Saved as Markdown in D:\Notes\Ground". Clicking the path opens the folder.
 
 The sidebar shows its header and one muted 13 px line, "No pages yet". Creating the first page replaces the block and focuses the title.
@@ -241,7 +241,7 @@ Every drawer and sheet floats as a card. The first one adds `Drawer` and `Sheet`
 
 - **Gap** `--drawer-gap`: 8 px from each edge it touches on phones, 12 px from `md`, plus the safe areas (`env(safe-area-inset-*)`). A bottom drawer clears the left, right and bottom edges; a side drawer clears the top, bottom and its own edge. No sideways scroll.
 - **Height**: bottom drawers and bottom sheets on phones stop at half the screen, `--bottom-drawer-max-height: 50dvh`. Side sheets and side panels, left or right, are never capped: they run full height on their own side (top to bottom, minus the gap). In both, the header or handle and any action buttons stay pinned and only the body scrolls (`overflow-y: auto`, `overscroll-behavior: contain`), so the page behind never moves.
-- **Corners** `--drawer-radius` (`rounded-lg`) on all four.
+- **Corners** `--drawer-radius` (`rounded-4xl`, 26 px) on all four.
 - **Surface** `--popover` and `shadow-float`, no ring, like menus.
 
 ## Sync
@@ -251,12 +251,12 @@ Sync is device to device over iroh (`packages/sync`): no account, no server that
 **Settings > Sync** has three groups, top to bottom.
 
 - **This device.** One row: "Device name", a text input (max 64 characters), saved on blur or Enter. Under it, one 13 px muted line from `relay`: "Reachable from any network" when a relay is set, "Reachable on this network only" when it is null.
-- **Paired devices.** One row per device, 48 px, `--muted` fill, `rounded-md`, 8 px apart: a `MonitorSmartphone` icon (16 px, muted), the name in 14 px weight 500, and under it 12 px muted text: a 6 px `--brand` dot and "Online", or "Last seen 2 hours ago", or "Not seen yet" when `lastSeen` is null. A ghost "Remove" button sits at the right, on hover on desktop and always on touch. With no devices the list is one muted line: "No paired devices".
+- **Paired devices.** One row per device, 48 px, `--muted` fill, `rounded-2xl`, 8 px apart: a `MonitorSmartphone` icon (16 px, muted), the name in 14 px weight 500, and under it 12 px muted text: a 6 px `--brand` dot and "Online", or "Last seen 2 hours ago", or "Not seen yet" when `lastSeen` is null. A ghost "Remove" button sits at the right, on hover on desktop and always on touch. With no devices the list is one muted line: "No paired devices".
 - **Pair a device.** Two buttons side by side: "Show a code" (primary) and "Enter a code" (secondary). Both open the pairing dialog.
 
 Remove asks first: title "Remove {name}?", body "It stops syncing with this device. Notes already on it stay there.", buttons Cancel and Remove (`--destructive`). The other device drops this one too, at once when online or when it next connects.
 
-**Pairing dialog.** 440 px wide, `rounded-lg`; a floating bottom sheet on phones. One step on screen at a time, driven by `PairingView.state`. Closing the dialog or pressing Cancel calls `cancelPairing`.
+**Pairing dialog.** 440 px wide, `rounded-4xl`; a floating bottom sheet on phones. One step on screen at a time, driven by `PairingView.state`. Closing the dialog or pressing Cancel calls `cancelPairing`.
 
 ```
 Show a code                      Enter a code                    Both devices
@@ -274,7 +274,7 @@ Show a code                      Enter a code                    Both devices
 | State | What shows |
 |---|---|
 | `starting` | The dialog opens at once with the code area empty; a spinner shows only if it takes over 150 ms. |
-| `code` | The code in 28 px Geist weight 500, `tabular-nums`, letter spacing 0.06em, as two groups of five (`7KQ2M-X9D4R`), with a Copy button. Left of it the QR code at 148 px on a white `rounded-md` tile in both themes (a QR must stay dark on white). One 13 px muted line: "Open Settings > Sync on your other device and choose Enter a code." Then "Expires in 9:41", counting down from 10 minutes. The QR shows only in builds where another Ground build can scan it; until then the tile is left out and the code is centred. |
+| `code` | The code in 28 px Geist weight 500, `tabular-nums`, letter spacing 0.06em, as two groups of five (`7KQ2M-X9D4R`), with a Copy button. Left of it the QR code at 148 px on a white `rounded-xl` tile in both themes (a QR must stay dark on white). One 13 px muted line: "Open Settings > Sync on your other device and choose Enter a code." Then "Expires in 9:41", counting down from 10 minutes. The QR shows only in builds where another Ground build can scan it; until then the tile is left out and the code is centred. |
 | Enter a code | One input, 44 px tall, 18 px text, autofocus. It upper-cases as you type, adds the dash after five characters, and accepts a pasted code or QR payload. Connect is enabled when the code is complete. On devices with a camera, once scanning is built, a "Scan QR code" ghost button sits under the input. |
 | `connecting` | The input is locked, Connect shows a spinner and reads "Connecting". Cancel stays. |
 | `confirm` | Both screens show the same six digits in 40 px weight 500, `tabular-nums`, as two groups of three, with "Pairing with {peerName}" and "Expires in 1:48" (2 minutes). Buttons: Cancel and "They match" (primary). After this side confirms, the buttons give way to one muted line: "Waiting for {peerName}". If the other side confirmed first, a muted line above the buttons says "{peerName} confirmed". |
@@ -340,10 +340,10 @@ Shows from the start with the model on this device; with another provider, only 
 - **Open** with `Ctrl J` (Cmd J), the "Ask AI" palette action, or a `Sparkles` icon button in the top bar, left of the sync dot.
 - **Desktop.** A right panel, 400 px, full height, `--sidebar` fill, no border; the page column narrows to make room and keeps its 720 px text column while the window allows. Under 1100 px window width and on phones it is a floating right side sheet (see Drawers and sheets), so it is never capped at half height.
 - **Header** 44 px: "Ask AI", then icon buttons for new chat, past chats (a menu of the last 20, titled by first question) and close.
-- **Messages.** Your question: `--muted` fill, `rounded-lg`, 8 x 12 px padding, right aligned, max 85% width. The answer: plain text on the panel fill, 14 / 22, no bubble, Markdown rendered with the editor's block styles at 14 px. Text streams in as it arrives, with no typing dots and no entrance animation.
+- **Messages.** Your question: `--muted` fill, `rounded-3xl`, 8 x 16 px padding, right aligned, max 85% width. The answer: plain text on the panel fill, 14 / 22, no bubble, Markdown rendered with the editor's block styles at 14 px. Text streams in as it arrives, with no typing dots and no entrance animation.
 - **Citations.** Each claim from the notes ends with a numbered chip (`1`, 12 px, `--muted` fill, `rounded-sm`, 16 px tall). Under the answer, "Sources" in 12 px muted, then one 28 px row per source: page icon, page title, and the cited line truncated in muted text. Click a chip or a row to open the page, scroll to the block and hold `--selection` on it for 1 s.
 - **Answer actions**, on hover under the answer (always on touch): Copy, Insert into page (adds the answer as blocks at the cursor), Retry.
-- **Composer**, pinned to the bottom: a text area that grows from 1 to 6 lines, `--muted` fill, `rounded-lg`, no border, placeholder "Ask about your notes". Left under it a scope chip that toggles "All pages" and "This page". Right a 28 px primary send button; while an answer streams it becomes Stop. Enter sends, Shift Enter adds a line.
+- **Composer**, pinned to the bottom: a text area that grows from 1 to 6 lines, `--muted` fill, `rounded-3xl`, no border, placeholder "Ask about your notes". Left under it a scope chip that toggles "All pages" and "This page". Right a 28 px primary send button; while an answer streams it becomes Stop. Enter sends, Shift Enter adds a line.
 - **Errors** show in the thread as one line in `--destructive` with the provider's message and a Try again button, the same label as in AI writing. No toast.
 
 ## AI writing
@@ -352,7 +352,7 @@ Writes and edits text in the page with the chat model. Like AI chat, nothing sho
 
 - **Write.** The slash menu's AI group: Ask AI (opens the prompt), Continue writing, Summarize page, Find action items (as to-dos), Brainstorm ideas. The model gets the page with a cursor mark where the text goes.
 - **Edit.** Selecting text shows an "Ask AI" pill (36 px, `rounded-full`, `--popover`, `shadow-float`): above the selection with a mouse, below it on touch so it clears the system menu. It opens the prompt with Improve writing, Fix spelling and grammar, Make shorter, Make longer, Simplify, Translate.
-- **Panel.** Under the block or selection, 400 to 560 px wide, `rounded-xl`, `--popover`, `shadow-float`; on phones it spans the width just above the keyboard. Prompt step: a text field ("Tell AI what to write" or "Tell AI how to change it") over the action list; typed text adds an "Ask: …" row first. Arrow keys move, Enter runs.
+- **Panel.** Under the block or selection, 400 to 560 px wide, `rounded-3xl`, `--popover`, `shadow-float`; on phones it spans the width just above the keyboard. Prompt step: a text field ("Tell AI what to write" or "Tell AI how to change it") over the action list; typed text adds an "Ask: …" row first. Arrow keys move, Enter runs.
 - **Result.** The text streams into the panel with headings, bullets and to-dos shown plainly, and a Stop button. When done: "Ask for changes" field (each change keeps the earlier rounds), Insert (or Insert below), Replace selection for edits, Try again and Discard. Inserting is one undo step. Esc closes.
 - **Errors** show in the panel as one `--destructive` line with the provider's message, plus Try again.
 
@@ -360,12 +360,12 @@ Writes and edits text in the page with the chat model. Like AI chat, nothing sho
 
 A database is a page whose rows are pages. It uses the page header (cover, icon, title) and then a view bar.
 
-- **View bar** 36 px, under the title. Left: one tab per view (type icon 16 px, name 14 px; the active tab has `--accent` fill, `rounded-md`, weight 500), then `+` to add a view (table, board, list, calendar). Right: Filter, Sort, a search icon that opens an inline 200 px input, `...` (rename, duplicate, delete view, properties), and a small primary "New" button.
+- **View bar** 36 px, under the title. Left: one tab per view (type icon 16 px, name 14 px; the active tab has `--accent` fill, `rounded-xl`, weight 500), then `+` to add a view (table, board, list, calendar). Right: Filter, Sort, a search icon that opens an inline 200 px input, `...` (rename, duplicate, delete view, properties), and a small primary "New" button.
 - **Filters and sorts** open as 320 px popovers. Each rule is one row: property, condition, value, remove. When set, they show under the view bar as 28 px chips on `--muted` ("Status is Doing"); click a chip to edit it.
 - **Table.** Header row 32 px: property type icon and name in 13 px muted. Rows 36 px, 8 px cell padding, text truncates. No rules: the header row is a `--muted` fill and every other row is `--muted` at 50%. Row hover: `--muted`. The title cell shows an "Open" button on hover. Drag a header edge to resize (min 120 px); drag a header to reorder. A `+` after the last header adds a property. The last row is "+ New" in muted text. Under it, the row count in 12 px muted.
-- **Board.** Grouped by a select or status property. Columns 272 px wide, 8 px apart, each a `--muted` fill `rounded-lg` panel with 8 px padding. Column header: the option chip and a count. Cards: `--background` fill, `rounded-md`, 8 x 12 px padding, title 14 px weight 500, up to three properties under it in 12 px. No card shadow and no card border: the fill change carries it. Drag cards between and within columns with the `--drop-line`. "+ New" at the foot of each column.
+- **Board.** Grouped by a select or status property. Columns 272 px wide, 8 px apart, each a `--muted` fill `rounded-2xl` panel with 8 px padding. Column header: the option chip and a count. Cards: `--background` fill, `rounded-xl`, 8 x 12 px padding, title 14 px weight 500, up to three properties under it in 12 px. No card shadow and no card border: the fill change carries it. Drag cards between and within columns with the `--drop-line`. "+ New" at the foot of each column.
 - **List.** Rows 36 px: page icon, title, then up to three properties right aligned in 13 px muted. Hover `--muted` at 50%.
-- **Calendar.** By a date property. Header: month and year in 16 px weight 500, then previous, next and Today buttons. A seven column month grid with no lines: each day is a `--muted` 50% tile, `rounded-md`, 2 px apart, at least 112 px tall, day number 12 px in the top right; today's number sits in a 20 px `--brand` circle. Rows show as 24 px `--muted` chips that truncate; more than three in a day become "+2 more", which opens a popover list. Drag a chip to another day to change its date. Click an empty day to add a row on that date.
+- **Calendar.** By a date property. Header: month and year in 16 px weight 500, then previous, next and Today buttons. A seven column month grid with no lines: each day is a `--muted` 50% tile, `rounded-xl`, 2 px apart, at least 112 px tall, day number 12 px in the top right; today's number sits in a 20 px `--brand` circle. Rows show as 24 px `--muted` chips that truncate; more than three in a day become "+2 more", which opens a popover list. Drag a chip to another day to change its date. Click an empty day to add a row on that date.
 - **Property values.** Select, multi-select and status are chips: `--page-*-bg` fill, `--page-*` text, `rounded-sm`, 20 px tall, 12 px text, 6 px side padding; status adds a 6 px dot. Checkbox is the to-do checkbox. Dates read "12 Dec 2026". URLs are links. A relation is a chip with the page icon and title on `--muted`. Empty cells stay empty: no "Empty" text.
 - **Editing a cell.** Click to edit in place. Select types open a 240 px popover: a filter input, the options, and "Create {typed text}" as the last row.
 - **Opening a row.** Click the title or "Open": on desktop the row page opens in a 560 px floating right side sheet with a button to open it full page; on phones it opens full page. A row page lists its properties above the body: 32 px rows, a 160 px muted label with the type icon, the value editable in place.

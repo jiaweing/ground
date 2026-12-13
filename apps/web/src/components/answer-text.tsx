@@ -184,7 +184,7 @@ export function AnswerText({
 			case "code":
 				return (
 					<pre
-						className="m-0 overflow-x-auto rounded-md bg-muted p-3 font-mono text-[13px] leading-5"
+						className="m-0 overflow-x-auto rounded-2xl bg-muted p-3 font-mono text-[13px] leading-5"
 						key={key}
 					>
 						{block.text}

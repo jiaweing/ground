@@ -131,7 +131,7 @@ export function ImportDialog({
 				<h2 className="m-0 font-medium text-base">Import Markdown</h2>
 				<DialogClose
 					aria-label="Close import"
-					className="flex size-9 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+					className="flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 				>
 					<XIcon className="size-4" />
 				</DialogClose>
@@ -251,7 +251,7 @@ export function ImportDialog({
 						) : null}
 						<div className="flex justify-end">
 							<button
-								className="h-9 rounded-md bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90"
+								className="h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90"
 								onClick={() => {
 									onOpenChange(false);
 									onImported(step.result.first);
@@ -288,7 +288,7 @@ export function SourceRow({
 	return (
 		<button
 			className={cn(
-				"flex h-16 w-full items-center gap-3 rounded-md bg-muted px-4 text-left hover:bg-accent [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+				"flex h-16 w-full items-center gap-3 rounded-2xl bg-muted px-4 text-left hover:bg-accent [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
 				className
 			)}
 			type="button"

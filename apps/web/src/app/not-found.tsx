@@ -26,7 +26,7 @@ export default function NotFound() {
 					</p>
 				</div>
 				<Link
-					className="flex h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-muted-foreground text-sm outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:h-9 [&_svg]:size-4"
+					className="flex h-11 w-full items-center gap-2.5 rounded-2xl px-3 text-left text-muted-foreground text-sm outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:h-9 [&_svg]:size-4"
 					href="/"
 				>
 					<ArrowLeftIcon />
