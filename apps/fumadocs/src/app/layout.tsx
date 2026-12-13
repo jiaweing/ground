@@ -1,5 +1,5 @@
 import { RootProvider } from "fumadocs-ui/provider/next";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import "./global.css";
 import { Geist } from "next/font/google";
@@ -29,6 +29,12 @@ export const metadata: Metadata = {
 		card: "summary_large_image",
 		images: ["/og/docs/image.png"],
 	},
+};
+
+// On Android the page shrinks above the keyboard, so a bottom drawer with a
+// search box stays in view while typing.
+export const viewport: Viewport = {
+	interactiveWidget: "resizes-content",
 };
 
 export default function Layout({ children }: LayoutProps<"/">) {

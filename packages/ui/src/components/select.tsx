@@ -1,10 +1,32 @@
 "use client";
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { createContext, type RefObject, useContext, useRef } from "react";
 
-const Select = SelectPrimitive.Root;
+type SelectActions = RefObject<SelectPrimitive.Root.Actions | null>;
+
+/** The nearest select, so its drawer can close it on a swipe. */
+const SelectActionsContext = createContext<SelectActions | null>(null);
+
+/**
+ * A list to pick from: below its trigger on desktop and iPad, a bottom drawer
+ * on phones (docs/design/app-ui.md, Drawers and sheets).
+ */
+function Select<Value, Multiple extends boolean | undefined = false>({
+	actionsRef,
+	...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+	const own = useRef<SelectPrimitive.Root.Actions | null>(null);
+	const actions = actionsRef ?? own;
+	return (
+		<SelectActionsContext.Provider value={actions}>
+			<SelectPrimitive.Root actionsRef={actions} {...props} />
+		</SelectActionsContext.Provider>
+	);
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
 	return (
@@ -69,19 +91,24 @@ function SelectContent({
 	children,
 	side = "bottom",
 	sideOffset = 4,
+	ref,
 	...props
 }: SelectPrimitive.Popup.Props &
 	Pick<
 		SelectPrimitive.Positioner.Props,
 		"align" | "alignItemWithTrigger" | "alignOffset" | "side" | "sideOffset"
 	>) {
+	const actions = useContext(SelectActionsContext);
+	const panel = usePhoneDrawer(() => actions?.current?.close(), ref);
 	return (
 		<SelectPrimitive.Portal>
+			<SelectPrimitive.Backdrop data-phone-drawer="backdrop" />
 			<SelectPrimitive.Positioner
 				align={align}
 				alignItemWithTrigger={alignItemWithTrigger}
 				alignOffset={alignOffset}
 				className="isolate z-50 outline-none"
+				data-phone-drawer="pin"
 				side={side}
 				sideOffset={sideOffset}
 			>
@@ -90,7 +117,9 @@ function SelectContent({
 						"cn-menu-target cn-menu-translucent data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 relative z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-y-auto overflow-x-hidden overscroll-contain rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-float outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
 						className
 					)}
+					data-phone-drawer="panel"
 					data-slot="select-content"
+					ref={panel}
 					{...props}
 				>
 					<SelectPrimitive.List>{children}</SelectPrimitive.List>

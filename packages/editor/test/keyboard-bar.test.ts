@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { keyboardInset } from "@ground/ui/lib/keyboard";
 import { KEYS, type Path, type TElement, type Value } from "platejs";
 import { createPlateEditor, type PlateEditor } from "platejs/react";
 import { addBlockBelow } from "../src/react/block-gutter";
 import { plugins } from "../src/react/ground-editor";
-import { keyboardInset } from "../src/react/keyboard-bar";
 
 // The phone's editing bar: docs/design/app-ui.md, Phone.
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import type { CancelComboboxInputCause } from "@platejs/combobox";
 import {
@@ -104,12 +105,15 @@ export const SlashMenuContext = createContext<SlashMenuSource>({
 	run: () => undefined,
 });
 
-const PHONE = 640;
 const GAP = 4;
 const MENU_WIDTH = 320;
 const MENU_MAX_HEIGHT = 360;
 
-/** Fixed position for a popup under (or above) an anchor, kept on screen. */
+/**
+ * Fixed position for a popup under (or above) an anchor, kept on screen. On
+ * phones the popup carries `data-phone-drawer`, and CSS pins it as a bottom
+ * drawer instead.
+ */
 export function usePopupPosition(
 	anchor: React.RefObject<HTMLElement | null>,
 	maxHeight: number
@@ -124,19 +128,14 @@ export function usePopupPosition(
 			const viewport = window.visualViewport;
 			const height = viewport?.height ?? window.innerHeight;
 			const width = window.innerWidth;
-			const phone = width < PHONE;
 			const below = height - rect.bottom - GAP * 2;
 			const above = rect.top - GAP * 2;
-			const cap = phone ? Math.min(maxHeight, height / 2) : maxHeight;
-			const showAbove = below < Math.min(cap, 200) && above > below;
-			const room = Math.min(cap, showAbove ? above : below);
-			const left = phone
-				? 8
-				: Math.max(8, Math.min(rect.left, width - MENU_WIDTH - 8));
+			const showAbove = below < Math.min(maxHeight, 200) && above > below;
+			const room = Math.min(maxHeight, showAbove ? above : below);
 			setStyle({
-				left,
+				left: Math.max(8, Math.min(rect.left, width - MENU_WIDTH - 8)),
 				maxHeight: Math.max(room, 120),
-				width: phone ? width - 16 : MENU_WIDTH,
+				width: MENU_WIDTH,
 				...(showAbove
 					? { bottom: height - rect.top + GAP }
 					: { top: rect.bottom + GAP }),
@@ -331,7 +330,10 @@ export function SlashInputElement(props: PlateElementProps) {
 					value={query}
 				/>
 				{ordered.length > 0 ? (
-					<MenuPopup anchor={anchorRef}>
+					<MenuPopup
+						anchor={anchorRef}
+						onClose={() => cancelInput("manual", true)}
+					>
 						<div
 							aria-label="Blocks"
 							id={listId}
@@ -367,21 +369,27 @@ export function SlashInputElement(props: PlateElementProps) {
 	);
 }
 
+/** The block list: under the `/` on desktop, a bottom drawer above the keyboard on phones. */
 function MenuPopup({
 	anchor,
 	children,
+	onClose,
 }: {
 	anchor: React.RefObject<HTMLElement | null>;
 	children: ReactNode;
+	onClose: () => void;
 }) {
 	const style = usePopupPosition(anchor, MENU_MAX_HEIGHT);
+	const drawer = usePhoneDrawer<HTMLDivElement>(onClose);
 	if (!style) {
 		return null;
 	}
 	return createPortal(
 		<div
 			className="fade-in-0 slide-in-from-top-1 fixed z-50 animate-in overflow-y-auto overscroll-contain rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-float duration-150"
+			data-phone-drawer="pin panel"
 			data-slot="slash-menu"
+			ref={drawer}
 			style={style}
 		>
 			{children}

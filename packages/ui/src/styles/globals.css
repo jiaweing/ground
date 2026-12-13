@@ -61,8 +61,8 @@
 	--page-pink: oklch(0.58 0.17 350);
 	--page-pink-bg: oklch(0.95 0.03 350);
 	/* Drawers and sheets (docs/design/app-ui.md): one gap from the edges and
-	   one corner radius. Bottom drawers stop at half the screen; side drawers
-	   run full height on their side. */
+	   one corner radius. Bottom drawers stop at half the screen; the side
+	   drawer of a tablet-width window runs full height on its side. */
 	--drawer-gap: 8px;
 	--drawer-radius: var(--radius-4xl);
 	--bottom-drawer-max-height: 50dvh;
@@ -75,6 +75,121 @@
 @media (min-width: 768px) {
 	:root {
 		--drawer-gap: 12px;
+	}
+}
+
+/*
+ * Phones (docs/design/app-ui.md, Drawers and sheets): every popover, menu,
+ * dialog and sheet opens as a bottom drawer. The shared components mark their
+ * parts with `data-phone-drawer`: `pin` holds the drawer at the bottom, one
+ * gap from the sides and above the keyboard; `panel` is the drawer itself, at
+ * most half the screen with its content scrolling inside; `backdrop` is the
+ * scrim behind a popover or menu. Outside the layers, and important where a
+ * popover's inline place beside its trigger has to give way.
+ */
+[data-phone-drawer="backdrop"] {
+	display: none;
+}
+
+@media (max-width: 767px) {
+	[data-phone-drawer~="pin"] {
+		position: fixed !important;
+		top: auto !important;
+		right: calc(var(--drawer-gap) + env(safe-area-inset-right)) !important;
+		bottom: calc(
+			var(--drawer-gap) +
+			max(env(safe-area-inset-bottom), var(--keyboard-inset, 0px))
+		) !important;
+		left: calc(var(--drawer-gap) + env(safe-area-inset-left)) !important;
+		z-index: 50;
+		width: auto !important;
+		min-width: 0 !important;
+		max-width: none !important;
+		height: auto !important;
+		margin: 0 !important;
+		translate: none !important;
+	}
+	[data-phone-drawer="pin"] {
+		transform: none !important;
+	}
+	[data-phone-drawer="panel"] {
+		position: relative;
+		width: 100% !important;
+		min-width: 0 !important;
+		max-width: none !important;
+	}
+	[data-phone-drawer~="panel"] {
+		box-sizing: border-box;
+		max-height: min(
+			var(--bottom-drawer-max-height),
+			calc(
+				var(--visual-height, 100dvh) -
+				2 *
+				var(--drawer-gap) -
+				env(safe-area-inset-top)
+			)
+		) !important;
+		padding-top: 1rem !important;
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		color: var(--popover-foreground);
+		background-color: var(--popover);
+		border-radius: var(--drawer-radius) !important;
+		box-shadow: var(--float-shadow);
+		transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+		animation: none !important;
+	}
+	/* The grabber: a drag down anywhere at the top closes the drawer. */
+	[data-phone-drawer~="panel"]::before {
+		position: absolute;
+		top: 0.375rem;
+		left: 50%;
+		width: 2.5rem;
+		height: 0.25rem;
+		margin-left: -1.25rem;
+		pointer-events: none;
+		content: "";
+		background-color: color-mix(
+			in oklab,
+			var(--muted-foreground) 35%,
+			transparent
+		);
+		border-radius: 9999px;
+	}
+	[data-phone-drawer~="panel"]:is([data-starting-style], [data-ending-style]) {
+		transform: translateY(
+			calc(
+				100% +
+				var(--drawer-gap) +
+				max(env(safe-area-inset-bottom), var(--keyboard-inset, 0px))
+			)
+		);
+	}
+	[data-phone-drawer="backdrop"] {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+		display: block;
+		touch-action: none;
+		background-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+		transition: opacity 240ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.dark [data-phone-drawer="backdrop"] {
+		background-color: oklch(0 0 0 / 50%);
+	}
+	[data-phone-drawer="backdrop"]:is(
+		[data-starting-style],
+		[data-ending-style]
+	) {
+		opacity: 0;
+	}
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+	[data-phone-drawer~="panel"],
+	[data-phone-drawer="backdrop"] {
+		transition: none;
 	}
 }
 

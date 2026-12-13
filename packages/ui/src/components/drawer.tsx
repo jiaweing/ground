@@ -20,12 +20,6 @@ const SLIDE_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 /** A flick this fast, in px per ms, opens or closes whatever the distance. */
 const FLICK = 0.4;
 
-/** How close to the edge, in px, a swipe that opens the drawer starts. */
-const EDGE = 24;
-
-/** Below this width an edge swipe opens the drawer (Tailwind's `md`). */
-const NARROW = 768;
-
 /** A finger on the move: where it started, and its last two readings. */
 interface Drag {
 	/** Whether it moves across (true), up or down (false), or is unread. */
@@ -75,53 +69,41 @@ const reducedMotion = () =>
 	window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * A side drawer for phones and narrow windows (docs/design/app-ui.md,
- * Drawers and sheets). By default it floats as a card running top to bottom
- * on its side, one gap from the edges; `docked` fixes it to its edge at full
- * height instead, like a sidebar pulled out. `header` and `footer` stay pinned
- * while the body scrolls inside it.
+ * A side drawer for tablet-width windows (docs/design/app-ui.md, Drawers and
+ * sheets); on phones sheets open as bottom drawers instead. It floats as a
+ * card running top to bottom on its side, one gap from the edges. `header`
+ * and `footer` stay pinned while the body scrolls inside it.
  *
  * It slides fully in and out. Esc, a tap on the scrim or a swipe toward its
- * edge closes it, and the panel follows the finger. With `onOpen`, a swipe in
- * from that edge of a narrow window pulls it out the same way.
+ * edge closes it, and the panel follows the finger.
  */
 export function Drawer({
 	children,
 	className,
-	docked = false,
 	footer,
 	header,
 	label,
 	onClose,
-	onOpen,
 	open,
 	side = "left",
 }: {
 	children: ReactNode;
 	className?: string;
-	docked?: boolean;
 	footer?: ReactNode;
 	header?: ReactNode;
 	label: string;
 	onClose: () => void;
-	onOpen?: () => void;
 	open: boolean;
 	side?: "left" | "right";
 }) {
 	const panel = useRef<HTMLDivElement>(null);
 	const scrim = useRef<HTMLButtonElement>(null);
-	// Mounted while open, while sliding out, and while an edge swipe pulls it.
+	// Mounted while open and while sliding out.
 	const [shown, setShown] = useState(open);
 	const offset = useRef(0);
 	const drag = useRef<Drag | null>(null);
-	// An edge swipe in progress: the drawer is out but not yet open.
-	const pulling = useRef<boolean>(false);
 	const hideTimer = useRef<number | undefined>(undefined);
 	const toward = side === "left" ? -1 : 1;
-	// Callers pass a new onOpen on every render; the edge listener reads it here.
-	const openRef = useRef(onOpen);
-	openRef.current = onOpen;
-	const canPull = Boolean(onOpen);
 
 	/** The offset, in px, that puts the whole panel past its edge. */
 	const hidden = () => {
@@ -167,24 +149,21 @@ export function Drawer({
 		setShown(true);
 	}
 
-	// Each opening starts out of sight, unless a finger already pulled it out.
+	// Each opening starts out of sight.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs per opening
 	useLayoutEffect(() => {
 		if (!(open && shown)) {
 			return;
 		}
 		window.clearTimeout(hideTimer.current);
-		if (!pulling.current) {
-			place(hidden(), false);
-			panel.current?.getBoundingClientRect();
-		}
-		pulling.current = false;
+		place(hidden(), false);
+		panel.current?.getBoundingClientRect();
 		place(0, true);
 	}, [open, shown]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs per closing
 	useEffect(() => {
-		if (!open && shown && !pulling.current) {
+		if (!open && shown) {
 			slideAway();
 		}
 	}, [open]);
@@ -212,95 +191,6 @@ export function Drawer({
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, [open, onClose]);
-
-	// A swipe in from the edge pulls the closed drawer out under the finger.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: listeners per state
-	useEffect(() => {
-		if (!canPull || open) {
-			return;
-		}
-		let edge: Drag | null = null;
-		const onStart = (event: globalThis.TouchEvent) => {
-			const { 0: touch } = event.touches;
-			// Not from under a dialog or a menu, which sit above the page.
-			const covered = (event.target as Element | null)?.closest?.(
-				'[role="dialog"], [role="menu"], [data-slot="dialog-backdrop"]'
-			);
-			const fromEdge =
-				touch &&
-				(side === "left"
-					? touch.clientX <= EDGE
-					: touch.clientX >= window.innerWidth - EDGE);
-			edge =
-				touch &&
-				fromEdge &&
-				!covered &&
-				event.touches.length === 1 &&
-				window.innerWidth < NARROW
-					? startDrag(touch.clientX, touch.clientY)
-					: null;
-		};
-		const onMove = (event: globalThis.TouchEvent) => {
-			const { 0: touch } = event.touches;
-			if (!(edge && touch)) {
-				return;
-			}
-			const dx = moveDrag(edge, touch.clientX, touch.clientY);
-			if (edge.across === false) {
-				// A scroll that starts near the edge stays a scroll.
-				edge = null;
-				return;
-			}
-			if (!edge.across) {
-				return;
-			}
-			if (!pulling.current) {
-				pulling.current = true;
-				window.clearTimeout(hideTimer.current);
-				setShown(true);
-				return;
-			}
-			const far = hidden();
-			place(
-				side === "left" ? Math.min(0, far + dx) : Math.max(0, far + dx),
-				false
-			);
-		};
-		const onEnd = () => {
-			const done = edge;
-			edge = null;
-			if (!(done && pulling.current)) {
-				return;
-			}
-			const far = Math.abs(hidden()) || 1;
-			const out = 1 - Math.abs(offset.current) / far;
-			const flick = releaseSpeed(done) * -toward;
-			if (flick > FLICK || (out > 0.4 && flick > -FLICK)) {
-				openRef.current?.();
-			} else {
-				pulling.current = false;
-				slideAway();
-			}
-		};
-		window.addEventListener("touchstart", onStart, { passive: true });
-		window.addEventListener("touchmove", onMove, { passive: true });
-		window.addEventListener("touchend", onEnd, { passive: true });
-		window.addEventListener("touchcancel", onEnd, { passive: true });
-		return () => {
-			window.removeEventListener("touchstart", onStart);
-			window.removeEventListener("touchmove", onMove);
-			window.removeEventListener("touchend", onEnd);
-			window.removeEventListener("touchcancel", onEnd);
-		};
-	}, [canPull, open, side]);
-
-	// Mounted by an edge swipe: start out of sight, then follow the finger.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: on mount only
-	useLayoutEffect(() => {
-		if (shown && pulling.current && !open) {
-			place(hidden(), false);
-		}
-	}, [shown]);
 
 	// A finger dragging the open drawer back toward its edge.
 	const swipe = {
@@ -351,7 +241,6 @@ export function Drawer({
 				"fixed inset-0 z-50 touch-pan-y",
 				!open && "pointer-events-none"
 			)}
-			data-docked={docked ? "" : undefined}
 			data-slot="drawer"
 			data-state={open ? "open" : "closed"}
 			onTouchCancel={swipe.onTouchEnd}
@@ -372,19 +261,10 @@ export function Drawer({
 				aria-modal="true"
 				className={cn(
 					"absolute grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden text-popover-foreground shadow-float outline-none will-change-transform",
-					docked
-						? [
-								"inset-y-0 bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
-								side === "left"
-									? "left-0 w-[calc(min(85vw,320px)+env(safe-area-inset-left))] rounded-r-(--drawer-radius) pl-[env(safe-area-inset-left)]"
-									: "right-0 w-[calc(min(85vw,320px)+env(safe-area-inset-right))] rounded-l-(--drawer-radius) pr-[env(safe-area-inset-right)]",
-							]
-						: [
-								"top-[calc(var(--drawer-gap)+env(safe-area-inset-top))] bottom-[calc(var(--drawer-gap)+env(safe-area-inset-bottom))] w-[min(85vw,320px)] rounded-(--drawer-radius) bg-popover",
-								side === "left"
-									? "left-[calc(var(--drawer-gap)+env(safe-area-inset-left))]"
-									: "right-[calc(var(--drawer-gap)+env(safe-area-inset-right))]",
-							],
+					"top-[calc(var(--drawer-gap)+env(safe-area-inset-top))] bottom-[calc(var(--drawer-gap)+env(safe-area-inset-bottom))] w-[min(85vw,320px)] rounded-(--drawer-radius) bg-popover",
+					side === "left"
+						? "left-[calc(var(--drawer-gap)+env(safe-area-inset-left))]"
+						: "right-[calc(var(--drawer-gap)+env(safe-area-inset-right))]",
 					className
 				)}
 				ref={panel}

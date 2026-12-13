@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@ground/ui/components/button";
+import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import { ArrowUpIcon, SparklesIcon, SquareIcon } from "lucide-react";
 import type { PathRef, RangeRef, TElement, Value } from "platejs";
@@ -133,7 +134,6 @@ interface Round {
 	reply: string;
 }
 
-const PHONE = 640;
 const GAP = 8;
 const PANEL_WIDTH = 560;
 const PANEL_MAX_HEIGHT = 420;
@@ -150,12 +150,15 @@ const targetRect = (editor: PlateEditor, target: AITarget): DOMRect | null => {
 		: null;
 };
 
-/** On a phone the panel sits above the keyboard; elsewhere under (or over) the target. */
+/**
+ * Under (or over) the target. With no target on screen it sits at the bottom;
+ * on phones CSS pins it as a bottom drawer above the keyboard instead.
+ */
 const placePanel = (rect: DOMRect | null): CSSProperties => {
 	const viewport = window.visualViewport;
 	const height = viewport?.height ?? window.innerHeight;
 	const width = window.innerWidth;
-	if (width < PHONE || !rect) {
+	if (!rect) {
 		const keyboard = window.innerHeight - height - (viewport?.offsetTop ?? 0);
 		return {
 			bottom: Math.max(keyboard, 0) + GAP,
@@ -384,6 +387,8 @@ export function AIPanel({ action, ai, onClose, target }: AIPanelProps) {
 		return () => document.removeEventListener("keydown", onKey);
 	}, [close]);
 
+	const drawer = usePhoneDrawer<HTMLDivElement>(close);
+
 	if (!style) {
 		return null;
 	}
@@ -391,7 +396,9 @@ export function AIPanel({ action, ai, onClose, target }: AIPanelProps) {
 		<div
 			aria-label="AI writing"
 			className="fade-in-0 slide-in-from-top-1 fixed z-50 flex animate-in flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-float duration-150"
+			data-phone-drawer="pin panel"
 			data-slot="ai-panel"
+			ref={drawer}
 			role="dialog"
 			style={style}
 		>

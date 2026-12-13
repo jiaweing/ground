@@ -127,7 +127,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - **Section headers** 12 px, weight 500, muted, 24 px tall, click to collapse. They show only when there is more than one section: with no favorites the tree has no "Pages" label.
 - **Drag and drop.** Dragging a row shows a 2 px `--drop-line` between rows to reorder, or fills the target row with `--brand` at 12% to nest. The top and bottom quarter of a row place before and after it, the middle nests; a database row only takes before and after. Auto-expand a collapsed row after 600 ms hover. The order is saved in each page's front matter (`order`), so it survives a reload and other apps ignore it. Several selected rows move together and the drag shows "N pages". Dropping a row into the page text inserts a link to it (`[[Title]]`, or a relative link when two pages share the title). Dragging block handles onto a sidebar page moves those blocks to the end of that page, with their relative links rewritten.
 - **No bottom block.** Nothing is pinned to the foot of the sidebar; folder, import, export and Trash live in the workspace menu.
-- **Style**, picked in Settings > General (desktop only; phones always use the drawer):
+- **Style**, picked in Settings > General (desktop only; phones always use the bottom drawer):
   - **Standard.** One surface: the sidebar and the page both sit on `--background`, with no line and no fill between them.
   - **Inset.** The whole window is `--sidebar`; the page column floats 8 px from the top, right and bottom as a `rounded-2xl` card on `--background` with `shadow-sm` and no ring.
   - **Floating.** The window is `--background`; the sidebar floats 8 px from the top, left and bottom as a `rounded-2xl` card on `--sidebar` with `shadow-float` and no ring.
@@ -219,25 +219,28 @@ The sidebar shows its header and one muted 13 px line, "No pages yet". Creating 
 |                                  |
 +----------------------------------+
 
-Drawer open:
-+--------------------------+-------+
-| [G] Workspace v     o  + |#######|
-|   Notes                  |#######|  scrim: --foreground 30%
-| v Projects               |#######|  (dark: black 50%)
-|     Launch               |#######|
-|   Roadmap                |#######|
-+--------------------------+-------+
-  min(85vw, 320px), --sidebar
+Pages drawer open:
++----------------------------------+
+|##################################|  scrim: --foreground 20%
+|##################################|  (dark: black 50%)
+| +------------------------------+ |
+| |             ----             | |  grabber
+| | [G] Workspace v       o   +  | |
+| |   Notes                      | |
+| | v Projects                   | |  rows scroll inside,
+| |     Launch                   | |  at most half the screen
+| +------------------------------+ |
++----------------------------------+
 ```
 
-- The sidebar becomes a left drawer docked to the screen edge (see Drawers and sheets): `min(85vw, 320px)` plus the left safe area, full height, `--sidebar` fill, only the right corners rounded. The menu button or a swipe in from the left edge opens it; tapping the scrim, swiping it left, Esc or opening a page closes it. It slides fully in and out in 240 ms (`cubic-bezier(0.32, 0.72, 0, 1)`) and the scrim fades with it. Both swipes move it under the finger: let go past 40% of the way, or flick, and it finishes; otherwise it springs back.
+- The sidebar becomes a bottom drawer (see Drawers and sheets): the workspace header pinned on top, the page rows scrolling under it. The menu button opens it; tapping the scrim, swiping it down, Esc or opening a page closes it.
 - Drawer rows are 44 px tall on a touch screen, and so are the header buttons; the row `...` and `+` buttons are always visible, not on hover. A row shows its chevron only when it has pages inside. The workspace menu leaves out Hide sidebar and the shortcut hints.
 - Top bar 44 px: menu button, breadcrumb showing only the current page title (truncated), `...` menu. The sync dot is the last line of the `...` menu: the dot and "Saved at 6:59 PM", "Saving" or "Not saved" in 12 px muted. A screen with no `...` menu keeps the dot in the bar.
 - One gutter handle, on the block with the caret; tapping it opens the block menu. A long press on text keeps the system text menu (select, copy, paste).
 - A long press on a sidebar row, the empty space below the rows or the breadcrumb opens the same menu as a right-click; the text does not get selected.
 - Page menus have Move to: a sheet listing the pages it can go into, with search and Top level, so nothing needs dragging on a phone.
 - A 44 px toolbar sits above the keyboard while editing: `+` (slash menu), turn into, to-do, outdent, indent, undo, redo, then hide keyboard at the right end. Turn into and to-do show only on text blocks; undo and redo dim when there is nothing to undo or redo. The bar follows the keyboard with `visualViewport` and keeps the caret above it; Android also gets `interactive-widget=resizes-content`.
-- Slash menu: full width minus 16 px, max 50vh, above the keyboard. Command palette and settings are floating sheets.
+- Slash menu, the AI writing panel, menus, pickers, popovers, dialogs, the command palette and settings all open as bottom drawers above the keyboard (see Drawers and sheets).
 - All tap targets at least 44 px: see Touch.
 - The page title wraps onto more lines; it never cuts off.
 - The browser's own bars take the page colour (`theme-color`), following the theme picked in Settings.
@@ -258,10 +261,12 @@ These rules follow the pointer, not the width: they apply wherever the main poin
 
 ## Drawers and sheets
 
-Every drawer and sheet floats as a card, except the phone pages drawer, which is docked to the left edge (`Drawer docked`, see Phone). Side drawers slide fully in and out and follow the finger when swiped closed. The first one adds `Drawer` and `Sheet` to `packages/ui` with the float and the height cap built in, plus three tokens in `globals.css`, so call sites never add them.
+Every drawer and sheet floats as a card. Drawers slide fully in and out and follow the finger when swiped closed: let go past 40% of the way, or flick, and it finishes; otherwise it springs back (240 ms, `cubic-bezier(0.32, 0.72, 0, 1)`).
+
+**Phones (under 768 px) use one bottom drawer for everything that floats.** Every popover, dropdown menu, picker, dialog, side sheet, the command palette, the slash menu and the AI writing panel open as a bottom drawer with a grabber on top, a scrim behind (the slash menu and AI panel keep the keyboard up instead), and swipe down to close. It is the same component as on desktop, not a second one: the shared `DropdownMenu`, `Popover`, `Select`, `Dialog` and `CommandDialog` in `packages/ui` mark their parts with `data-phone-drawer` (`pin`, `panel`, `backdrop`) and `globals.css` pins them to the bottom; `usePhoneDrawer` adds the swipe and keeps the drawer above the keyboard (`--keyboard-inset`, `--visual-height`). A submenu opens as the next page of the same drawer with a Back row on top, as in DropDrawer. iPad and desktop keep the popover, menu, dialog and side sheet. The docs site opens its sidebar, "On this page", search and the page's Open menu as the same bottom drawer; there a tap outside closes them.
 
 - **Gap** `--drawer-gap`: 8 px from each edge it touches on phones, 12 px from `md`, plus the safe areas (`env(safe-area-inset-*)`). A bottom drawer clears the left, right and bottom edges; a side drawer clears the top, bottom and its own edge. No sideways scroll.
-- **Height**: bottom drawers and bottom sheets on phones stop at half the screen, `--bottom-drawer-max-height: 50dvh`. Side sheets and side panels, left or right, are never capped: they run full height on their own side (top to bottom, minus the gap). In both, the header or handle and any action buttons stay pinned and only the body scrolls (`overflow-y: auto`, `overscroll-behavior: contain`), so the page behind never moves.
+- **Height**: bottom drawers on phones stop at half the screen, `--bottom-drawer-max-height: 50dvh`, and lower when the keyboard is up. Side sheets on tablet-width windows are never capped: they run full height on their own side (top to bottom, minus the gap). In both, the header or handle and any action buttons stay pinned and only the body scrolls (`overflow-y: auto`, `overscroll-behavior: contain`), so the page behind never moves.
 - **Corners** `--drawer-radius` (`rounded-4xl`, 26 px) on all four.
 - **Surface** `--popover` and `shadow-float`, no ring, like menus.
 
@@ -359,7 +364,7 @@ Speak into the open page. The microphone in the top bar or Dictate in the comman
 Shows from the start with the model on this device; with another provider, only once it answers its Test.
 
 - **Open** with `Ctrl J` (Cmd J), the "Ask AI" palette action, or a `Sparkles` icon button in the top bar, left of the sync dot.
-- **Desktop.** A right panel, 400 px, full height, `--sidebar` fill, no border; the page column narrows to make room and keeps its 720 px text column while the window allows. Under 1100 px window width and on phones it is a floating right side sheet (see Drawers and sheets), so it is never capped at half height.
+- **Desktop.** A right panel, 400 px, full height, `--sidebar` fill, no border; the page column narrows to make room and keeps its 720 px text column while the window allows. Under 1100 px window width it is a floating right side sheet (see Drawers and sheets); on phones it is a bottom drawer, half the screen tall, the composer pinned at its foot.
 - **Header** 44 px: "Ask AI", then icon buttons for new chat, past chats (a menu of the last 20, titled by first question) and close.
 - **Messages.** Your question: `--muted` fill, `rounded-3xl`, 8 x 16 px padding, right aligned, max 85% width. The answer: plain text on the panel fill, 14 / 22, no bubble, Markdown rendered with the editor's block styles at 14 px. Text streams in as it arrives, with no typing dots and no entrance animation.
 - **Citations.** Each claim from the notes ends with a numbered chip (`1`, 12 px, `--muted` fill, `rounded-sm`, 16 px tall). Under the answer, "Sources" in 12 px muted, then one 28 px row per source: page icon, page title, and the cited line truncated in muted text. Click a chip or a row to open the page, scroll to the block and hold `--selection` on it for 1 s.
@@ -373,7 +378,7 @@ Writes and edits text in the page with the chat model. Like AI chat, nothing sho
 
 - **Write.** The slash menu's AI group: Ask AI (opens the prompt), Continue writing, Summarize page, Find action items (as to-dos), Brainstorm ideas. The model gets the page with a cursor mark where the text goes.
 - **Edit.** Selecting text shows an "Ask AI" pill (36 px, `rounded-full`, `--popover`, `shadow-float`): above the selection with a mouse, below it on touch so it clears the system menu. It opens the prompt with Improve writing, Fix spelling and grammar, Make shorter, Make longer, Simplify, Translate.
-- **Panel.** Under the block or selection, 400 to 560 px wide, `rounded-3xl`, `--popover`, `shadow-float`; on phones it spans the width just above the keyboard. Prompt step: a text field ("Tell AI what to write" or "Tell AI how to change it") over the action list; typed text adds an "Ask: …" row first. Arrow keys move, Enter runs.
+- **Panel.** Under the block or selection, 400 to 560 px wide, `rounded-3xl`, `--popover`, `shadow-float`; on phones it is a bottom drawer just above the keyboard. Prompt step: a text field ("Tell AI what to write" or "Tell AI how to change it") over the action list; typed text adds an "Ask: …" row first. Arrow keys move, Enter runs.
 - **Result.** The text streams into the panel with headings, bullets and to-dos shown plainly, and a Stop button. When done: "Ask for changes" field (each change keeps the earlier rounds), Insert (or Insert below), Replace selection for edits, Try again and Discard. Inserting is one undo step. Esc closes.
 - **Errors** show in the panel as one `--destructive` line with the provider's message, plus Try again.
 

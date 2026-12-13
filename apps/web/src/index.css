@@ -92,7 +92,3 @@
 :root[data-window] [data-slot="drawer"] > [role="dialog"] {
 	top: calc(var(--window-bar) + var(--drawer-gap));
 }
-
-:root[data-window] [data-slot="drawer"][data-docked] > [role="dialog"] {
-	top: var(--window-bar);
-}

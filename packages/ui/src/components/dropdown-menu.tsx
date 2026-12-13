@@ -1,12 +1,39 @@
 "use client";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { usePhone, usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
-import type * as React from "react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import {
+	type ComponentProps,
+	createContext,
+	type RefObject,
+	useContext,
+	useRef,
+} from "react";
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
-	return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+type MenuActions = RefObject<MenuPrimitive.Root.Actions | null>;
+
+/** The nearest menu or submenu, so its drawer can close it on a swipe. */
+const MenuActionsContext = createContext<MenuActions | null>(null);
+
+/**
+ * A menu: beside its trigger on desktop and iPad, a bottom drawer on phones,
+ * with submenus as pages on top that a Back row or a swipe down closes
+ * (docs/design/app-ui.md, Drawers and sheets). Same parts and props either way.
+ */
+function DropdownMenu({ actionsRef, ...props }: MenuPrimitive.Root.Props) {
+	const own = useRef<MenuPrimitive.Root.Actions | null>(null);
+	const actions = actionsRef ?? own;
+	return (
+		<MenuActionsContext.Provider value={actions}>
+			<MenuPrimitive.Root
+				actionsRef={actions}
+				data-slot="dropdown-menu"
+				{...props}
+			/>
+		</MenuActionsContext.Provider>
+	);
 }
 
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
@@ -24,19 +51,24 @@ function DropdownMenuContent({
 	side = "bottom",
 	sideOffset = 4,
 	className,
+	ref,
 	...props
 }: MenuPrimitive.Popup.Props &
 	Pick<
 		MenuPrimitive.Positioner.Props,
 		"align" | "alignOffset" | "anchor" | "side" | "sideOffset"
 	>) {
+	const actions = useContext(MenuActionsContext);
+	const panel = usePhoneDrawer(() => actions?.current?.close(), ref);
 	return (
 		<MenuPrimitive.Portal>
+			<MenuPrimitive.Backdrop data-phone-drawer="backdrop" />
 			<MenuPrimitive.Positioner
 				align={align}
 				alignOffset={alignOffset}
 				anchor={anchor}
 				className="isolate z-50 outline-none"
+				data-phone-drawer="pin"
 				side={side}
 				sideOffset={sideOffset}
 			>
@@ -45,7 +77,9 @@ function DropdownMenuContent({
 						"cn-menu-target cn-menu-translucent data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-float outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
 						className
 					)}
+					data-phone-drawer="panel"
 					data-slot="dropdown-menu-content"
+					ref={panel}
 					{...props}
 				/>
 			</MenuPrimitive.Positioner>
@@ -100,8 +134,21 @@ function DropdownMenuItem({
 	);
 }
 
-function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
-	return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
+function DropdownMenuSub({
+	actionsRef,
+	...props
+}: MenuPrimitive.SubmenuRoot.Props) {
+	const own = useRef<MenuPrimitive.Root.Actions | null>(null);
+	const actions = actionsRef ?? own;
+	return (
+		<MenuActionsContext.Provider value={actions}>
+			<MenuPrimitive.SubmenuRoot
+				actionsRef={actions}
+				data-slot="dropdown-menu-sub"
+				{...props}
+			/>
+		</MenuActionsContext.Provider>
+	);
 }
 
 function DropdownMenuSubTrigger({
@@ -133,9 +180,12 @@ function DropdownMenuSubContent({
 	alignOffset = -3,
 	side = "right",
 	sideOffset = 0,
+	children,
 	className,
 	...props
-}: React.ComponentProps<typeof DropdownMenuContent>) {
+}: ComponentProps<typeof DropdownMenuContent>) {
+	const actions = useContext(MenuActionsContext);
+	const phone = usePhone();
 	return (
 		<DropdownMenuContent
 			align={align}
@@ -148,7 +198,19 @@ function DropdownMenuSubContent({
 			side={side}
 			sideOffset={sideOffset}
 			{...props}
-		/>
+		>
+			{phone ? (
+				<DropdownMenuItem
+					className="text-muted-foreground"
+					closeOnClick={false}
+					onClick={() => actions?.current?.close()}
+				>
+					<ChevronLeftIcon />
+					Back
+				</DropdownMenuItem>
+			) : null}
+			{children}
+		</DropdownMenuContent>
 	);
 }
 
@@ -238,10 +300,7 @@ function DropdownMenuSeparator({
 	);
 }
 
-function DropdownMenuShortcut({
-	className,
-	...props
-}: React.ComponentProps<"span">) {
+function DropdownMenuShortcut({ className, ...props }: ComponentProps<"span">) {
 	return (
 		<span
 			className={cn(

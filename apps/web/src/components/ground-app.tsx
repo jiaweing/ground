@@ -8,7 +8,7 @@ import {
 	encodeLocalPath,
 	isNoteLink,
 } from "@ground/markdown/urls";
-import { Drawer } from "@ground/ui/components/drawer";
+import { Dialog } from "@ground/ui/components/dialog";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -16,6 +16,7 @@ import {
 	DropdownMenuShortcut,
 	DropdownMenuTrigger,
 } from "@ground/ui/components/dropdown-menu";
+import { usePhone } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import {
 	BookOpenIcon,
@@ -1167,16 +1168,12 @@ export function GroundApp() {
 						/>
 					)}
 				</aside>
-				<Drawer
-					docked
-					header={sidebarTop(true)}
-					label="Pages"
-					onClose={() => setDrawer(false)}
-					onOpen={() => setDrawer(true)}
-					open={drawer}
-				>
-					{sidebarTree(true)}
-				</Drawer>
+				<PhonePages onOpenChange={setDrawer} open={drawer}>
+					<div className="shrink-0">{sidebarTop(true)}</div>
+					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+						{sidebarTree(true)}
+					</div>
+				</PhonePages>
 				<div
 					className={pageColumnClass(sidebarStyle, sidebarHidden)}
 					data-slot="page-column"
@@ -1580,6 +1577,29 @@ const SAVE_SHORT: Record<SaveState, string> = {
  * The right end of the top bar. A page gets dictation, the save dot and the
  * `...` menu; a folder only the save dot.
  */
+/** The pages sidebar on a phone: a bottom drawer, closed once the window widens. */
+function PhonePages({
+	children,
+	onOpenChange,
+	open,
+}: {
+	children: ReactNode;
+	onOpenChange: (open: boolean) => void;
+	open: boolean;
+}) {
+	const phone = usePhone();
+	return (
+		<Dialog
+			description="Open a page, or press and hold one for its actions."
+			onOpenChange={onOpenChange}
+			open={open && phone}
+			title="Pages"
+		>
+			{children}
+		</Dialog>
+	);
+}
+
 function TopBarActions({
 	dictate,
 	onExport,

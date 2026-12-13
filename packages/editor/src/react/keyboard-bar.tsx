@@ -5,6 +5,7 @@ import {
 	DropdownMenuContent,
 	DropdownMenuItem,
 } from "@ground/ui/components/dropdown-menu";
+import { keyboardInset } from "@ground/ui/lib/keyboard";
 import { cn } from "@ground/ui/lib/utils";
 import {
 	IndentDecreaseIcon,
@@ -77,13 +78,6 @@ function useEditorFocused(editor: PlateEditor): boolean {
 	}, [editor]);
 	return focused;
 }
-
-/** How far the on-screen keyboard reaches up from the bottom of the window. */
-export const keyboardInset = (
-	innerHeight: number,
-	viewport: { height: number; offsetTop: number }
-): number =>
-	Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop));
 
 function useKeyboardInset(active: boolean, onChange: () => void): number {
 	const [inset, setInset] = useState(0);

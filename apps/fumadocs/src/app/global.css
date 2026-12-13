@@ -3,8 +3,9 @@
 @import "fumadocs-ui/css/preset.css";
 
 /* Drawers float as cards: one gap from the screen edges, one corner radius.
-   The phone sidebar is a side sheet, so it stays full height on its side and
-   scrolls inside; the half-screen cap is for bottom drawers only. */
+   On a tablet-width window the sidebar is a side sheet, full height on its
+   side; on a phone every sheet, menu and dialog opens as a bottom drawer of at
+   most half the screen (see the end of this file). */
 :root {
 	--drawer-gap: 8px;
 	--drawer-radius: 0.75rem;
@@ -207,4 +208,166 @@ svg [class*="stroke-fd-foreground"],
 html > body[data-scroll-locked] {
 	--removed-body-scroll-bar-size: 0px !important;
 	margin-right: 0px !important;
+}
+
+/* Phones: the sidebar, "On this page", search and the page's "Open" menu all
+   open as bottom drawers, the same as in the app: one gap from the edges, at
+   most half the screen tall, the content scrolling inside, a grabber on top.
+   The menu is the one popover the site has; its popup is found by its
+   animation class. */
+@keyframes ground-drawer-in {
+	from {
+		transform: translateY(var(--drawer-off));
+	}
+}
+
+@keyframes ground-drawer-out {
+	to {
+		transform: translateY(var(--drawer-off));
+	}
+}
+
+@media (max-width: 767px) {
+	:root {
+		--drawer-off: calc(100% + var(--drawer-gap) + env(safe-area-inset-bottom));
+		--drawer-max: min(
+			50dvh,
+			calc(100dvh - 2 * var(--drawer-gap) - env(safe-area-inset-top))
+		);
+	}
+
+	#nd-sidebar-mobile,
+	[data-toc-popover-content],
+	#fd-search-dialog-content,
+	:has(> [class*="animate-fd-popover"]) {
+		position: fixed !important;
+		inset: auto calc(var(--drawer-gap) + env(safe-area-inset-right))
+			calc(var(--drawer-gap) + env(safe-area-inset-bottom))
+			calc(var(--drawer-gap) + env(safe-area-inset-left)) !important;
+		width: auto !important;
+		min-width: 0 !important;
+		max-width: none !important;
+		height: auto !important;
+		transform: none;
+		translate: none !important;
+	}
+
+	:has(> [class*="animate-fd-popover"]) {
+		z-index: 50 !important;
+	}
+
+	#nd-sidebar-mobile,
+	[data-toc-popover-content],
+	#fd-search-dialog-content,
+	[class*="animate-fd-popover"] {
+		box-sizing: border-box;
+		max-height: var(--drawer-max) !important;
+		color: var(--color-fd-popover-foreground);
+		background-color: var(--color-fd-popover);
+		border-width: 0;
+		border-radius: var(--drawer-radius);
+		box-shadow:
+			0 10px 30px -10px rgb(0 0 0 / 0.25),
+			0 4px 12px -6px rgb(0 0 0 / 0.15);
+		backdrop-filter: none;
+	}
+
+	/* The sidebar keeps its own scrolling list between a pinned header and
+	   footer; the others scroll as a whole. */
+	[data-toc-popover-content],
+	#fd-search-dialog-content,
+	[class*="animate-fd-popover"] {
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	[data-toc-popover-content],
+	[class*="animate-fd-popover"] {
+		position: relative;
+		width: 100% !important;
+		min-width: 0 !important;
+		max-width: none !important;
+		padding-top: 1rem;
+	}
+
+	[data-toc-popover-content] {
+		position: fixed !important;
+		padding-bottom: 0.75rem;
+	}
+
+	[data-toc-popover-content] > div {
+		max-height: none;
+	}
+
+	#nd-sidebar-mobile {
+		padding-top: 0.75rem;
+	}
+
+	:is(
+		#nd-sidebar-mobile,
+		[data-toc-popover-content],
+		#fd-search-dialog-content,
+		[class*="animate-fd-popover"]
+	)::before {
+		position: absolute;
+		top: 0.375rem;
+		left: 50%;
+		z-index: 2;
+		width: 2.5rem;
+		height: 0.25rem;
+		content: "";
+		background-color: color-mix(
+			in oklab,
+			var(--color-fd-muted-foreground) 35%,
+			transparent
+		);
+		border-radius: 9999px;
+		transform: translateX(-50%);
+	}
+
+	/* Search keeps its box in view while the results scroll under it. */
+	#fd-search-dialog-content > :first-child {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		padding-top: 1rem;
+		background-color: var(--color-fd-popover);
+	}
+
+	#fd-search-dialog-content [class*="max-h-[460px]"] {
+		max-height: none;
+	}
+
+	#nd-sidebar-mobile[data-state="open"],
+	#fd-search-dialog-content[data-open],
+	[class*="animate-fd-popover"][data-open] {
+		animation: ground-drawer-in 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
+	}
+
+	#nd-sidebar-mobile[data-state="closed"],
+	#fd-search-dialog-content[data-closed],
+	[class*="animate-fd-popover"][data-closed] {
+		animation: ground-drawer-out 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+	}
+
+	[data-toc-popover-content] {
+		transition:
+			transform 240ms cubic-bezier(0.32, 0.72, 0, 1),
+			opacity 240ms;
+	}
+
+	[data-toc-popover-content]:is([data-starting-style], [data-ending-style]) {
+		transform: translateY(var(--drawer-off));
+	}
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+	#nd-sidebar-mobile,
+	[data-toc-popover-content],
+	#fd-search-dialog-content,
+	[class*="animate-fd-popover"] {
+		transition-duration: 1ms !important;
+		animation-duration: 1ms !important;
+	}
 }

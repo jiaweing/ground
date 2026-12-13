@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "@ground/ui/components/dialog";
 import { Drawer } from "@ground/ui/components/drawer";
 import {
 	DropdownMenu,
@@ -7,6 +8,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@ground/ui/components/dropdown-menu";
+import { usePhone } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import {
 	ArrowUpIcon,
@@ -106,6 +108,7 @@ export function AskPanel({
 	workspace: Workspace;
 }) {
 	const wide = useMedia("(min-width: 1100px)");
+	const phone = usePhone();
 	const saved = useChatModel();
 	const { settings } = saved;
 	const ready = chatReady(saved);
@@ -407,6 +410,26 @@ export function AskPanel({
 
 	if (!ready) {
 		return null;
+	}
+	if (phone) {
+		return (
+			<Dialog
+				className="h-(--bottom-drawer-max-height)"
+				description="Ask about your notes. Answers name the pages they come from."
+				onOpenChange={onOpenChange}
+				open={open}
+				title="Ask AI"
+			>
+				{header}
+				<div
+					className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+					ref={scrollRef}
+				>
+					{thread}
+				</div>
+				{composer}
+			</Dialog>
+		);
 	}
 	if (!wide) {
 		return (

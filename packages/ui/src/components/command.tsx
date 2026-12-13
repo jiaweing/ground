@@ -1,15 +1,17 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { DIALOG_BACKDROP } from "@ground/ui/components/dialog";
+import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import { Command as CommandPrimitive } from "cmdk";
 import { SearchIcon } from "lucide-react";
-import type * as React from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 
 function Command({
 	className,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive>) {
+}: ComponentProps<typeof CommandPrimitive>) {
 	return (
 		<CommandPrimitive
 			className={cn(
@@ -22,7 +24,7 @@ function Command({
 	);
 }
 
-/** A palette in a dialog: 640 px wide, 12vh from the top on desktop, a floating sheet on phones. */
+/** A palette in a dialog: 640 px wide, 12vh from the top on desktop, a bottom drawer on phones. */
 function CommandDialog({
 	children,
 	className,
@@ -31,26 +33,34 @@ function CommandDialog({
 	open,
 	title,
 }: {
-	children: React.ReactNode;
+	children: ReactNode;
 	className?: string;
 	description: string;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 	title: string;
 }) {
+	const actions = useRef<DialogPrimitive.Root.Actions | null>(null);
+	const panel = usePhoneDrawer<HTMLDivElement>(() => actions.current?.close());
 	return (
-		<DialogPrimitive.Root onOpenChange={onOpenChange} open={open}>
+		<DialogPrimitive.Root
+			actionsRef={actions}
+			onOpenChange={onOpenChange}
+			open={open}
+		>
 			<DialogPrimitive.Portal>
 				<DialogPrimitive.Backdrop
-					className="fixed inset-0 z-50 bg-foreground/20 dark:bg-black/50"
+					className={DIALOG_BACKDROP}
 					data-slot="command-backdrop"
 				/>
 				<DialogPrimitive.Popup
 					className={cn(
-						"fixed top-2 left-1/2 z-50 flex max-h-[min(480px,calc(100svh-16px))] w-[640px] max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-4xl bg-popover shadow-float outline-none md:top-[12vh]",
+						"fixed top-[12vh] left-1/2 z-50 flex max-h-[min(480px,calc(100svh-16px))] w-[640px] max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-4xl bg-popover shadow-float outline-none",
 						className
 					)}
+					data-phone-drawer="pin panel"
 					data-slot="command-dialog"
+					ref={panel}
 				>
 					<DialogPrimitive.Title className="sr-only">
 						{title}
@@ -68,7 +78,7 @@ function CommandDialog({
 function CommandInput({
 	className,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: ComponentProps<typeof CommandPrimitive.Input>) {
 	return (
 		<div
 			className="m-1.5 mb-1 flex h-10 pointer-coarse:h-11 shrink-0 items-center gap-2 rounded-full bg-foreground/5 px-3.5"
@@ -90,7 +100,7 @@ function CommandInput({
 function CommandList({
 	className,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive.List>) {
+}: ComponentProps<typeof CommandPrimitive.List>) {
 	return (
 		<CommandPrimitive.List
 			className={cn(
@@ -106,7 +116,7 @@ function CommandList({
 function CommandEmpty({
 	className,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive.Empty>) {
+}: ComponentProps<typeof CommandPrimitive.Empty>) {
 	return (
 		<CommandPrimitive.Empty
 			className={cn(
@@ -122,7 +132,7 @@ function CommandEmpty({
 function CommandGroup({
 	className,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive.Group>) {
+}: ComponentProps<typeof CommandPrimitive.Group>) {
 	return (
 		<CommandPrimitive.Group
 			className={cn(
@@ -138,7 +148,7 @@ function CommandGroup({
 function CommandItem({
 	className,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive.Item>) {
+}: ComponentProps<typeof CommandPrimitive.Item>) {
 	return (
 		<CommandPrimitive.Item
 			className={cn(
@@ -151,10 +161,7 @@ function CommandItem({
 	);
 }
 
-function CommandShortcut({
-	className,
-	...props
-}: React.ComponentProps<"span">) {
+function CommandShortcut({ className, ...props }: ComponentProps<"span">) {
 	return (
 		<span
 			className={cn(
