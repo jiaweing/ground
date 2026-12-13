@@ -1,7 +1,7 @@
-// The Ground mark: two leaves over a ground line. One colour, taken from the text colour.
+// The Ground mark: a round four-petal bloom with a leaf-shaped centre. One colour, taken from the text colour.
 // Source file: docs/assets/logo/ground-mark.svg
 const MARK =
-	"M88 400H424A48 48 0 0 1 472 448A48 48 0 0 1 424 496H88A48 48 0 0 1 40 448A48 48 0 0 1 88 400ZM245 374L312 374A160 160 0 0 0 472 214L472 153A22 22 0 0 0 450 131L389 131A160 160 0 0 0 229 291L229 358A16 16 0 0 0 245 374ZM187 374L148 374A108 108 0 0 1 40 266L40 227A16 16 0 0 1 56 211L95 211A108 108 0 0 1 203 319L203 358A16 16 0 0 1 187 374Z";
+	"M146 146A110 110 0 0 1 366 146A110 110 0 0 1 366 366A110 110 0 0 1 146 366A110 110 0 0 1 146 146ZM288 170A118 118 0 0 0 170 288L170 328A14 14 0 0 0 184 342L224 342A118 118 0 0 0 342 224L342 184A14 14 0 0 0 328 170L288 170Z";
 
 export function GroundMark({ className }: { className?: string }) {
 	return (
@@ -9,7 +9,7 @@ export function GroundMark({ className }: { className?: string }) {
 			aria-hidden="true"
 			className={className}
 			fill="currentColor"
-			viewBox="24 81.5 464 464"
+			viewBox="24 24 464 464"
 			xmlns="http://www.w3.org/2000/svg"
 		>
 			<path d={MARK} />
