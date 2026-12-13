@@ -52,6 +52,7 @@ import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { TrashDialog } from "@/components/trash-dialog";
+import { writeGuide } from "@/lib/guide";
 import {
 	autoStartModel,
 	indexPage,
@@ -77,6 +78,7 @@ import {
 
 const LAST_PAGE_KEY = "ground:last-page";
 const EXPANDED_KEY = "ground:expanded";
+const GUIDE_KEY = "ground:guide";
 const SIDEBAR_WIDTH_KEY = "ground:sidebar-width";
 const SIDEBAR_HIDDEN_KEY = "ground:sidebar-hidden";
 const SIDEBAR_WIDTH = 248;
@@ -154,6 +156,28 @@ const linkedPath = (from: string, url: string): string | null => {
 
 const storageKey = (base: string, workspace: Workspace) =>
 	`${base}:${workspace.local ? workspace.label : ""}`;
+
+/**
+ * The first time Ground opens with no pages in its own storage, it writes the
+ * Getting started page. Only once: deleting the guide or every page later
+ * does not bring it back, and a folder the user picked is left alone.
+ */
+const withGuide = async (
+	workspace: Workspace,
+	nodes: TreeNode[]
+): Promise<TreeNode[]> => {
+	const key = storageKey(GUIDE_KEY, workspace);
+	const seen = localStorage.getItem(key);
+	localStorage.setItem(key, "1");
+	if (seen || workspace.local || firstPage(nodes)) {
+		return nodes;
+	}
+	const written = await writeGuide(workspace).then(
+		() => true,
+		() => false
+	);
+	return written ? scanWorkspace(workspace) : nodes;
+};
 
 /**
  * Sidebar width and hidden state, remembered on this device. Dragging the edge
@@ -324,10 +348,11 @@ export function GroundApp() {
 	} = useSidebarLayout();
 
 	const load = useCallback(async (next: Workspace, openPath?: string) => {
-		const [nodes, trashed] = await Promise.all([
+		const [scanned, trashed] = await Promise.all([
 			scanWorkspace(next),
 			scanTrash(next).then(trashedPages, () => []),
 		]);
+		const nodes = await withGuide(next, scanned);
 		const saved =
 			openPath ?? localStorage.getItem(storageKey(LAST_PAGE_KEY, next));
 		const start = (saved && findPath(nodes, saved)?.at(-1)) || firstPage(nodes);
