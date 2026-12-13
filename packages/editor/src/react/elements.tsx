@@ -357,7 +357,7 @@ export function MentionElement(props: PlateElementProps) {
 	return (
 		<PlateElement {...props} as="span" className="inline">
 			<button
-				className="inline rounded-sm px-0.5 underline decoration-muted-foreground/40 underline-offset-2 hover:bg-accent"
+				className="inline rounded-sm px-0.5 text-left underline decoration-muted-foreground/40 underline-offset-2 hover:bg-accent"
 				contentEditable={false}
 				onClick={() => openPage?.(title, url)}
 				type="button"
