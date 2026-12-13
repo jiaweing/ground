@@ -764,7 +764,9 @@ export function GroundApp() {
 				onNewPage={(title) => newPage(null, title ?? undefined)}
 				onOpen={open}
 				onOpenChange={setPalette}
+				onOpenFolder={folderSupport ? pickFolder : null}
 				onOpenSettings={() => setSettings(true)}
+				onTrash={trash.length > 0 ? () => setTrashOpen(true) : null}
 				open={palette}
 				tree={tree}
 				workspace={workspace}
