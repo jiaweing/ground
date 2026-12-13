@@ -340,21 +340,27 @@ export function PageView({
 		return null;
 	}
 	const { meta } = page.file.frontMatter;
+	// A database page takes the full width, so its columns fit.
+	const column = schema ? "max-w-[1440px]" : "max-w-[912px]";
 	return (
 		<>
 			{meta.cover ? (
-				<PageCover
-					cover={meta.cover}
-					onChange={changeMeta}
-					onUpload={uploadImage}
-				/>
+				// The cover reaches a little past the text on each side, so the icon sits inside its corner.
+				<div
+					className={cn("mx-auto w-full px-3 pt-1 md:px-18 md:pt-2", column)}
+				>
+					<PageCover
+						cover={meta.cover}
+						onChange={changeMeta}
+						onUpload={uploadImage}
+					/>
+				</div>
 			) : null}
 			<article
 				className={cn(
 					"mx-auto w-full px-5 md:px-24",
 					headerSpace(meta),
-					// A database page takes the full width, so its columns fit.
-					schema ? "max-w-[1440px]" : "max-w-[912px]"
+					column
 				)}
 			>
 				<PageHeading meta={meta} onChange={changeMeta} onUpload={uploadImage}>

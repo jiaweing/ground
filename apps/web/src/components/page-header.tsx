@@ -20,9 +20,9 @@ import { PageIconGlyph, useWorkspaceImage } from "@/components/page-icon";
 import { loadEmoji, randomEmoji, rememberEmoji, savedTone } from "@/lib/emoji";
 
 /**
- * The page header (docs/design/app-ui.md, Page header): an optional cover
- * across the main area, an optional icon, and "Add icon" and "Add cover"
- * above the title. Both are saved in the page's front matter.
+ * The page header (docs/design/app-ui.md, Page header): an optional cover,
+ * a rounded banner over the page column, an optional icon, and "Add icon" and
+ * "Add cover" above the title. Both are saved in the page's front matter.
  */
 
 export type MetaEdit = (meta: NoteMeta) => NoteMeta;
@@ -139,7 +139,7 @@ export function PageCover({
 	return (
 		<div
 			className={cn(
-				"group/cover relative h-40 w-full select-none overflow-hidden md:h-[clamp(200px,30vh,280px)]",
+				"group/cover relative h-36 w-full select-none overflow-hidden rounded-3xl md:h-56",
 				cover.kind === "color" ? COVER_FILL[cover.color] : "bg-muted",
 				moving !== null && "cursor-grab touch-none active:cursor-grabbing"
 			)}
@@ -171,92 +171,91 @@ export function PageCover({
 					Drag the image to reposition
 				</span>
 			)}
-			<div className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto flex max-w-[912px] justify-end px-5 md:px-24">
-				<div
-					className={cn(
-						"pointer-events-auto flex gap-0.5 rounded-full bg-background/90 p-0.5 transition-opacity duration-100",
-						moving === null &&
-							`${HOVER_ONLY} [@media(hover:hover)]:group-hover/cover:opacity-100`
-					)}
-				>
-					{moving === null ? (
-						<>
-							<Popover onOpenChange={setPicking} open={picking}>
-								<PopoverTrigger
-									render={
-										<Button
-											className="tap-around relative"
-											size="xs"
-											variant="ghost"
-										/>
-									}
-								>
-									Change cover
-								</PopoverTrigger>
-								<PopoverContent
-									align="end"
-									className="w-[min(352px,calc(100vw-24px))] gap-3 p-3"
-								>
-									<CoverPicker
-										current={cover}
-										onPick={(color) => {
-											setPicking(false);
-											onChange(withCover({ color, kind: "color" }));
-										}}
-										onRemove={() => {
-											setPicking(false);
-											onChange(withCover(null));
-										}}
-										onUpload={upload}
+			<div
+				className={cn(
+					// Top right on a phone, where the icon takes the bottom left and the buttons would reach it.
+					"absolute top-2 right-2 flex gap-0.5 rounded-full bg-background/90 p-0.5 transition-opacity duration-100 md:top-auto md:right-3 md:bottom-3",
+					moving === null &&
+						`${HOVER_ONLY} [@media(hover:hover)]:group-hover/cover:opacity-100`
+				)}
+			>
+				{moving === null ? (
+					<>
+						<Popover onOpenChange={setPicking} open={picking}>
+							<PopoverTrigger
+								render={
+									<Button
+										className="tap-around relative"
+										size="xs"
+										variant="ghost"
 									/>
-								</PopoverContent>
-							</Popover>
-							{cover.kind === "image" ? (
-								<Button
-									className="tap-around relative"
-									onClick={() => setMoving(cover.offsetY)}
-									size="xs"
-									variant="ghost"
-								>
-									Reposition
-								</Button>
-							) : null}
+								}
+							>
+								Change cover
+							</PopoverTrigger>
+							<PopoverContent
+								align="end"
+								className="w-[min(352px,calc(100vw-24px))] gap-3 p-3"
+							>
+								<CoverPicker
+									current={cover}
+									onPick={(color) => {
+										setPicking(false);
+										onChange(withCover({ color, kind: "color" }));
+									}}
+									onRemove={() => {
+										setPicking(false);
+										onChange(withCover(null));
+									}}
+									onUpload={upload}
+								/>
+							</PopoverContent>
+						</Popover>
+						{cover.kind === "image" ? (
 							<Button
 								className="tap-around relative"
-								onClick={() => onChange(withCover(null))}
+								onClick={() => setMoving(cover.offsetY)}
 								size="xs"
 								variant="ghost"
 							>
-								Remove
+								Reposition
 							</Button>
-						</>
-					) : (
-						<>
-							<Button
-								className="tap-around relative"
-								onClick={() => {
-									if (cover.kind === "image") {
-										const offsetY = Math.round(moving * 1000) / 1000;
-										onChange(withCover({ ...cover, offsetY }));
-									}
-									setMoving(null);
-								}}
-								size="xs"
-								variant="ghost"
-							>
-								Save position
-							</Button>
-							<Button
-								className="tap-around relative"
-								onClick={() => setMoving(null)}
-								size="xs"
-								variant="ghost"
-							>
-								Cancel
-							</Button>
-						</>
-					)}
-				</div>
+						) : null}
+						<Button
+							className="tap-around relative"
+							onClick={() => onChange(withCover(null))}
+							size="xs"
+							variant="ghost"
+						>
+							Remove
+						</Button>
+					</>
+				) : (
+					<>
+						<Button
+							className="tap-around relative"
+							onClick={() => {
+								if (cover.kind === "image") {
+									const offsetY = Math.round(moving * 1000) / 1000;
+									onChange(withCover({ ...cover, offsetY }));
+								}
+								setMoving(null);
+							}}
+							size="xs"
+							variant="ghost"
+						>
+							Save position
+						</Button>
+						<Button
+							className="tap-around relative"
+							onClick={() => setMoving(null)}
+							size="xs"
+							variant="ghost"
+						>
+							Cancel
+						</Button>
+					</>
+				)}
 			</div>
 		</div>
 	);
@@ -397,7 +396,8 @@ export function PageHeading({
 							<button
 								aria-label="Change icon"
 								className={cn(
-									"relative z-10 -ml-1 flex size-16 items-center justify-center rounded-2xl outline-none transition-colors hover:bg-foreground/5 focus-visible:bg-foreground/5 aria-expanded:bg-foreground/5 md:size-20",
+									// No fill behind the icon: it grows a little under the pointer instead.
+									"relative z-10 -ml-1 flex size-16 items-center justify-center outline-none transition-transform duration-150 hover:scale-105 focus-visible:scale-110 active:scale-95 motion-reduce:transition-none md:size-20",
 									cover ? "-mt-8 md:-mt-10" : null
 								)}
 								type="button"

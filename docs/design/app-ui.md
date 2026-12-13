@@ -102,7 +102,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 +--------------------+--------------------------------------------------------------+
 | [G] Workspace v o + | Parent / Page title                       .   [mic]   [...] |  44 px top bar
 |   Notes             |                                                              |
-| v Projects          | ############### cover (optional) ######################### |
+| v Projects          |        (############ cover (optional) ############)          |
 |     Launch          |                                                              |
 |   Roadmap           |          [icon]                                              |
 |                     |          Page title                                          |
@@ -148,8 +148,8 @@ No system title bar: the window is one surface. The top bar, the sidebar header 
 
 ## Page header
 
-- **Cover.** Optional. Full main-area width, height `clamp(200px, 30vh, 280px)`, phone 160 px. Sources: a solid page colour (`--page-*-bg` in 8 swatches plus the brand green) or an image file, copied into the workspace folder. On hover, three small buttons appear bottom right, on a `--background` at 90% fill chip: Change cover, Reposition, Remove. Reposition drags the image vertically and saves the offset.
-- **Icon.** Emoji or uploaded image, 72 px (phone 56). With a cover, it overlaps the cover bottom by half its height. Without a cover, the header starts 80 px from the top (phone 32 px). Click opens the emoji picker: 352 px wide, search on top, recent row, then categories, skin tone control, Remove and Upload in the header.
+- **Cover.** Optional. A rounded banner (22 px corners) over the page column, never edge to edge: 24 px wider than the text on each side, 224 px tall; on a phone 12 px from the screen edges and 144 px tall. Sources: a solid page colour (`--page-*-bg` in 8 swatches plus the brand green) or an image file, copied into the workspace folder. On hover, three small buttons appear bottom right (top right on a phone, clear of the icon), on a `--background` at 90% fill chip: Change cover, Reposition, Remove. Reposition drags the image vertically and saves the offset.
+- **Icon.** Emoji or uploaded image, 72 px (phone 56). No fill behind it, also on hover and while its picker is open; under the pointer it grows slightly. With a cover, it overlaps the cover bottom by half its height. Without a cover, the header starts 80 px from the top (phone 32 px). Click opens the emoji picker: 352 px wide, search on top, recent row, then categories, skin tone control, Remove and Upload in the header.
 - **Add controls.** When the page has no icon or no cover, ghost buttons "Add icon" and "Add cover" sit above the title in 14 px muted text. They show on header hover on desktop, and always on touch devices.
 - **Title.** 40 px weight 500, the same 720 px column as the body. Placeholder "Untitled" in `--muted-foreground` at 60%. Enter moves to the first block. The title is also the file name on disk, so it saves with the body. A new page starts as the file "Untitled" with that name selected in the title, so the first key typed replaces it.
 
@@ -211,7 +211,7 @@ The sidebar shows its header and one muted 13 px line, "No pages yet". Creating 
 ```
 +----------------------------------+
 | [=]  Parent / Page title   [...] |  44 px
-|##################################|  cover 160 px
+| (##############################) |  cover 144 px, rounded
 |  [icon 56]                       |
 |  Page title (30 px)              |
 |                                  |
