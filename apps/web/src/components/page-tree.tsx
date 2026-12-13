@@ -208,7 +208,7 @@ function chevronVisibility(node: TreeNode, shown: boolean, touch: boolean) {
 	}
 	return touch
 		? "invisible"
-		: "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100";
+		: "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 pointer-coarse:invisible";
 }
 
 /** The page's emoji or image; a database without one shows a table icon. */
@@ -220,6 +220,14 @@ function RowIcon({ node }: { node: TreeNode }) {
 		<Table2Icon className="size-3.5 shrink-0 text-muted-foreground/70" />
 	) : null;
 }
+
+/** Touch: the chevron keeps its 20 px place in the indent and takes a 40 x 44 px tap area. */
+const CHEVRON_TAP =
+	"pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-y-3 pointer-coarse:after:-right-2 pointer-coarse:after:-left-3";
+
+/** Touch: the row buttons always show, 32 px, with a 40 x 44 px tap area. */
+const ACTION_TAP =
+	"pointer-coarse:relative pointer-coarse:size-8 pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-1.5";
 
 const ROW_BUTTON =
 	"flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10";
@@ -273,6 +281,7 @@ const rowClass = (state: {
 	cn(
 		"group/row relative flex items-center gap-2 rounded-xl pr-1 text-sm hover:bg-sidebar-accent hover:text-foreground has-[:focus-visible]:bg-sidebar-accent has-[:focus-visible]:text-foreground",
 		state.touch ? "h-9" : "h-7",
+		"pointer-coarse:h-11",
 		state.current
 			? "bg-sidebar-accent font-medium text-foreground"
 			: "text-muted-foreground",
@@ -376,8 +385,7 @@ function TreeRow({ depth, node }: { depth: number; node: TreeNode }) {
 					aria-label={open ? `Collapse ${node.title}` : `Expand ${node.title}`}
 					className={cn(
 						ROW_BUTTON,
-						// Phones: the 20 px button keeps its place and takes a 36 px tap area.
-						touch && "relative after:absolute after:-inset-2",
+						CHEVRON_TAP,
 						chevronVisibility(node, branch || open, touch)
 					)}
 					onClick={() => tree.onToggle(node.path)}
@@ -403,7 +411,7 @@ function TreeRow({ depth, node }: { depth: number; node: TreeNode }) {
 						aria-label={`More for ${node.title}`}
 						className={cn(
 							ROW_BUTTON,
-							touch && "relative after:absolute after:-inset-2",
+							ACTION_TAP,
 							!(touch || menu) &&
 								"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100",
 							menu && "bg-foreground/10"
@@ -419,7 +427,7 @@ function TreeRow({ depth, node }: { depth: number; node: TreeNode }) {
 					aria-label={`New ${node.database ? "row" : "page"} in ${node.title}`}
 					className={cn(
 						ROW_BUTTON,
-						touch && "relative after:absolute after:-inset-2",
+						ACTION_TAP,
 						!touch &&
 							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
 					)}

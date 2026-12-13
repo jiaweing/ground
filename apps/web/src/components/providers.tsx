@@ -2,6 +2,7 @@
 
 import { Toaster } from "@ground/ui/components/sonner";
 
+import { ThemeColor } from "./theme-color";
 import { ThemeProvider } from "./theme-provider";
 import { WindowFrame } from "./window-frame";
 
@@ -14,6 +15,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 			enableSystem
 		>
 			{children}
+			<ThemeColor />
 			<Toaster richColors />
 			<WindowFrame />
 		</ThemeProvider>

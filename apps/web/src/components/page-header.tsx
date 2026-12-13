@@ -56,7 +56,7 @@ const HOVER_ONLY =
 	"[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:has-aria-expanded:opacity-100";
 
 const GHOST =
-	"flex h-7 items-center gap-1.5 rounded-full px-2 text-muted-foreground text-sm outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:bg-foreground/5 focus-visible:text-foreground aria-expanded:bg-foreground/5 [&_svg]:size-4";
+	"tap-around relative flex h-7 items-center gap-1.5 rounded-full px-2 text-muted-foreground text-sm outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:bg-foreground/5 focus-visible:text-foreground aria-expanded:bg-foreground/5 [&_svg]:size-4";
 
 const isImage = (file: File): boolean => file.type.startsWith("image/");
 
@@ -182,7 +182,15 @@ export function PageCover({
 					{moving === null ? (
 						<>
 							<Popover onOpenChange={setPicking} open={picking}>
-								<PopoverTrigger render={<Button size="xs" variant="ghost" />}>
+								<PopoverTrigger
+									render={
+										<Button
+											className="tap-around relative"
+											size="xs"
+											variant="ghost"
+										/>
+									}
+								>
 									Change cover
 								</PopoverTrigger>
 								<PopoverContent
@@ -205,6 +213,7 @@ export function PageCover({
 							</Popover>
 							{cover.kind === "image" ? (
 								<Button
+									className="tap-around relative"
 									onClick={() => setMoving(cover.offsetY)}
 									size="xs"
 									variant="ghost"
@@ -213,6 +222,7 @@ export function PageCover({
 								</Button>
 							) : null}
 							<Button
+								className="tap-around relative"
 								onClick={() => onChange(withCover(null))}
 								size="xs"
 								variant="ghost"
@@ -223,6 +233,7 @@ export function PageCover({
 					) : (
 						<>
 							<Button
+								className="tap-around relative"
 								onClick={() => {
 									if (cover.kind === "image") {
 										const offsetY = Math.round(moving * 1000) / 1000;
@@ -235,7 +246,12 @@ export function PageCover({
 							>
 								Save position
 							</Button>
-							<Button onClick={() => setMoving(null)} size="xs" variant="ghost">
+							<Button
+								className="tap-around relative"
+								onClick={() => setMoving(null)}
+								size="xs"
+								variant="ghost"
+							>
 								Cancel
 							</Button>
 						</>
@@ -263,7 +279,12 @@ function CoverPicker({
 			<div className="flex items-center gap-1">
 				<span className="flex-1 px-1 font-medium text-[13px]">Cover</span>
 				{current ? (
-					<Button onClick={onRemove} size="xs" variant="ghost">
+					<Button
+						className="tap-around relative"
+						onClick={onRemove}
+						size="xs"
+						variant="ghost"
+					>
 						Remove
 					</Button>
 				) : null}

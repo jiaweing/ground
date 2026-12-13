@@ -413,31 +413,44 @@ function TitleInput({
 	/** A new page opens with its starting name selected, so typing replaces it. */
 	const selectOnFocus = useRef(autoFocus);
 	return (
-		<input
-			aria-label="Page title"
-			autoFocus={autoFocus}
-			className="mb-2 w-full bg-transparent font-medium text-[30px] leading-[1.2] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/60 md:text-[40px]"
-			onBlur={() => onCommit(draft)}
-			onChange={(event) => setDraft(event.target.value)}
-			onFocus={(event) => {
-				if (selectOnFocus.current) {
-					selectOnFocus.current = false;
-					event.currentTarget.select();
+		// A long title wraps. The hidden copy gives the box its height; the field lies over it.
+		<div className="mb-2 grid font-medium text-[30px] leading-[1.2] tracking-[-0.02em] md:text-[40px]">
+			<span
+				aria-hidden="true"
+				className="wrap-anywhere invisible col-start-1 row-start-1 whitespace-pre-wrap"
+			>
+				{`${draft || "Untitled"} `}
+			</span>
+			<textarea
+				aria-label="Page title"
+				autoFocus={autoFocus}
+				className="wrap-anywhere col-start-1 row-start-1 block w-full resize-none overflow-hidden whitespace-pre-wrap bg-transparent p-0 outline-none placeholder:text-muted-foreground/60"
+				onBlur={() => onCommit(draft)}
+				onChange={(event) =>
+					// One line of text: a pasted line break becomes a space.
+					setDraft(event.target.value.replace(/\s*\n\s*/g, " "))
 				}
-			}}
-			onKeyDown={(event) => {
-				if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-					event.preventDefault();
-					// Enter saves the title and moves on to the first block.
-					const body = event.currentTarget
-						.closest("article")
-						?.querySelector<HTMLElement>('[contenteditable="true"]');
-					event.currentTarget.blur();
-					body?.focus();
-				}
-			}}
-			placeholder="Untitled"
-			value={draft}
-		/>
+				onFocus={(event) => {
+					if (selectOnFocus.current) {
+						selectOnFocus.current = false;
+						event.currentTarget.select();
+					}
+				}}
+				onKeyDown={(event) => {
+					if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+						event.preventDefault();
+						// Enter saves the title and moves on to the first block.
+						const body = event.currentTarget
+							.closest("article")
+							?.querySelector<HTMLElement>('[contenteditable="true"]');
+						event.currentTarget.blur();
+						body?.focus();
+					}
+				}}
+				placeholder="Untitled"
+				rows={1}
+				value={draft}
+			/>
+		</div>
 	);
 }

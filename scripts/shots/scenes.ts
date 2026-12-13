@@ -38,7 +38,7 @@ export function seedWorkspace(_page: Page): Promise<SeedResult> {
 const PARENT = "Minimal pass";
 const SAVE_WAIT = 1200;
 
-const TITLE = 'input[aria-label="Page title"]';
+const TITLE = '[aria-label="Page title"]';
 
 /**
  * Name the new page, then go to its body. The new page opens with its title

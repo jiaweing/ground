@@ -892,7 +892,8 @@ export function GroundApp() {
 		<PageIconProvider workspace={workspace}>
 			<div
 				className={cn(
-					"flex h-svh",
+					// The notch and rounded corners of a phone held sideways stay clear.
+					"flex h-svh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]",
 					sidebarStyle === "inset" && "md:bg-sidebar"
 				)}
 				data-sidebar-style={sidebarStyle}
@@ -940,7 +941,7 @@ export function GroundApp() {
 					data-slot="page-column"
 				>
 					<header
-						className="flex h-11 shrink-0 items-center gap-1 px-2 md:px-3"
+						className="flex h-11 pointer-coarse:h-12 shrink-0 items-center gap-1 px-2 md:px-3"
 						data-tauri-drag-region
 					>
 						<button
@@ -979,7 +980,7 @@ export function GroundApp() {
 										<span className="hidden opacity-50 md:inline">/</span>
 									) : null}
 									<button
-										className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+										className="tap-h flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
 										disabled={node.kind !== "page"}
 										onClick={() => open(node.path)}
 										type="button"
@@ -1010,7 +1011,7 @@ export function GroundApp() {
 							/>
 						) : null}
 					</header>
-					<main className="min-h-0 flex-1 overflow-y-auto md:[scrollbar-gutter:stable_both-edges]">
+					<main className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges]">
 						{reopenName ? (
 							<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
 								<span className="text-muted-foreground">
@@ -1143,7 +1144,7 @@ export function GroundApp() {
 
 /** Icon buttons in the top bar: dim until the pointer or the keyboard is on them. */
 const BAR_BUTTON =
-	"flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:size-7";
+	"tap flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:size-7";
 
 /**
  * The top of the sidebar: the workspace name, which opens the workspace menu,
@@ -1184,7 +1185,7 @@ function SidebarHeader({
 	touch: boolean;
 }) {
 	const button = cn(
-		"flex shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground",
+		"tap flex shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground",
 		touch ? "size-9" : "size-7"
 	);
 	return (
@@ -1192,7 +1193,7 @@ function SidebarHeader({
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					className={cn(
-						"flex min-w-0 items-center gap-2 rounded-xl pr-1.5 pl-1 font-medium text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[popup-open]:bg-sidebar-accent",
+						"tap-h flex min-w-0 items-center gap-2 rounded-xl pr-1.5 pl-1 font-medium text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[popup-open]:bg-sidebar-accent",
 						touch ? "h-9" : "h-7"
 					)}
 				>

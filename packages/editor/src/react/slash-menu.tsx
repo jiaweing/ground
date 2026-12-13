@@ -416,7 +416,7 @@ function BlockOption({
 		<div
 			aria-selected={active}
 			className={cn(
-				"flex h-8 cursor-default select-none items-center gap-2.5 rounded-2xl px-2.5 text-sm",
+				"tap-h flex h-8 cursor-default select-none items-center gap-2.5 rounded-2xl px-2.5 text-sm",
 				active && "bg-accent text-accent-foreground"
 			)}
 			id={id}

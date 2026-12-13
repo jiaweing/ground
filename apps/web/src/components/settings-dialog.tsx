@@ -103,7 +103,7 @@ export function SettingsDialog({
 					<button
 						aria-current={section === item.value ? "page" : undefined}
 						className={cn(
-							"flex h-7 items-center rounded-xl px-2 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
+							"tap-h flex h-7 items-center rounded-xl px-2 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
 							section === item.value && "bg-sidebar-accent font-medium"
 						)}
 						key={item.value}
@@ -119,7 +119,7 @@ export function SettingsDialog({
 					{pushed ? (
 						<button
 							aria-label="Back to settings"
-							className="-ml-3 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:hidden"
+							className="tap -ml-3 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:hidden"
 							onClick={() => setPushed(false)}
 							type="button"
 						>
@@ -132,7 +132,7 @@ export function SettingsDialog({
 					</h2>
 					<DialogClose
 						aria-label="Close settings"
-						className="flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+						className="tap flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 					>
 						<XIcon className="size-4" />
 					</DialogClose>
@@ -274,7 +274,7 @@ function ThemeRow() {
 					<button
 						aria-pressed={theme === option.value}
 						className={cn(
-							"flex h-8 items-center gap-1.5 rounded-full px-3 text-muted-foreground text-sm hover:text-foreground [&_svg]:size-4",
+							"tap-h flex h-8 items-center gap-1.5 rounded-full px-3 text-muted-foreground text-sm hover:text-foreground [&_svg]:size-4",
 							theme === option.value &&
 								"bg-background font-medium text-foreground"
 						)}

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 
 import "../index.css";
 import Providers from "@/components/providers";
+import { THEME_COLOR } from "@/lib/theme-color";
 
 const geistSans = Geist({
 	subsets: ["latin"],
@@ -21,6 +22,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
 	initialScale: 1,
+	themeColor: [
+		{ color: THEME_COLOR.light, media: "(prefers-color-scheme: light)" },
+		{ color: THEME_COLOR.dark, media: "(prefers-color-scheme: dark)" },
+	],
 	viewportFit: "cover",
 	width: "device-width",
 };

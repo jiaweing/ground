@@ -137,7 +137,7 @@ export function ToggleElement(props: PlateElementProps) {
 		<PlateElement {...props} className={cn(BLOCK, "relative pl-6")}>
 			<button
 				aria-label={open ? "Collapse" : "Expand"}
-				className="absolute top-[5px] left-0 flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent"
+				className="absolute top-[5px] left-0 flex size-5 items-center justify-center rounded-full text-muted-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:-right-1 pointer-coarse:after:-left-5 hover:bg-accent"
 				contentEditable={false}
 				type="button"
 				{...buttonProps}

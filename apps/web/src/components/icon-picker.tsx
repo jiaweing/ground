@@ -29,10 +29,10 @@ const TONE_NAMES = [
 ];
 
 const GRID =
-	"grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] justify-items-center";
+	"grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] justify-items-center pointer-coarse:grid-cols-[repeat(auto-fill,minmax(44px,1fr))]";
 
 const EMOJI_BUTTON =
-	"flex size-9 items-center justify-center rounded-xl text-[22px] leading-none outline-none hover:bg-accent focus-visible:bg-accent";
+	"tap flex size-9 items-center justify-center rounded-xl text-[22px] leading-none outline-none hover:bg-accent focus-visible:bg-accent";
 
 /**
  * The page icon picker (docs/design/app-ui.md, Page header): search, recent
@@ -100,6 +100,7 @@ export function IconPicker({
 			<div className="flex items-center gap-1">
 				<span className="flex-1 px-1 font-medium text-[13px]">Emoji</span>
 				<Button
+					className="tap-around relative"
 					disabled={!groups}
 					onClick={() => groups && pick(randomEmoji(groups, tone))}
 					size="xs"
@@ -107,11 +108,21 @@ export function IconPicker({
 				>
 					Random
 				</Button>
-				<Button onClick={() => file.current?.click()} size="xs" variant="ghost">
+				<Button
+					className="tap-around relative"
+					onClick={() => file.current?.click()}
+					size="xs"
+					variant="ghost"
+				>
 					Upload
 				</Button>
 				{hasIcon ? (
-					<Button onClick={onRemove} size="xs" variant="ghost">
+					<Button
+						className="tap-around relative"
+						onClick={onRemove}
+						size="xs"
+						variant="ghost"
+					>
 						Remove
 					</Button>
 				) : null}
@@ -131,7 +142,7 @@ export function IconPicker({
 			</div>
 			<div className="flex items-center gap-1">
 				{choosingTone ? (
-					<div className="flex h-9 flex-1 items-center justify-between rounded-3xl bg-foreground/5 px-1">
+					<div className="flex h-9 pointer-coarse:h-11 flex-1 items-center justify-between rounded-3xl bg-foreground/5 px-1">
 						{TONE_HANDS.map((hand, index) => (
 							<button
 								aria-label={TONE_NAMES[index]}

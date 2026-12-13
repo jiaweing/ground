@@ -107,7 +107,7 @@ export function NotionImportDialog({
 				<h2 className="m-0 font-medium text-base">Import from Notion</h2>
 				<DialogClose
 					aria-label="Close import"
-					className="flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+					className="tap flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 				>
 					<XIcon className="size-4" />
 				</DialogClose>
@@ -226,7 +226,7 @@ function PickStep({
 				{plan.top.map((name) => (
 					<li key={name}>
 						{/* biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is the control */}
-						<label className="flex h-9 cursor-pointer items-center gap-3 rounded-2xl px-3 text-sm hover:bg-accent">
+						<label className="tap-h flex h-9 cursor-pointer items-center gap-3 rounded-2xl px-3 text-sm hover:bg-accent">
 							<Checkbox
 								checked={picked.has(name)}
 								onCheckedChange={(checked) => {
@@ -251,7 +251,7 @@ function PickStep({
 			) : null}
 			<div className="flex justify-end">
 				<button
-					className="h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-50"
+					className="tap-h h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-50"
 					disabled={picked.size === 0}
 					onClick={onRun}
 					type="button"
@@ -304,7 +304,7 @@ function ResultStep({
 			) : null}
 			<div className="flex justify-end">
 				<button
-					className="h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90"
+					className="tap-h h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90"
 					onClick={onDone}
 					type="button"
 				>

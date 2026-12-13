@@ -229,12 +229,28 @@ Drawer open:
 ```
 
 - The sidebar becomes a floating left drawer (see Drawers and sheets): `min(85vw, 320px)`, opened by the menu button or a swipe from the left edge, closed by tapping the scrim, swiping left, or opening a page. 150 ms slide.
-- Drawer rows are 36 px tall for touch, and so are the header buttons; the row `...` and `+` buttons are always visible, not on hover. A row shows its chevron only when it has pages inside. The workspace menu leaves out Hide sidebar and the shortcut hints.
+- Drawer rows are 44 px tall on a touch screen, and so are the header buttons; the row `...` and `+` buttons are always visible, not on hover. A row shows its chevron only when it has pages inside. The workspace menu leaves out Hide sidebar and the shortcut hints.
 - Top bar 44 px: menu button, breadcrumb showing only the current page title (truncated), `...` menu. The sync dot is the last line of the `...` menu: the dot and "Saved at 6:59 PM", "Saving" or "Not saved" in 12 px muted. A screen with no `...` menu keeps the dot in the bar.
 - No gutter handles. Long-press a block to open the block menu; drag after the long-press to move it.
 - A 44 px toolbar sits above the keyboard while editing: `+` (slash menu), turn into, to-do, undo, hide keyboard.
 - Slash menu: full width minus 16 px, max 50vh, above the keyboard. Command palette and settings are floating sheets.
-- All tap targets at least 36 px, primary ones 44 px.
+- All tap targets at least 44 px: see Touch.
+- The page title wraps onto more lines; it never cuts off.
+- The browser's own bars take the page colour (`theme-color`), following the theme picked in Settings.
+- The shell keeps clear of the notch and rounded corners with `env(safe-area-inset-*)`.
+
+## Touch
+
+These rules follow the pointer, not the width: they apply wherever the main pointer is a finger (`pointer: coarse`), so a phone held sideways and a tablet get them in the desktop layout too. A mouse keeps the compact sizes.
+
+- **44 px to the finger.** Every control is at least 44 px tall, and icon buttons 44 px wide. `packages/ui/src/styles/globals.css` has the three utilities: `tap` (an icon button or a pill grows to 44 x 44), `tap-h` (a row grows to 44 tall) and `tap-around` (a small control keeps its look and its tap area grows to 44 around it; the element must be positioned). The menus, selects, inputs, palette rows and switches in `packages/ui` carry them, so screens built from the kit need nothing more.
+- **Kept small on purpose,** where a larger area would take taps meant for the text beside it: the sidebar chevron (40 x 44 tap area), the row `...` and `+` (32 px, 40 x 44 tap area), the to-do checkbox (40 x 32), the toggle arrow (44 x 32) and the phone block handle (24 x 44).
+- **Top bars** are 48 px, so a 44 px button has room.
+- **Nothing on hover only.** What a mouse shows on hover is always shown: sidebar row buttons, answer actions.
+- **Pressed.** There is no hover on touch, so a pressed control dims to 60%.
+- **No keyboard hints.** Shortcut labels in menus and the palette are hidden.
+- **Fields are 16 px or more,** so iOS does not zoom the page when one takes focus.
+- **Double tap does not zoom** (`touch-action: manipulation`); pinch still does.
 
 ## Drawers and sheets
 

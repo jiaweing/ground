@@ -34,8 +34,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			theme={theme as ToasterProps["theme"]}
 			toastOptions={{
 				classNames: {
-					actionButton: "h-7! rounded-full! px-3!",
-					cancelButton: "h-7! rounded-full! px-3!",
+					actionButton:
+						"h-7! rounded-full! px-3! pointer-coarse:h-10! pointer-coarse:px-4!",
+					cancelButton:
+						"h-7! rounded-full! px-3! pointer-coarse:h-10! pointer-coarse:px-4!",
 					toast: "cn-toast px-5! font-sans",
 				},
 			}}

@@ -49,7 +49,7 @@ export function DictateButton() {
 			aria-label={label}
 			aria-pressed={recording}
 			className={cn(
-				"flex size-9 shrink-0 items-center justify-center rounded-full outline-none hover:bg-accent focus-visible:bg-accent md:size-7",
+				"tap flex size-9 shrink-0 items-center justify-center rounded-full outline-none hover:bg-accent focus-visible:bg-accent md:size-7",
 				recording
 					? "text-destructive"
 					: "text-muted-foreground/70 hover:text-foreground focus-visible:text-foreground"
@@ -64,7 +64,7 @@ export function DictateButton() {
 }
 
 const pill =
-	"h-8 shrink-0 rounded-full px-3 font-medium text-sm disabled:opacity-50";
+	"tap-around relative h-8 shrink-0 rounded-full px-3 font-medium text-sm disabled:opacity-50";
 
 function BarStatus({ now, voice }: { now: number; voice: VoiceState }) {
 	if (voice.recordingSince !== null) {
@@ -130,7 +130,7 @@ function BarActions({ voice }: { voice: VoiceState }) {
 				</button>
 				<button
 					aria-label="Cancel dictation"
-					className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+					className="tap-around relative flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
 					onClick={cancelDictation}
 					title="Cancel dictation"
 					type="button"

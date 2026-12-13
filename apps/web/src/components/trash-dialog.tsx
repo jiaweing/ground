@@ -8,7 +8,7 @@ import { useState } from "react";
 import type { TreeNode } from "@/lib/workspace";
 
 const ROW_BUTTON =
-	"h-8 shrink-0 rounded-full px-3 font-medium text-[13px] outline-none hover:bg-accent focus-visible:bg-accent disabled:opacity-60";
+	"tap-h h-8 shrink-0 rounded-full px-3 font-medium text-[13px] outline-none hover:bg-accent focus-visible:bg-accent disabled:opacity-60";
 
 /**
  * Trash: pages moved to `.trash/`, by title. Restore puts a page back where
@@ -64,7 +64,7 @@ export function TrashDialog({
 				<h2 className="m-0 font-medium text-base">Trash</h2>
 				<DialogClose
 					aria-label="Close trash"
-					className="flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+					className="tap flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 				>
 					<XIcon className="size-4" />
 				</DialogClose>

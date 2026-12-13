@@ -283,3 +283,74 @@
 		}
 	}
 }
+
+/*
+ * Touch (docs/design/app-ui.md, Touch): a finger needs 44 px. These apply
+ * only where the main pointer is a finger; a mouse keeps the compact sizes.
+ */
+
+/* An icon button or a pill. */
+@utility tap {
+	@media (pointer: coarse) {
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+	}
+}
+
+/* A row, or anything that must still shrink sideways. */
+@utility tap-h {
+	@media (pointer: coarse) {
+		min-height: 2.75rem;
+	}
+}
+
+/* A small control that keeps its look: the tap area grows around it. The element must be positioned. */
+@utility tap-around {
+	@media (pointer: coarse) {
+		&::after {
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			width: max(100%, 2.75rem);
+			height: max(100%, 2.75rem);
+			content: "";
+			translate: -50% -50%;
+		}
+	}
+}
+
+@layer base {
+	html {
+		/* A quick second tap is a second tap, not a zoom. Pinch still zooms. */
+		touch-action: manipulation;
+	}
+
+	@media (pointer: coarse) {
+		/* Touch has no hover: a pressed control dims, so the tap is seen to land. */
+		:where(
+				button,
+				summary,
+				a,
+				[role="button"],
+				[role="menuitem"],
+				[role="menuitemcheckbox"],
+				[role="menuitemradio"],
+				[role="option"]
+			):active:not(:disabled, [aria-disabled="true"]) {
+			opacity: 0.6;
+		}
+	}
+}
+
+/*
+ * iOS zooms the page when a field under 16 px takes focus. Outside the layers,
+ * so it wins over the text size utilities. `1em` is the parent's size: a field
+ * inside larger type, like the page title, keeps that size.
+ */
+@media (pointer: coarse) {
+	input,
+	textarea,
+	select {
+		font-size: max(1rem, 1em);
+	}
+}

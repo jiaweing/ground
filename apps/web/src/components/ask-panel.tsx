@@ -289,7 +289,7 @@ export function AskPanel({
 
 	const header = (
 		<div
-			className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-4"
+			className="flex h-11 pointer-coarse:h-12 shrink-0 items-center gap-1 pr-2 pl-4"
 			data-tauri-drag-region
 		>
 			<h2 className="m-0 flex-1 font-medium text-sm" data-tauri-drag-region>
@@ -368,7 +368,7 @@ export function AskPanel({
 				/>
 				<div className="flex items-center justify-between">
 					<button
-						className="h-6 rounded-full bg-background px-2.5 text-muted-foreground text-xs hover:text-foreground disabled:opacity-50"
+						className="tap-around relative h-6 pointer-coarse:h-8 rounded-full bg-background pointer-coarse:px-3 px-2.5 text-muted-foreground text-xs hover:text-foreground disabled:opacity-50"
 						disabled={!currentPath && scope === "all"}
 						onClick={() => setScope(scope === "all" ? "page" : "all")}
 						title={
@@ -383,7 +383,7 @@ export function AskPanel({
 					{busy ? (
 						<button
 							aria-label="Stop"
-							className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
+							className="tap-around relative flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
 							onClick={stop}
 							type="button"
 						>
@@ -392,7 +392,7 @@ export function AskPanel({
 					) : (
 						<button
 							aria-label="Send"
-							className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
+							className="tap-around relative flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
 							disabled={!draft.trim()}
 							onClick={send}
 							type="button"
@@ -470,7 +470,7 @@ export function AskButton({
 }
 
 const ICON_BUTTON =
-	"flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:opacity-40 disabled:hover:bg-transparent";
+	"tap flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:opacity-40 disabled:hover:bg-transparent";
 
 function TurnView({
 	busy,
@@ -535,7 +535,7 @@ function TurnView({
 						{turn.error}
 					</p>
 					<button
-						className="h-8 shrink-0 rounded-full bg-muted px-3 font-medium text-[13px] hover:bg-accent"
+						className="tap-h h-8 shrink-0 rounded-full bg-muted px-3 font-medium text-[13px] hover:bg-accent"
 						onClick={onRetry}
 						type="button"
 					>
@@ -548,7 +548,7 @@ function TurnView({
 					<span className="text-muted-foreground text-xs">Sources</span>
 					{rows.map(({ line, source }) => (
 						<button
-							className="flex h-8 min-w-0 items-center gap-2 rounded-2xl px-2 text-left text-[13px] hover:bg-accent"
+							className="tap-h flex h-8 min-w-0 items-center gap-2 rounded-2xl px-2 text-left text-[13px] hover:bg-accent"
 							key={source.n}
 							onClick={() => onOpenSource(source.path, line)}
 							type="button"

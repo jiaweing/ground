@@ -500,7 +500,7 @@ function PromptStep({
 					<div
 						aria-selected={index === activeIndex}
 						className={cn(
-							"flex h-8 cursor-default select-none items-center rounded-2xl px-2.5 text-sm",
+							"tap-h flex h-8 cursor-default select-none items-center rounded-2xl px-2.5 text-sm",
 							index === activeIndex && "bg-accent text-accent-foreground"
 						)}
 						id={optionId(index)}
@@ -568,7 +568,7 @@ function ResultStep({
 			</div>
 			{phase === "writing" ? (
 				<div className="flex justify-end px-2.5 pb-2.5">
-					<Button onClick={onStop} size="sm" variant="ghost">
+					<Button className="tap-h" onClick={onStop} size="sm" variant="ghost">
 						<SquareIcon className="fill-current" />
 						Stop
 					</Button>
@@ -596,6 +596,7 @@ function ResultStep({
 							/>
 							<Button
 								aria-label="Send"
+								className="tap-around relative"
 								disabled={!change.trim()}
 								size="icon-xs"
 								type="submit"
@@ -607,7 +608,11 @@ function ResultStep({
 					) : null}
 					<div className="flex flex-wrap items-center gap-1.5">
 						{phase === "done" && edit ? (
-							<Button onClick={() => onInsert(true)} size="sm">
+							<Button
+								className="tap-h"
+								onClick={() => onInsert(true)}
+								size="sm"
+							>
 								Replace selection
 							</Button>
 						) : null}
@@ -620,11 +625,16 @@ function ResultStep({
 								{target.replaceEmpty ? "Insert" : "Insert below"}
 							</Button>
 						) : null}
-						<Button onClick={onRetry} size="sm" variant="outline">
+						<Button
+							className="tap-h"
+							onClick={onRetry}
+							size="sm"
+							variant="outline"
+						>
 							Try again
 						</Button>
 						<Button
-							className="ml-auto"
+							className="tap-h ml-auto"
 							onClick={onClose}
 							size="sm"
 							variant="ghost"
@@ -719,7 +729,7 @@ export function AskAISelection({ onOpen }: { onOpen: () => void }) {
 	}
 	return createPortal(
 		<button
-			className="fade-in-0 fixed z-40 flex h-9 animate-in items-center gap-1.5 rounded-full bg-popover px-3 font-medium text-popover-foreground text-sm shadow-float duration-150 hover:bg-accent"
+			className="tap-h fade-in-0 fixed z-40 flex h-9 animate-in items-center gap-1.5 rounded-full bg-popover px-3 font-medium text-popover-foreground text-sm shadow-float duration-150 hover:bg-accent"
 			data-slot="ask-ai-selection"
 			onClick={onOpen}
 			onMouseDown={(event) => event.preventDefault()}

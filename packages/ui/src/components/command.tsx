@@ -71,7 +71,7 @@ function CommandInput({
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
 	return (
 		<div
-			className="m-1.5 mb-1 flex h-10 shrink-0 items-center gap-2 rounded-full bg-foreground/5 px-3.5"
+			className="m-1.5 mb-1 flex h-10 pointer-coarse:h-11 shrink-0 items-center gap-2 rounded-full bg-foreground/5 px-3.5"
 			data-slot="command-input-wrapper"
 		>
 			<SearchIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -142,7 +142,7 @@ function CommandItem({
 	return (
 		<CommandPrimitive.Item
 			className={cn(
-				"relative flex h-9 cursor-default select-none items-center gap-2.5 rounded-2xl px-3 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-accent data-[disabled=true]:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+				"tap-h relative flex h-9 cursor-default select-none items-center gap-2.5 rounded-2xl px-3 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-accent data-[disabled=true]:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
 				className
 			)}
 			data-slot="command-item"
@@ -157,7 +157,10 @@ function CommandShortcut({
 }: React.ComponentProps<"span">) {
 	return (
 		<span
-			className={cn("ml-auto text-muted-foreground text-xs", className)}
+			className={cn(
+				"ml-auto pointer-coarse:hidden text-muted-foreground text-xs",
+				className
+			)}
 			data-slot="command-shortcut"
 			{...props}
 		/>
