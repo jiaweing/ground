@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import {
 	type CSSProperties,
+	type MouseEvent,
 	type ReactNode,
 	type PointerEvent as ReactPointerEvent,
 	useCallback,
@@ -67,9 +68,11 @@ import {
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { TrashDialog } from "@/components/trash-dialog";
+import { useEdgeSwipe } from "@/hooks/use-edge-swipe";
 import { appendBlocks } from "@/lib/block-moves";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openSource } from "@/lib/help";
+import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
 import { canDrop, type DropPlace, dropPage } from "@/lib/page-moves";
 import {
 	autoStartModel,
@@ -435,6 +438,23 @@ const pageColumnClass = (style: SidebarStyle, hidden: boolean): string =>
 		style === "inset" && hidden && "md:ml-2"
 	);
 
+/** A right-click or a long press on a page in the breadcrumb opens its menu. */
+const crumbMenuHandlers = (
+	node: TreeNode,
+	openMenu: (menu: { anchor: MenuAnchor; node: TreeNode }) => void
+) => {
+	if (node.kind !== "page") {
+		return {};
+	}
+	return {
+		...longPress((x, y) => openMenu({ anchor: pointAnchor(x, y), node })),
+		onContextMenu: (event: MouseEvent) => {
+			event.preventDefault();
+			openMenu({ anchor: pointAnchor(event.clientX, event.clientY), node });
+		},
+	};
+};
+
 /** The menu a right-click on a page in the breadcrumb opens, while open. */
 function CrumbMenu({
 	menu,
@@ -476,6 +496,7 @@ export function GroundApp() {
 	const [currentPath, setCurrentPath] = useState<string | null>(null);
 	const [expanded, setExpanded] = useState<Set<string>>(new Set());
 	const [drawer, setDrawer] = useState(false);
+	useEdgeSwipe(!drawer, setDrawer);
 	const [palette, setPalette] = useState(false);
 	const [settings, setSettings] = useState(false);
 	const [exporting, setExporting] = useState<"page" | "workspace" | null>(null);
@@ -1200,19 +1221,13 @@ export function GroundApp() {
 										<span className="hidden opacity-50 md:inline">/</span>
 									) : null}
 									<button
-										className="tap-h flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+										{...crumbMenuHandlers(node, setCrumbMenu)}
+										className={cn(
+											"tap-h flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground",
+											LONG_PRESS_CLASS
+										)}
 										disabled={node.kind !== "page"}
 										onClick={() => open(node.path)}
-										onContextMenu={(event) => {
-											if (node.kind !== "page") {
-												return;
-											}
-											event.preventDefault();
-											setCrumbMenu({
-												anchor: pointAnchor(event.clientX, event.clientY),
-												node,
-											});
-										}}
 										type="button"
 									>
 										<CrumbIcon node={node} />

@@ -46,7 +46,7 @@ const FIRST_LINE: Record<string, string> = {
 };
 
 /** Blocks whose text a "Turn into" can keep. */
-const TEXT_TYPES = new Set<string>([
+export const TEXT_TYPES = new Set<string>([
 	KEYS.p,
 	...KEYS.heading,
 	KEYS.blockquote,
@@ -55,10 +55,10 @@ const TEXT_TYPES = new Set<string>([
 	KEYS.codeBlock,
 ]);
 
-const TURN_INTO = BLOCK_ITEMS.filter((item) => item.turnInto);
+export const TURN_INTO = BLOCK_ITEMS.filter((item) => item.turnInto);
 
 /** The kind a block is now, to mark it in "Turn into". */
-const kindOf = (element: TElement): BlockKind | undefined => {
+export const kindOf = (element: TElement): BlockKind | undefined => {
 	const style = element[KEYS.listType];
 	if (style === "todo") {
 		return "todo";
@@ -101,6 +101,28 @@ const targetIds = (editor: PlateEditor, element: TElement): string[] => {
 const pathOfId = (editor: PlateEditor, id: string): Path | undefined =>
 	editor.api.node<TElement>({ at: [], match: { id } })?.[1];
 
+/**
+ * `+`: a new paragraph below the block at `path`, or the block itself when it
+ * is an empty paragraph, with the slash menu open in it.
+ */
+export const addBlockBelow = (editor: PlateEditor, path: Path): void => {
+	const element = editor.api.node<TElement>(path)?.[0];
+	if (!element) {
+		return;
+	}
+	if (element.type === KEYS.p && editor.api.isEmpty(element)) {
+		editor.tf.select(editor.api.start(path) ?? path);
+	} else {
+		const at = PathApi.next(path);
+		editor.tf.insertNodes(
+			{ children: [{ text: "" }], type: KEYS.p },
+			{ at, select: true }
+		);
+	}
+	focusEditor(editor);
+	openSlashMenu(editor);
+};
+
 /** Wraps top-level blocks with the hover gutter: `+` and the drag handle. */
 export const BlockDraggable: RenderNodeWrapper = ({ editor, path }) => {
 	if (editor.dom.readOnly || path.length !== 1) {
@@ -136,20 +158,9 @@ function Draggable(props: PlateElementProps) {
 
 	const addBelow = () => {
 		const path = editor.api.findPath(element);
-		if (!path) {
-			return;
+		if (path) {
+			addBlockBelow(editor, path);
 		}
-		if (element.type === KEYS.p && editor.api.isEmpty(element)) {
-			editor.tf.select(editor.api.start(path) ?? path);
-		} else {
-			const at = PathApi.next(path);
-			editor.tf.insertNodes(
-				{ children: [{ text: "" }], type: KEYS.p },
-				{ at, select: true }
-			);
-		}
-		focusEditor(editor);
-		openSlashMenu(editor);
 	};
 
 	return (

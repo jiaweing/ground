@@ -95,6 +95,51 @@ export const outermost = (nodes: readonly TreeNode[]): TreeNode[] =>
 			!nodes.some((other) => other !== node && isWithin(node.path, other))
 	);
 
+/** A page or folder that pages can move into, with the titles above it. */
+export interface MoveTarget {
+	node: TreeNode;
+	/** The titles of the pages and folders it sits in, top first. */
+	trail: string[];
+}
+
+/**
+ * Where "Move to" can put `moving`, in tree order: every page and folder they
+ * can go inside, so not themselves, their subpages, a database or the place
+ * they are already in.
+ */
+export const moveTargets = (
+	nodes: readonly TreeNode[],
+	moving: readonly TreeNode[],
+	trail: string[] = [],
+	out: MoveTarget[] = []
+): MoveTarget[] => {
+	for (const node of nodes) {
+		if (canDropAll(moving, node, "inside")) {
+			out.push({ node, trail });
+		}
+		// A database's rows show in its grid; nothing goes inside them here.
+		if (!node.database) {
+			moveTargets(node.children, moving, [...trail, node.title], out);
+		}
+	}
+	return out;
+};
+
+/**
+ * The top-level page `moving` goes after to land at the end of the top
+ * level, or null when they are all there already.
+ */
+export const topLevelTarget = (
+	nodes: readonly TreeNode[],
+	moving: readonly TreeNode[]
+): TreeNode | null => {
+	const roots = new Set(nodes.map((node) => node.path));
+	if (moving.every((node) => roots.has(node.path))) {
+		return null;
+	}
+	return nodes.findLast((node) => canDropAll(moving, node, "after")) ?? null;
+};
+
 /**
  * Moves `node` next to or into `target` and writes the `order` keys that put
  * it there (docs/format.md, `order`). Returns the page's new path.

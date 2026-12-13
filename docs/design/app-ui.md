@@ -233,8 +233,10 @@ Drawer open:
 - The sidebar becomes a floating left drawer (see Drawers and sheets): `min(85vw, 320px)`, opened by the menu button or a swipe from the left edge, closed by tapping the scrim, swiping left, or opening a page. 150 ms slide.
 - Drawer rows are 44 px tall on a touch screen, and so are the header buttons; the row `...` and `+` buttons are always visible, not on hover. A row shows its chevron only when it has pages inside. The workspace menu leaves out Hide sidebar and the shortcut hints.
 - Top bar 44 px: menu button, breadcrumb showing only the current page title (truncated), `...` menu. The sync dot is the last line of the `...` menu: the dot and "Saved at 6:59 PM", "Saving" or "Not saved" in 12 px muted. A screen with no `...` menu keeps the dot in the bar.
-- No gutter handles. Long-press a block to open the block menu; drag after the long-press to move it.
-- A 44 px toolbar sits above the keyboard while editing: `+` (slash menu), turn into, to-do, undo, hide keyboard.
+- One gutter handle, on the block with the caret; tapping it opens the block menu. A long press on text keeps the system text menu (select, copy, paste).
+- A long press on a sidebar row, the empty space below the rows or the breadcrumb opens the same menu as a right-click; the text does not get selected.
+- Page menus have Move to: a sheet listing the pages it can go into, with search and Top level, so nothing needs dragging on a phone.
+- A 44 px toolbar sits above the keyboard while editing: `+` (slash menu), turn into, to-do, outdent, indent, undo, redo, then hide keyboard at the right end. Turn into and to-do show only on text blocks; undo and redo dim when there is nothing to undo or redo. The bar follows the keyboard with `visualViewport` and keeps the caret above it; Android also gets `interactive-widget=resizes-content`.
 - Slash menu: full width minus 16 px, max 50vh, above the keyboard. Command palette and settings are floating sheets.
 - All tap targets at least 44 px: see Touch.
 - The page title wraps onto more lines; it never cuts off.

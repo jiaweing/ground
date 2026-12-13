@@ -16,6 +16,7 @@ import { cn } from "@ground/ui/lib/utils";
 import {
 	ChevronRightIcon,
 	CopyIcon,
+	FolderInputIcon,
 	MoreHorizontalIcon,
 	PencilIcon,
 	PlusIcon,
@@ -34,7 +35,9 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { MovePicker } from "@/components/move-picker";
 import { PageIconGlyph } from "@/components/page-icon";
+import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
 import { canDropAll, type DropPlace, outermost } from "@/lib/page-moves";
 import type { TreeNode } from "@/lib/workspace";
 
@@ -167,6 +170,8 @@ interface TreeContextValue {
 	onDropBlocks: ((target: TreeNode, blocks: DraggedBlocks) => void) | null;
 	onDuplicate: (nodes: TreeNode[]) => void;
 	onMove: (nodes: TreeNode[], target: TreeNode, place: DropPlace) => void;
+	/** Opens "Move to" for `nodes`. */
+	onMoveTo: (nodes: TreeNode[]) => void;
 	onOpen: (node: TreeNode) => void;
 	onRename: (node: TreeNode) => void;
 	onToggle: (path: string) => void;
@@ -243,6 +248,7 @@ export function PageTree({
 	} | null>(null);
 	const [endOver, setEndOver] = useState(false);
 	const [endMenu, setEndMenu] = useState<MenuAnchor | null>(null);
+	const [moving, setMoving] = useState<TreeNode[] | null>(null);
 	const [selection, setSelection] = useState<Selection>({
 		anchor: null,
 		paths: NO_SELECTION,
@@ -339,10 +345,11 @@ export function PageTree({
 			onCreate,
 			onDropBlocks: onDropBlocks ?? null,
 			onDuplicate: done(onDuplicate),
-			onMove: (moving, target, place) => {
+			onMove: (pages, target, place) => {
 				setSelection({ anchor: null, paths: NO_SELECTION });
-				onMove(moving, target, place);
+				onMove(pages, target, place);
 			},
+			onMoveTo: setMoving,
 			onOpen,
 			onRename,
 			onToggle,
@@ -514,6 +521,7 @@ export function PageTree({
 	};
 
 	const last = nodes.at(-1);
+	const endHold = longPress((x, y) => setEndMenu(pointAnchor(x, y)));
 
 	return (
 		<TreeContext.Provider value={context}>
@@ -537,6 +545,7 @@ export function PageTree({
 				</ul>
 				{/* biome-ignore lint/a11y: the space below the rows: a drop there goes last, a right-click offers a new page; "New page" above does the same by keyboard */}
 				<div
+					{...endHold}
 					className="relative min-h-8 flex-1"
 					onContextMenu={(event) => {
 						event.preventDefault();
@@ -574,6 +583,14 @@ export function PageTree({
 						onClose={() => setEndMenu(null)}
 						onCreate={() => onCreate(null)}
 						topLevel
+					/>
+				) : null}
+				{moving ? (
+					<MovePicker
+						moving={moving}
+						nodes={nodes}
+						onClose={() => setMoving(null)}
+						onMove={context.onMove}
 					/>
 				) : null}
 			</div>
@@ -668,6 +685,7 @@ const rowClass = (state: {
 }) =>
 	cn(
 		"group/row relative flex items-center gap-2 rounded-xl pr-1 text-sm hover:bg-sidebar-accent hover:text-foreground has-[:focus-visible]:bg-sidebar-accent has-[:focus-visible]:text-foreground",
+		LONG_PRESS_CLASS,
 		state.touch ? "h-9" : "h-7",
 		"pointer-coarse:h-11",
 		state.current
@@ -763,19 +781,20 @@ function TreeRow({ depth, node }: { depth: number; node: TreeNode }) {
 		}
 	};
 
+	// A right-click outside the selection is about this row alone.
+	const openMenuAt = (anchor: MenuAnchor) =>
+		setMenu({ anchor, nodes: page ? tree.startDrag(node) : [node] });
 	const onContextMenu = (event: MouseEvent<HTMLDivElement>) => {
 		event.preventDefault();
-		// A right-click outside the selection is about this row alone.
-		setMenu({
-			anchor: menuPoint(event),
-			nodes: page ? tree.startDrag(node) : [node],
-		});
+		openMenuAt(menuPoint(event));
 	};
+	const hold = longPress((x, y) => openMenuAt(pointAnchor(x, y)));
 
 	return (
 		<li data-tree-path={node.path}>
-			{/* biome-ignore lint/a11y: the row's buttons are the keyboard path; drag and right-click add to them */}
+			{/* biome-ignore lint/a11y: the row's buttons are the keyboard path; drag, right-click and a long press add to them */}
 			<div
+				{...hold}
 				className={rowClass({
 					current,
 					dragged: dragging?.some((entry) => entry.path === node.path) ?? false,
@@ -977,6 +996,7 @@ function RowMenu({
 			onClose={onClose}
 			onCreate={() => tree.onCreate(node)}
 			onDuplicate={() => tree.onDuplicate(nodes)}
+			onMoveTo={() => tree.onMoveTo(nodes)}
 			onRename={() => tree.onRename(node)}
 			onTrash={() => tree.onTrash(nodes)}
 			shortcuts
@@ -999,8 +1019,8 @@ function Shortcut({ keys: text }: { keys: string | undefined }) {
 
 /**
  * The menu for a page, a folder or the space below the pages: a new page
- * inside, Rename, Duplicate and Move to trash, for one page or `count`.
- * Leave an action out to leave out its item.
+ * inside, Rename, Duplicate, Move to and Move to trash, for one page or
+ * `count`. Leave an action out to leave out its item.
  */
 export function PageMenu({
 	anchor,
@@ -1009,6 +1029,7 @@ export function PageMenu({
 	onClose,
 	onCreate,
 	onDuplicate,
+	onMoveTo,
 	onRename,
 	onTrash,
 	shortcuts = false,
@@ -1021,6 +1042,7 @@ export function PageMenu({
 	onClose: () => void;
 	onCreate?: () => void;
 	onDuplicate?: () => void;
+	onMoveTo?: () => void;
 	onRename?: () => void;
 	onTrash?: () => void;
 	/** Show the sidebar's keys; they work while a sidebar row has the focus. */
@@ -1054,6 +1076,12 @@ export function PageMenu({
 				<CopyIcon />
 				{several ? `Duplicate ${count} pages` : "Duplicate"}
 				<Shortcut keys={key?.duplicate} />
+			</DropdownMenuItem>
+		) : null,
+		onMoveTo ? (
+			<DropdownMenuItem key="move" onClick={run(onMoveTo)}>
+				<FolderInputIcon />
+				{several ? `Move ${count} pages to…` : "Move to…"}
 			</DropdownMenuItem>
 		) : null,
 	].filter(Boolean);

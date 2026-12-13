@@ -22,6 +22,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
 	initialScale: 1,
+	// Android: the keyboard shrinks the page, so the editing bar and menus sit above it.
+	interactiveWidget: "resizes-content",
 	themeColor: [
 		{ color: THEME_COLOR.light, media: "(prefers-color-scheme: light)" },
 		{ color: THEME_COLOR.dark, media: "(prefers-color-scheme: dark)" },

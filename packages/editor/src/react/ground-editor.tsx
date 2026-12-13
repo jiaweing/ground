@@ -121,6 +121,7 @@ import {
 	ToggleElement,
 } from "./elements";
 import { type AddFile, dropFiles, FilesPlugin } from "./files";
+import { KeyboardBar } from "./keyboard-bar";
 import { LeaveBlockPlugin } from "./leave-block";
 import { type LinkPage, PageDropPlugin, watchBlockDrags } from "./page-drag";
 import {
@@ -554,6 +555,7 @@ export function GroundEditor({
 							}}
 						/>
 					) : null}
+					<KeyboardBar />
 					{ai && !panel ? <AskAISelection onOpen={openOnSelection} /> : null}
 					{ai && panel ? (
 						<AIPanel

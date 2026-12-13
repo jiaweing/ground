@@ -28,6 +28,7 @@ export const guideText = (device: GuideDevice, place: string): string => {
 	const click = mac ? "⌘-click" : "Ctrl-click";
 	const pointer: string[] = touch
 		? [
+				"- While you type, the bar above the keyboard adds a block, turns the line into another kind or a to-do, indents it or takes it back out, undoes, redoes and puts the keyboard away.",
 				"- Tap a line, then the handle that shows on its left to turn the block into another kind, copy, duplicate or delete it.",
 				"- **Images and files:** paste them into the page. They are saved in the `attachments` folder next to your pages.",
 			]
@@ -68,7 +69,7 @@ export const guideText = (device: GuideDevice, place: string): string => {
 			? `- [ ] Start a new line, type ${slash} and pick a block`
 			: `- [ ] Press ${chip("Enter")} at the end of any line, type ${slash} and pick a block`,
 		touch
-			? "- [ ] Open the sidebar at the top left and make a page with its +"
+			? "- [ ] Open the sidebar at the top left, or swipe in from the left edge, and make a page with its +"
 			: "- [ ] Make a page with the + at the top of the sidebar",
 		touch
 			? '- [ ] Open Search in the sidebar and look for "trash"'
@@ -94,8 +95,8 @@ export const guideText = (device: GuideDevice, place: string): string => {
 			? "- **Icon and cover:** tap Add icon or Add cover above the title. Tap the icon to pick another emoji or upload an image; the cover's buttons change its colour, set an image or reposition it."
 			: "- **Icon and cover:** Add icon and Add cover show above the title when you point at it. Click the icon to pick another emoji or upload an image; point at the cover to change its colour, set an image or reposition it.",
 		touch
-			? "- **Reorder:** on a computer, drag a page in the sidebar above or below another, or onto it to put it inside."
-			: "- **Reorder:** drag a page in the sidebar above or below another, or onto it to put it inside.",
+			? "- **Move:** hold a page in the sidebar or tap its ⋯, then Move to and pick the page it goes into."
+			: "- **Reorder:** drag a page in the sidebar above or below another, or onto it to put it inside. Move to in its menu puts it inside another page from a list.",
 		...(touch
 			? []
 			: [
@@ -104,7 +105,7 @@ export const guideText = (device: GuideDevice, place: string): string => {
 					"- **Move blocks to another page:** drag a block's handle onto that page in the sidebar.",
 				]),
 		touch
-			? "- **Delete:** ⋯ at the top right, then Move to trash. Trash in the workspace menu brings it back."
+			? "- **Delete:** ⋯ at the top right, or hold the page in the sidebar, then Move to trash. Trash in the workspace menu brings it back."
 			: "- **Delete:** ⋯ at the top right or a right-click on the page in the sidebar, then Move to trash. Trash in the workspace menu brings it back.",
 		"",
 		"The workspace menu opens from Ground at the top of the sidebar.",
