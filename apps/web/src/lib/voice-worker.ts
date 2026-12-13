@@ -73,7 +73,11 @@ const cachedFile = async (
 	return blob;
 };
 
-/** Parakeet through parakeet.js: the graphics card when it works, else WebAssembly. */
+/**
+ * Parakeet through parakeet.js on WebAssembly. Its 4-bit encoder gives wrong
+ * text on WebGPU (one word for a whole sentence), so the graphics card is not
+ * used.
+ */
 const loadParakeet = async (
 	request: Extract<VoiceRequest, { type: "load" }>
 ): Promise<Transcribe> => {
@@ -90,18 +94,14 @@ const loadParakeet = async (
 	const urls = blobs.map((blob) => URL.createObjectURL(blob));
 	const [encoderUrl = "", decoderUrl = "", tokenizerUrl = ""] = urls;
 	const { fromUrls } = await import("parakeet.js");
-	const open = (backend: "wasm" | "webgpu-hybrid") =>
-		fromUrls({
-			backend,
+	try {
+		const parakeet = await fromUrls({
+			backend: "wasm",
 			decoderUrl,
 			encoderUrl,
 			preprocessorBackend: "js",
 			tokenizerUrl,
 		});
-	try {
-		const parakeet = await open(
-			"gpu" in navigator ? "webgpu-hybrid" : "wasm"
-		).catch(() => open("wasm"));
 		return async (audio) =>
 			(await parakeet.transcribeLongAudio(audio, SAMPLE_RATE)).text;
 	} finally {
