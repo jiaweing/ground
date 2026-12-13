@@ -27,6 +27,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { PageIconGlyph } from "@/components/page-icon";
 import { canDrop, type DropPlace } from "@/lib/page-moves";
 import type { TreeNode } from "@/lib/workspace";
 
@@ -210,10 +211,10 @@ function chevronVisibility(node: TreeNode, shown: boolean, touch: boolean) {
 		: "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100";
 }
 
-/** The page's emoji; a database without one shows a table icon. */
+/** The page's emoji or image; a database without one shows a table icon. */
 function RowIcon({ node }: { node: TreeNode }) {
-	if (node.icon && !node.icon.includes("/")) {
-		return <span className="shrink-0 text-sm leading-none">{node.icon}</span>;
+	if (node.icon) {
+		return <PageIconGlyph className="size-4 text-sm" icon={node.icon} />;
 	}
 	return node.database ? (
 		<Table2Icon className="size-3.5 shrink-0 text-muted-foreground/70" />

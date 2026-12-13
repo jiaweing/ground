@@ -613,6 +613,31 @@ export const pageText = (page: OpenedPage, value: PageFile["value"]): string =>
 		{ previous: page.file }
 	);
 
+/**
+ * The page with new front matter (icon, cover) and its body, not yet written.
+ * The file is read back from the new text, so the next body save compares
+ * against the new front matter and keeps it.
+ */
+export const pageWithMeta = (
+	page: OpenedPage,
+	value: PageFile["value"],
+	meta: NoteMeta
+): OpenedPage => {
+	const text = writePageFile(
+		{ meta, props: page.file.frontMatter.props, value },
+		{ previous: page.file }
+	);
+	const read = readPageFile(text, { stem: stemOf(page.path) });
+	return { ...page, file: { ...read, value }, text };
+};
+
+/** Copies an image into attachments/ and gives its workspace path, for an icon or cover. */
+export const saveImage = async (
+	workspace: Workspace,
+	file: File
+): Promise<string> =>
+	joinPath(ATTACHMENTS_DIR, await saveAttachment(workspace, file));
+
 const copyDir = async (
 	from: FileSystemDirectoryHandle,
 	to: FileSystemDirectoryHandle

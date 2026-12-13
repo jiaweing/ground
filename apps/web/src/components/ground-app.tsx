@@ -51,6 +51,7 @@ import { GithubMark } from "@/components/github-mark";
 import { GroundMark } from "@/components/ground-mark";
 import { ImportDialog } from "@/components/import-dialog";
 import { NotionImportDialog } from "@/components/notion-import-dialog";
+import { PageIconGlyph, PageIconProvider } from "@/components/page-icon";
 import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
@@ -888,247 +889,255 @@ export function GroundApp() {
 	);
 
 	return (
-		<div
-			className={cn("flex h-svh", sidebarStyle === "inset" && "md:bg-sidebar")}
-			data-sidebar-style={sidebarStyle}
-			ref={rootRef}
-			style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
-		>
-			{sidebarHidden ? (
-				<div
-					aria-hidden="true"
-					className="fixed inset-y-0 left-0 z-30 hidden w-3 md:block"
-					onPointerEnter={() => setPeek(true)}
-				/>
-			) : null}
-			<aside
-				className={asideClass(sidebarStyle, sidebarHidden, peek)}
-				data-slot="sidebar"
-				data-state={sidebarHidden ? "hidden" : "open"}
-				onPointerLeave={() => setPeek(false)}
+		<PageIconProvider workspace={workspace}>
+			<div
+				className={cn(
+					"flex h-svh",
+					sidebarStyle === "inset" && "md:bg-sidebar"
+				)}
+				data-sidebar-style={sidebarStyle}
+				ref={rootRef}
+				style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
 			>
-				{sidebarTop(false)}
-				<div className="min-h-0 flex-1 overflow-y-auto">
-					{sidebarTree(false)}
-				</div>
-				{sidebarHidden && !peek ? null : (
+				{sidebarHidden ? (
 					<div
 						aria-hidden="true"
-						className={cn(
-							"absolute inset-y-0 right-0 w-1.5 cursor-col-resize transition-colors duration-100 hover:bg-foreground/10",
-							resizing && "bg-foreground/10"
-						)}
-						onPointerDown={startResize}
+						className="fixed inset-y-0 left-0 z-30 hidden w-3 md:block"
+						onPointerEnter={() => setPeek(true)}
 					/>
-				)}
-			</aside>
-			<Drawer
-				header={sidebarTop(true)}
-				label="Pages"
-				onClose={() => setDrawer(false)}
-				open={drawer}
-			>
-				{sidebarTree(true)}
-			</Drawer>
-			<div
-				className={pageColumnClass(sidebarStyle, sidebarHidden)}
-				data-slot="page-column"
-			>
-				<header
-					className="flex h-11 shrink-0 items-center gap-1 px-2 md:px-3"
-					data-tauri-drag-region
+				) : null}
+				<aside
+					className={asideClass(sidebarStyle, sidebarHidden, peek)}
+					data-slot="sidebar"
+					data-state={sidebarHidden ? "hidden" : "open"}
+					onPointerLeave={() => setPeek(false)}
 				>
-					<button
-						aria-label="Open pages"
-						className={cn(BAR_BUTTON, "md:hidden")}
-						onClick={() => setDrawer(true)}
-						type="button"
-					>
-						<MenuIcon className="size-4" />
-					</button>
-					{sidebarHidden ? (
-						<button
-							aria-label="Show sidebar"
-							className={cn(BAR_BUTTON, "max-md:hidden")}
-							onClick={toggleSidebar}
-							title={`Show sidebar (${sidebarShortcut()})`}
-							type="button"
-						>
-							<PanelLeftOpenIcon className="size-4" />
-						</button>
-					) : null}
-					<nav
-						aria-label="Breadcrumb"
-						className="flex min-w-0 flex-1 items-center gap-0.5 text-[13px] text-muted-foreground"
-						data-tauri-drag-region
-					>
-						{trail.map((node, index) => (
-							<span
-								className={cn(
-									"flex min-w-0 items-center gap-1",
-									index < trail.length - 1 && "hidden md:flex"
-								)}
-								key={node.path}
-							>
-								{index > 0 ? (
-									<span className="hidden opacity-50 md:inline">/</span>
-								) : null}
-								<button
-									className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-									disabled={node.kind !== "page"}
-									onClick={() => open(node.path)}
-									type="button"
-								>
-									<CrumbIcon node={node} />
-									<span className="truncate">{node.title}</span>
-								</button>
-							</span>
-						))}
-					</nav>
-					<AskButton
-						className={BAR_BUTTON}
-						onClick={() => setAsking((old) => !old)}
-						open={asking}
-					/>
-					{current ? (
-						<TopBarActions
-							dictate={dictation}
-							onExport={() => setExporting("page")}
-							onTrash={() => {
-								if (currentPath) {
-									moveToTrash(currentPath).catch(() => undefined);
-								}
-							}}
-							page={current.kind === "page"}
-							savedAt={savedAt}
-							state={saveState}
-						/>
-					) : null}
-				</header>
-				<main className="min-h-0 flex-1 overflow-y-auto md:[scrollbar-gutter:stable_both-edges]">
-					{reopenName ? (
-						<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
-							<span className="text-muted-foreground">
-								{reopenName} needs your permission again.
-							</span>
-							<button
-								className="rounded-full bg-muted px-3 py-1 font-medium hover:bg-accent"
-								onClick={reopen}
-								type="button"
-							>
-								Open {reopenName}
-							</button>
-						</div>
-					) : null}
-					{current && currentPath ? (
-						<PageView
-							childTitles={childTitles}
-							flushRef={flushPage}
-							focusTitle={newPath === currentPath}
-							key={pageEpoch}
-							onOpenNew={openNew}
-							onOpenPath={open}
-							onOpenTitle={openTitle}
-							onRenamed={onRenamed}
-							onSaved={onSaved}
-							onSaveState={onSaveState}
-							onTreeChange={onTreeChange}
-							path={currentPath}
-							workspace={workspace}
-						/>
-					) : (
-						<FirstRun
-							canOpen={folderSupport}
-							label={workspace.label}
-							onImport={() => setImporting(true)}
-							onImportNotion={() => setImportingNotion(true)}
-							onNewPage={() => newPage(null)}
-							onOpenFolder={pickFolder}
+					{sidebarTop(false)}
+					<div className="min-h-0 flex-1 overflow-y-auto">
+						{sidebarTree(false)}
+					</div>
+					{sidebarHidden && !peek ? null : (
+						<div
+							aria-hidden="true"
+							className={cn(
+								"absolute inset-y-0 right-0 w-1.5 cursor-col-resize transition-colors duration-100 hover:bg-foreground/10",
+								resizing && "bg-foreground/10"
+							)}
+							onPointerDown={startResize}
 						/>
 					)}
-				</main>
+				</aside>
+				<Drawer
+					header={sidebarTop(true)}
+					label="Pages"
+					onClose={() => setDrawer(false)}
+					open={drawer}
+				>
+					{sidebarTree(true)}
+				</Drawer>
+				<div
+					className={pageColumnClass(sidebarStyle, sidebarHidden)}
+					data-slot="page-column"
+				>
+					<header
+						className="flex h-11 shrink-0 items-center gap-1 px-2 md:px-3"
+						data-tauri-drag-region
+					>
+						<button
+							aria-label="Open pages"
+							className={cn(BAR_BUTTON, "md:hidden")}
+							onClick={() => setDrawer(true)}
+							type="button"
+						>
+							<MenuIcon className="size-4" />
+						</button>
+						{sidebarHidden ? (
+							<button
+								aria-label="Show sidebar"
+								className={cn(BAR_BUTTON, "max-md:hidden")}
+								onClick={toggleSidebar}
+								title={`Show sidebar (${sidebarShortcut()})`}
+								type="button"
+							>
+								<PanelLeftOpenIcon className="size-4" />
+							</button>
+						) : null}
+						<nav
+							aria-label="Breadcrumb"
+							className="flex min-w-0 flex-1 items-center gap-0.5 text-[13px] text-muted-foreground"
+							data-tauri-drag-region
+						>
+							{trail.map((node, index) => (
+								<span
+									className={cn(
+										"flex min-w-0 items-center gap-1",
+										index < trail.length - 1 && "hidden md:flex"
+									)}
+									key={node.path}
+								>
+									{index > 0 ? (
+										<span className="hidden opacity-50 md:inline">/</span>
+									) : null}
+									<button
+										className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+										disabled={node.kind !== "page"}
+										onClick={() => open(node.path)}
+										type="button"
+									>
+										<CrumbIcon node={node} />
+										<span className="truncate">{node.title}</span>
+									</button>
+								</span>
+							))}
+						</nav>
+						<AskButton
+							className={BAR_BUTTON}
+							onClick={() => setAsking((old) => !old)}
+							open={asking}
+						/>
+						{current ? (
+							<TopBarActions
+								dictate={dictation}
+								onExport={() => setExporting("page")}
+								onTrash={() => {
+									if (currentPath) {
+										moveToTrash(currentPath).catch(() => undefined);
+									}
+								}}
+								page={current.kind === "page"}
+								savedAt={savedAt}
+								state={saveState}
+							/>
+						) : null}
+					</header>
+					<main className="min-h-0 flex-1 overflow-y-auto md:[scrollbar-gutter:stable_both-edges]">
+						{reopenName ? (
+							<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
+								<span className="text-muted-foreground">
+									{reopenName} needs your permission again.
+								</span>
+								<button
+									className="rounded-full bg-muted px-3 py-1 font-medium hover:bg-accent"
+									onClick={reopen}
+									type="button"
+								>
+									Open {reopenName}
+								</button>
+							</div>
+						) : null}
+						{current && currentPath ? (
+							<PageView
+								childTitles={childTitles}
+								flushRef={flushPage}
+								focusTitle={newPath === currentPath}
+								key={pageEpoch}
+								onIconChange={() => {
+									scanWorkspace(workspace).then(setTree, () => undefined);
+								}}
+								onOpenNew={openNew}
+								onOpenPath={open}
+								onOpenTitle={openTitle}
+								onRenamed={onRenamed}
+								onSaved={onSaved}
+								onSaveState={onSaveState}
+								onTreeChange={onTreeChange}
+								path={currentPath}
+								workspace={workspace}
+							/>
+						) : (
+							<FirstRun
+								canOpen={folderSupport}
+								label={workspace.label}
+								onImport={() => setImporting(true)}
+								onImportNotion={() => setImportingNotion(true)}
+								onNewPage={() => newPage(null)}
+								onOpenFolder={pickFolder}
+							/>
+						)}
+					</main>
+				</div>
+				<AskPanel
+					currentPath={currentPath}
+					onOpenChange={setAsking}
+					onOpenPage={open}
+					open={asking}
+					tree={tree}
+					workspace={workspace}
+				/>
+				<CommandPalette
+					currentPath={currentPath}
+					dictate={current?.kind === "page" && dictation}
+					onAsk={() => setAsking(true)}
+					onExport={() => setExporting("workspace")}
+					onGuide={openGuide}
+					onImport={() => setImporting(true)}
+					onImportNotion={() => setImportingNotion(true)}
+					onNewPage={(title) => newPage(null, title ?? undefined)}
+					onOpen={open}
+					onOpenChange={setPalette}
+					onOpenFolder={folderSupport ? pickFolder : null}
+					onOpenSettings={() => setSettings(true)}
+					onTrash={trash.length > 0 ? () => setTrashOpen(true) : null}
+					open={palette}
+					tree={tree}
+					workspace={workspace}
+				/>
+				<SettingsDialog
+					onExport={() => {
+						setSettings(false);
+						setExporting("workspace");
+					}}
+					onImport={() => {
+						setSettings(false);
+						setImporting(true);
+					}}
+					onImportNotion={() => {
+						setSettings(false);
+						setImportingNotion(true);
+					}}
+					onOpenChange={setSettings}
+					open={settings}
+					workspace={workspace}
+				/>
+				<ExportDialog
+					onOpenChange={(next) => {
+						if (!next) {
+							setExporting(null);
+						}
+					}}
+					open={exporting !== null}
+					page={current?.kind === "page" ? current : null}
+					startWith={exporting ?? "workspace"}
+					workspace={workspace}
+				/>
+				<TrashDialog
+					onDelete={deleteFromTrash}
+					onOpenChange={setTrashOpen}
+					onRestore={restoreFromTrash}
+					open={trashOpen}
+					pages={trash}
+				/>
+				<DictationBar />
+				<ImportDialog
+					onImported={(first) => {
+						// Null right after the import (the tree refreshes behind the result),
+						// then the first page when "Open imported pages" is chosen.
+						load(workspace, first ?? currentPath ?? undefined);
+					}}
+					onOpenChange={setImporting}
+					open={importing}
+					workspace={workspace}
+				/>
+				<NotionImportDialog
+					onImported={(first) => {
+						load(workspace, first ?? currentPath ?? undefined);
+					}}
+					onOpenChange={setImportingNotion}
+					open={importingNotion}
+					workspace={workspace}
+				/>
 			</div>
-			<AskPanel
-				currentPath={currentPath}
-				onOpenChange={setAsking}
-				onOpenPage={open}
-				open={asking}
-				tree={tree}
-				workspace={workspace}
-			/>
-			<CommandPalette
-				currentPath={currentPath}
-				dictate={current?.kind === "page" && dictation}
-				onAsk={() => setAsking(true)}
-				onExport={() => setExporting("workspace")}
-				onGuide={openGuide}
-				onImport={() => setImporting(true)}
-				onImportNotion={() => setImportingNotion(true)}
-				onNewPage={(title) => newPage(null, title ?? undefined)}
-				onOpen={open}
-				onOpenChange={setPalette}
-				onOpenFolder={folderSupport ? pickFolder : null}
-				onOpenSettings={() => setSettings(true)}
-				onTrash={trash.length > 0 ? () => setTrashOpen(true) : null}
-				open={palette}
-				tree={tree}
-				workspace={workspace}
-			/>
-			<SettingsDialog
-				onExport={() => {
-					setSettings(false);
-					setExporting("workspace");
-				}}
-				onImport={() => {
-					setSettings(false);
-					setImporting(true);
-				}}
-				onImportNotion={() => {
-					setSettings(false);
-					setImportingNotion(true);
-				}}
-				onOpenChange={setSettings}
-				open={settings}
-				workspace={workspace}
-			/>
-			<ExportDialog
-				onOpenChange={(next) => {
-					if (!next) {
-						setExporting(null);
-					}
-				}}
-				open={exporting !== null}
-				page={current?.kind === "page" ? current : null}
-				startWith={exporting ?? "workspace"}
-				workspace={workspace}
-			/>
-			<TrashDialog
-				onDelete={deleteFromTrash}
-				onOpenChange={setTrashOpen}
-				onRestore={restoreFromTrash}
-				open={trashOpen}
-				pages={trash}
-			/>
-			<DictationBar />
-			<ImportDialog
-				onImported={(first) => {
-					// Null right after the import (the tree refreshes behind the result),
-					// then the first page when "Open imported pages" is chosen.
-					load(workspace, first ?? currentPath ?? undefined);
-				}}
-				onOpenChange={setImporting}
-				open={importing}
-				workspace={workspace}
-			/>
-			<NotionImportDialog
-				onImported={(first) => {
-					load(workspace, first ?? currentPath ?? undefined);
-				}}
-				onOpenChange={setImportingNotion}
-				open={importingNotion}
-				workspace={workspace}
-			/>
-		</div>
+		</PageIconProvider>
 	);
 }
 
@@ -1285,13 +1294,11 @@ const SAVE_TIME = new Intl.DateTimeFormat(undefined, {
 
 /** The page's own emoji in the breadcrumb, on screens wide enough to show the trail. */
 function CrumbIcon({ node }: { node: TreeNode }) {
-	if (!node.icon || node.icon.includes("/")) {
+	if (!node.icon) {
 		return null;
 	}
 	return (
-		<span className="hidden shrink-0 text-sm leading-none md:inline">
-			{node.icon}
-		</span>
+		<PageIconGlyph className="hidden size-4 text-sm md:flex" icon={node.icon} />
 	);
 }
 

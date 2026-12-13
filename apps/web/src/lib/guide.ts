@@ -87,6 +87,9 @@ export const guideText = (device: GuideDevice, place: string): string => {
 			? "- **Rename:** edit the title at the top of the page."
 			: "- **Rename:** edit the title at the top of the page, or right-click the page in the sidebar.",
 		touch
+			? "- **Icon and cover:** tap Add icon or Add cover above the title. Tap the icon to pick another emoji or upload an image; the cover's buttons change its colour, set an image or reposition it."
+			: "- **Icon and cover:** Add icon and Add cover show above the title when you point at it. Click the icon to pick another emoji or upload an image; point at the cover to change its colour, set an image or reposition it.",
+		touch
 			? "- **Reorder:** on a computer, drag a page in the sidebar above or below another, or onto it to put it inside."
 			: "- **Reorder:** drag a page in the sidebar above or below another, or onto it to put it inside.",
 		"- **Delete:** ⋯ at the top right, then Move to trash. Trash in the workspace menu brings it back.",

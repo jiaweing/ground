@@ -1,5 +1,6 @@
 "use client";
 
+import type { NoteMeta } from "@ground/core/files/front-matter";
 import type { PageValue } from "@ground/core/model/content";
 import type { DictationHandle } from "@ground/editor/lib/dictation";
 import {
@@ -19,6 +20,7 @@ import {
 	useState,
 } from "react";
 import { DatabaseView, databaseSchemaOf } from "@/components/database-view";
+import { PageCover, PageHeading } from "@/components/page-header";
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { registerDictationTarget } from "@/lib/voice";
 import {
@@ -27,8 +29,10 @@ import {
 	type OpenedPage,
 	openPage,
 	pageText,
+	pageWithMeta,
 	renamePage,
 	saveAttachment,
+	saveImage,
 	type Workspace,
 	writeText,
 } from "@/lib/workspace";
@@ -49,6 +53,7 @@ export function PageView({
 	onRenamed,
 	onSaved,
 	onSaveState,
+	onIconChange,
 	onTreeChange,
 	path,
 	workspace,
@@ -65,6 +70,8 @@ export function PageView({
 	/** After a page's text is written, with the text, so search can index it. */
 	onSaved?: (path: string, text: string) => void;
 	onSaveState: (state: SaveState) => void;
+	/** After this page's icon changed, so the sidebar and breadcrumb show it. */
+	onIconChange?: () => void;
 	/** After pages under this one were added, renamed or trashed (database rows). */
 	onTreeChange: () => void;
 	path: string;
@@ -289,55 +296,109 @@ export function PageView({
 		});
 	};
 
+	// An icon or cover change: written behind pending body saves, with the body.
+	const changeMeta = (edit: (meta: NoteMeta) => NoteMeta) => {
+		save();
+		saving.current = saving.current.then(async () => {
+			const { current } = pageRef;
+			if (!current) {
+				return;
+			}
+			const before = current.file.frontMatter.meta;
+			const next = pageWithMeta(
+				current,
+				value.current ?? current.file.value,
+				edit(before)
+			);
+			pageRef.current = next;
+			lastText.current = next.text;
+			setPage(next);
+			onSaveState("saving");
+			try {
+				await writeText(workspace.root, next.path, next.text);
+				onSaveState("saved");
+				onSaved?.(next.path, next.text);
+				if (next.file.frontMatter.meta.icon !== before.icon) {
+					onIconChange?.();
+				}
+			} catch {
+				onSaveState("error");
+			}
+		});
+	};
+
+	const uploadImage = (file: File) => saveImage(workspace, file);
+
 	if (error) {
 		return <p className="px-5 pt-8 text-muted-foreground md:px-24">{error}</p>;
 	}
 	if (!page) {
 		return null;
 	}
+	const { meta } = page.file.frontMatter;
 	return (
-		<article
-			className={cn(
-				"mx-auto w-full px-5 pt-8 md:px-24 md:pt-20",
-				// A database page takes the full width, so its columns fit.
-				schema ? "max-w-[1440px]" : "max-w-[912px]"
-			)}
-		>
-			<TitleInput
-				autoFocus={focusTitle}
-				key={`title-${loads}`}
-				onCommit={rename}
-				title={page.title}
-			/>
-			{schema ? (
-				<DatabaseView
-					onChanged={onTreeChange}
-					onOpenRow={onOpenPath}
-					path={page.path}
-					schema={schema}
-					workspace={workspace}
+		<>
+			{meta.cover ? (
+				<PageCover
+					cover={meta.cover}
+					onChange={changeMeta}
+					onUpload={uploadImage}
 				/>
 			) : null}
-			<GroundEditor
-				addFile={addFile}
-				ai={ai}
-				createSubpage={createSubpage}
-				key={`editor-${loads}`}
-				onChange={(next) => {
-					value.current = next as PageValue;
-					if (timer.current) {
-						clearTimeout(timer.current);
-					}
-					timer.current = setTimeout(save, SAVE_DELAY);
-				}}
-				onEditor={onEditor}
-				openPage={onOpenTitle}
-				resolveFile={resolveFile}
-				value={page.file.value as EditorValue}
-			/>
-		</article>
+			<article
+				className={cn(
+					"mx-auto w-full px-5 md:px-24",
+					headerSpace(meta),
+					// A database page takes the full width, so its columns fit.
+					schema ? "max-w-[1440px]" : "max-w-[912px]"
+				)}
+			>
+				<PageHeading meta={meta} onChange={changeMeta} onUpload={uploadImage}>
+					<TitleInput
+						autoFocus={focusTitle}
+						key={`title-${loads}`}
+						onCommit={rename}
+						title={page.title}
+					/>
+				</PageHeading>
+				{schema ? (
+					<DatabaseView
+						onChanged={onTreeChange}
+						onOpenRow={onOpenPath}
+						path={page.path}
+						schema={schema}
+						workspace={workspace}
+					/>
+				) : null}
+				<GroundEditor
+					addFile={addFile}
+					ai={ai}
+					createSubpage={createSubpage}
+					key={`editor-${loads}`}
+					onChange={(next) => {
+						value.current = next as PageValue;
+						if (timer.current) {
+							clearTimeout(timer.current);
+						}
+						timer.current = setTimeout(save, SAVE_DELAY);
+					}}
+					onEditor={onEditor}
+					openPage={onOpenTitle}
+					resolveFile={resolveFile}
+					value={page.file.value as EditorValue}
+				/>
+			</article>
+		</>
 	);
 }
+
+/** Room above the heading: an icon overlaps the cover; without a cover the page starts lower. */
+const headerSpace = (meta: NoteMeta): string => {
+	if (!meta.cover) {
+		return "pt-8 md:pt-20";
+	}
+	return meta.icon ? "pt-0" : "pt-5 md:pt-8";
+};
 
 function TitleInput({
 	autoFocus,

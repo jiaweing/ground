@@ -34,6 +34,7 @@ import {
 import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toggleDictation } from "@/components/dictation";
+import { PageIconGlyph } from "@/components/page-icon";
 import { settingsShortcut } from "@/components/settings-dialog";
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { openDocs } from "@/lib/help";
@@ -597,7 +598,7 @@ function PageIcon({ icon }: { icon: string | null }): ReactNode {
 	return (
 		<span className="flex size-5 shrink-0 items-center justify-center">
 			{icon ? (
-				<span className="text-base leading-none">{icon}</span>
+				<PageIconGlyph className="size-5 text-base" icon={icon} />
 			) : (
 				<FileTextIcon />
 			)}
