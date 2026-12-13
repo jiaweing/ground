@@ -31,6 +31,7 @@ import {
 	openPage,
 	pageText,
 	pageWithMeta,
+	readText,
 	renamePage,
 	saveAttachment,
 	saveImage,
@@ -42,6 +43,66 @@ import { editorAI } from "@/lib/write-ai";
 export type SaveState = "error" | "saved" | "saving";
 
 const SAVE_DELAY = 400;
+
+/**
+ * Leaving the site or closing the tab right after an edit (a ticked to-do, a
+ * folded toggle) can stop the save before it runs or cut the write off. When
+ * the page is hidden, the text not yet on disk is kept here, synchronously, and
+ * written the next time that page opens, if the file still holds a text the
+ * edit started from.
+ */
+const UNSAVED_KEY = "ground:unsaved";
+
+interface Unsaved {
+	/** Texts the file may hold if the edit did not reach it. */
+	bases: string[];
+	path: string;
+	text: string;
+	workspace: string;
+}
+
+const workspaceKey = (workspace: Workspace): string =>
+	workspace.local ? workspace.label : "";
+
+const readUnsaved = (): Unsaved | null => {
+	try {
+		return JSON.parse(localStorage.getItem(UNSAVED_KEY) ?? "null");
+	} catch {
+		return null;
+	}
+};
+
+const keepUnsaved = (entry: Unsaved | null) => {
+	try {
+		if (entry) {
+			localStorage.setItem(UNSAVED_KEY, JSON.stringify(entry));
+		} else {
+			localStorage.removeItem(UNSAVED_KEY);
+		}
+	} catch {
+		// Storage full or blocked: the normal save still runs.
+	}
+};
+
+const unsavedFor = (workspace: Workspace, path: string): Unsaved | null => {
+	const entry = readUnsaved();
+	return entry?.workspace === workspaceKey(workspace) && entry.path === path
+		? entry
+		: null;
+};
+
+/** Writes the text kept by `keepUnsaved` to its page, unless the file changed since. */
+const recoverUnsaved = async (workspace: Workspace, path: string) => {
+	const entry = unsavedFor(workspace, path);
+	if (!entry) {
+		return;
+	}
+	const now = await readText(workspace.root, path).catch(() => null);
+	if (now !== null && now !== entry.text && entry.bases.includes(now)) {
+		await writeText(workspace.root, path, entry.text);
+	}
+	keepUnsaved(null);
+};
 
 /** One page: its title (the file name) and its body, saved to the Markdown file as you type. */
 export function PageView({
@@ -90,6 +151,8 @@ export function PageView({
 	const pageRef = useRef<OpenedPage | null>(null);
 	const value = useRef<PageValue | null>(null);
 	const lastText = useRef("");
+	/** The last text known to be in the file (lastText may still be on its way). */
+	const written = useRef("");
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const saving = useRef<Promise<void>>(Promise.resolve());
 	const chat = useChatModel();
@@ -122,6 +185,10 @@ export function PageView({
 			.then(() => writeText(workspace.root, current.path, text))
 			.then(
 				() => {
+					written.current = text;
+					if (unsavedFor(workspace, current.path)?.text === text) {
+						keepUnsaved(null);
+					}
 					onSaveState("saved");
 					onSaved?.(current.path, text);
 				},
@@ -138,6 +205,7 @@ export function PageView({
 		let live = true;
 		setError(null);
 		save()
+			.then(() => recoverUnsaved(workspace, path).catch(() => undefined))
 			.then(() => openPage(workspace, path, childTitles))
 			.then(
 				(opened) => {
@@ -147,6 +215,7 @@ export function PageView({
 					pageRef.current = opened;
 					value.current = opened.file.value;
 					lastText.current = opened.text;
+					written.current = opened.text;
 					setPage(opened);
 					loaded.current += 1;
 					setLoads((count) => count + 1);
@@ -182,6 +251,7 @@ export function PageView({
 				pageRef.current = opened;
 				value.current = opened.file.value;
 				lastText.current = opened.text;
+				written.current = opened.text;
 				setPage(opened);
 				loaded.current += 1;
 				setLoads((count) => count + 1);
@@ -202,6 +272,39 @@ export function PageView({
 		},
 		[save]
 	);
+
+	// Leaving the site, closing the tab or switching apps: keep what is not on
+	// disk yet (see recoverUnsaved) and start writing it now, not after the delay.
+	useEffect(() => {
+		const leave = () => {
+			const { current } = pageRef;
+			const next = value.current;
+			if (!(current && next)) {
+				return;
+			}
+			const text = pageText(current, next);
+			if (text !== written.current) {
+				keepUnsaved({
+					bases: [written.current, lastText.current],
+					path: current.path,
+					text,
+					workspace: workspaceKey(workspace),
+				});
+			}
+			save();
+		};
+		const onVisibility = () => {
+			if (document.visibilityState === "hidden") {
+				leave();
+			}
+		};
+		window.addEventListener("pagehide", leave);
+		document.addEventListener("visibilitychange", onVisibility);
+		return () => {
+			window.removeEventListener("pagehide", leave);
+			document.removeEventListener("visibilitychange", onVisibility);
+		};
+	}, [save, workspace]);
 
 	useEffect(() => {
 		if (!flushRef) {
@@ -291,6 +394,7 @@ export function PageView({
 				);
 				pageRef.current = renamed;
 				lastText.current = renamed.text;
+				written.current = renamed.text;
 				setPage(renamed);
 				onSaveState("saved");
 				await onRenamed(current.path, renamed.path);
@@ -320,6 +424,7 @@ export function PageView({
 			onSaveState("saving");
 			try {
 				await writeText(workspace.root, next.path, next.text);
+				written.current = next.text;
 				onSaveState("saved");
 				onSaved?.(next.path, next.text);
 				if (next.file.frontMatter.meta.icon !== before.icon) {

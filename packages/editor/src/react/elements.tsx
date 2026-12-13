@@ -7,7 +7,7 @@ import {
 	useTodoListElement,
 	useTodoListElementState,
 } from "@platejs/list/react";
-import { useToggleButton, useToggleButtonState } from "@platejs/toggle/react";
+import { TogglePlugin, useToggleButtonState } from "@platejs/toggle/react";
 import { ChevronRightIcon, FileTextIcon, PaperclipIcon } from "lucide-react";
 import type { TElement } from "platejs";
 import {
@@ -18,7 +18,15 @@ import {
 	type RenderNodeWrapper,
 	useReadOnly,
 } from "platejs/react";
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import {
+	createContext,
+	type MouseEvent,
+	type ReactNode,
+	use,
+	useEffect,
+	useLayoutEffect,
+	useState,
+} from "react";
 
 /**
  * Block and inline components for the Ground editor, sized to
@@ -130,9 +138,40 @@ export function CalloutElement(props: PlateElementProps) {
 	);
 }
 
+/**
+ * A toggle's open state belongs to the page: `expanded` is written as
+ * `> [!note]+` (docs/format.md), so a toggle opened before leaving the page is
+ * open again on return or reload. Plate's `openIds` follows `expanded`.
+ */
 export function ToggleElement(props: PlateElementProps) {
-	const state = useToggleButtonState(props.element.id as string);
-	const { buttonProps, open } = useToggleButton(state);
+	const { editor, element } = props;
+	const id = element.id as string;
+	const expanded = element.expanded === true;
+	const { open } = useToggleButtonState(id);
+	useLayoutEffect(() => {
+		const openIds = editor.getOption(TogglePlugin, "openIds");
+		if (openIds?.has(id) !== expanded) {
+			editor.getApi(TogglePlugin).toggle.toggleIds([id], expanded);
+		}
+	}, [editor, expanded, id]);
+	const buttonProps = {
+		onClick: (event: MouseEvent) => {
+			event.preventDefault();
+			const path = editor.api.findPath(element);
+			if (!path) {
+				return;
+			}
+			// Folding is not an edit to undo, but it is saved with the page.
+			editor.tf.withoutSaving(() => {
+				if (open) {
+					editor.tf.unsetNodes("expanded", { at: path });
+				} else {
+					editor.tf.setNodes({ expanded: true }, { at: path });
+				}
+			});
+		},
+		onMouseDown: (event: MouseEvent) => event.preventDefault(),
+	};
 	return (
 		<PlateElement {...props} className={cn(BLOCK, "relative pl-6")}>
 			<button
