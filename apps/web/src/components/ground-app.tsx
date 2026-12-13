@@ -33,6 +33,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { toast } from "sonner";
 import { AskButton, AskPanel } from "@/components/ask-panel";
 import { CommandPalette, paletteShortcut } from "@/components/command-palette";
 import {
@@ -445,14 +446,25 @@ export function GroundApp() {
 
 	// The page goes to `.trash/` with its subpages; its parent opens, or the
 	// first page when it was at the top.
+	// A message says so and offers Undo.
 	const moveToTrash = async (path: string) => {
 		if (!workspace) {
 			return;
 		}
 		await flushPage.current?.();
 		const parent = trail.at(-2);
-		await trashPage(workspace, path);
+		const trashed = await trashPage(workspace, path);
 		await load(workspace, parent?.kind === "page" ? parent.path : "");
+		toast("Moved to trash", {
+			action: {
+				label: "Undo",
+				onClick: () => {
+					restorePage(workspace, trashed)
+						.then((restored) => load(workspace, restored))
+						.catch(() => toast.error("The page could not be put back."));
+				},
+			},
+		});
 	};
 
 	const restoreFromTrash = async (page: TreeNode) => {

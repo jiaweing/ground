@@ -129,7 +129,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
   - **Standard.** One surface: the sidebar and the page both sit on `--background`, with no line and no fill between them.
   - **Inset.** The whole window is `--sidebar`; the page column floats 8 px from the top, right and bottom as a `rounded-xl` card on `--background` with `shadow-sm` and no ring.
   - **Floating.** The window is `--background`; the sidebar floats 8 px from the top, left and bottom as a `rounded-xl` card on `--sidebar` with `shadow-float` and no ring.
-- **Trash** opens from the workspace menu as a popover under the workspace button, 360 px wide, 420 px max height: a filter input, then rows of title, parent path in 12 px muted, and two icon buttons: restore and delete forever. Delete forever asks once in a small confirm dialog. Empty trash shows one muted line: "Trash is empty".
+- **Trash** opens from the workspace menu as a popover under the workspace button, 360 px wide, 420 px max height: a filter input, then rows of title, parent path in 12 px muted, and two icon buttons: restore and delete forever. Delete forever asks once in a small confirm dialog. Empty trash shows one muted line: "Trash is empty". Moving a page to trash shows one message, "Moved to trash", with an Undo button that puts the page back where it was.
 
 ## Top bar
 
