@@ -256,4 +256,24 @@
 	::selection {
 		background-color: var(--selection);
 	}
+	/* Keyboard focus is a fill, never an outline box (docs/design/app-ui.md).
+	   Without this the browser draws its own focus line on any control that
+	   sets none. Forced-colours mode drops fills, so it keeps an outline. */
+	:focus-visible {
+		outline-style: none;
+	}
+	/* Every button and link gets a focus fill even when it names none: a tint
+	   laid over its own fill, so a filled button keeps its colour. */
+	:is(button, a, summary, [role="button"]):focus-visible {
+		background-image: linear-gradient(
+			color-mix(in oklab, var(--foreground) 8%, transparent),
+			color-mix(in oklab, var(--foreground) 8%, transparent)
+		);
+	}
+	@media (forced-colors: active) {
+		:focus-visible {
+			outline: 2px solid transparent;
+			outline-offset: 2px;
+		}
+	}
 }

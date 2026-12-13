@@ -525,13 +525,16 @@ export function GroundApp() {
 
 	if (problem) {
 		return (
-			<main className="flex h-svh items-center justify-center px-5 text-muted-foreground">
+			<main
+				className="flex h-svh items-center justify-center px-5 text-muted-foreground"
+				data-tauri-drag-region
+			>
 				{problem}
 			</main>
 		);
 	}
 	if (!(workspace && tree)) {
-		return <main className="h-svh" />;
+		return <main className="h-svh" data-tauri-drag-region />;
 	}
 
 	const sidebarTop = (touch: boolean) => (
@@ -642,7 +645,10 @@ export function GroundApp() {
 				className={pageColumnClass(sidebarStyle, sidebarHidden)}
 				data-slot="page-column"
 			>
-				<header className="flex h-11 shrink-0 items-center gap-1 px-2 md:px-3">
+				<header
+					className="flex h-11 shrink-0 items-center gap-1 px-2 md:px-3"
+					data-tauri-drag-region
+				>
 					<button
 						aria-label="Open pages"
 						className={cn(BAR_BUTTON, "md:hidden")}
@@ -665,6 +671,7 @@ export function GroundApp() {
 					<nav
 						aria-label="Breadcrumb"
 						className="flex min-w-0 flex-1 items-center gap-0.5 text-[13px] text-muted-foreground"
+						data-tauri-drag-region
 					>
 						{trail.map((node, index) => (
 							<span
@@ -859,7 +866,7 @@ function SidebarHeader({
 		touch ? "size-9" : "size-7"
 	);
 	return (
-		<div className="flex items-center p-2">
+		<div className="flex items-center p-2" data-tauri-drag-region>
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					className={cn(

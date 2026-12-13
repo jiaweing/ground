@@ -105,9 +105,44 @@ figure.shiki {
 	border-width: 0;
 }
 
-/* The rail beside "On this page". The marker for the current heading stays. */
-svg [class*="stroke-fd-foreground"] {
+/* "On this page" has no rail and no marker line: the current heading is the
+   one in full-strength text. */
+svg [class*="stroke-fd-foreground"],
+#nd-toc svg path {
 	stroke: transparent;
+}
+
+#nd-toc [style*="offset-path"] {
+	display: none;
+}
+
+/* Keyboard focus is a fill, never a ring or an outline box. Forced-colours
+   mode drops fills, so it keeps an outline. */
+:focus-visible {
+	--tw-ring-shadow: 0 0 #0000 !important;
+	--tw-ring-offset-shadow: 0 0 #0000 !important;
+	outline-style: none !important;
+}
+
+@media (forced-colors: active) {
+	:focus-visible {
+		outline: 2px solid transparent !important;
+		outline-offset: 2px;
+	}
+}
+
+/* The focus fill is a tint laid over whatever the control already has, so a
+   filled button keeps its own colour and readable text. */
+:is(a, button, summary, [tabindex="0"]):focus-visible {
+	background-image: linear-gradient(
+		var(--ground-fill-strong),
+		var(--ground-fill-strong)
+	);
+}
+
+/* So the focus fill on a heading link has the same corners as the rest. */
+#nd-toc a {
+	border-radius: 0.5rem;
 }
 
 /* A divider and a quote bar are marks the writer put on the page, so they
