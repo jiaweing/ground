@@ -141,7 +141,7 @@ function Draggable(props: PlateElementProps) {
 	);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const handle = useRef<HTMLButtonElement | null>(null);
-	/** A phone has no hover: the block with the caret shows one handle instead. */
+	/** A phone or tablet has no hover: the block with the caret shows one handle instead. */
 	const touchHandle = useRef<HTMLButtonElement | null>(null);
 	const [menuFrom, setMenuFrom] = useState<"gutter" | "touch">("gutter");
 	const caretHere = useEditorSelector(
@@ -170,7 +170,7 @@ function Draggable(props: PlateElementProps) {
 		>
 			<div
 				className={cn(
-					"absolute top-0 -left-12 hidden w-12 items-center justify-end opacity-0 transition-opacity duration-100 group-hover/block:opacity-100 has-[[data-popup-open]]:opacity-100 md:flex",
+					"absolute top-0 -left-12 hidden w-12 items-center justify-end opacity-0 transition-opacity duration-100 group-hover/block:opacity-100 has-[[data-popup-open]]:opacity-100 md:pointer-fine:flex",
 					FIRST_LINE[element.type] ?? "h-8"
 				)}
 				contentEditable={false}
@@ -211,7 +211,7 @@ function Draggable(props: PlateElementProps) {
 				<div
 					className={cn(
 						// z-10: a to-do checkbox has a wider tap area that reaches over the handle.
-						"absolute top-0 -left-5 z-10 flex w-5 items-center justify-center md:hidden",
+						"absolute top-0 -left-5 z-10 flex w-5 items-center justify-center md:pointer-fine:hidden",
 						FIRST_LINE[element.type] ?? "h-8"
 					)}
 					contentEditable={false}
