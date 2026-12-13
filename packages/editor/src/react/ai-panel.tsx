@@ -446,7 +446,7 @@ function PromptStep({
 	const optionId = (index: number) => `${listId}-${index}`;
 	return (
 		<>
-			<div className="flex items-center gap-2 border-b px-3 py-2">
+			<div className="flex items-center gap-2 px-3 pt-2 pb-1">
 				<SparklesIcon className="size-4 shrink-0 text-muted-foreground" />
 				<input
 					aria-activedescendant={
@@ -566,14 +566,14 @@ function ResultStep({
 				) : null}
 			</div>
 			{phase === "writing" ? (
-				<div className="flex justify-end border-t px-2 py-2">
+				<div className="flex justify-end px-2 pb-2">
 					<Button onClick={onStop} size="sm" variant="ghost">
 						<SquareIcon className="fill-current" />
 						Stop
 					</Button>
 				</div>
 			) : (
-				<div className="flex flex-col gap-2 border-t p-2">
+				<div className="flex flex-col gap-2 px-2 pb-2">
 					{phase === "done" ? (
 						<form
 							className="flex items-center gap-2 rounded-md bg-foreground/5 pr-1 pl-3"
