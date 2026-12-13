@@ -1,8 +1,15 @@
 "use client";
 
 import { Input } from "@ground/ui/components/input";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@ground/ui/components/select";
 import { CheckIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { SecondaryButton } from "@/components/secondary-button";
 import {
 	type ChatModelSettings,
@@ -29,7 +36,10 @@ type TestState =
 	| { kind: "works" }
 	| { kind: "failed"; message: string };
 
-const FIELD = "h-8 w-full rounded-md bg-muted px-2.5 text-sm outline-none";
+const PROVIDER_ITEMS = PROVIDER_ORDER.map((id) => ({
+	label: PROVIDERS[id].label,
+	value: id,
+}));
 
 /**
  * Settings > AI > Chat model (docs/design/app-ui.md, AI settings): the model the
@@ -45,7 +55,6 @@ export function ChatModelSection() {
 	const [test, setTest] = useState<TestState>(
 		saved.works ? { kind: "works" } : { kind: "idle" }
 	);
-	const listId = useId();
 	const provider = PROVIDERS[draft.provider];
 	const keySaved =
 		provider.key &&
@@ -119,18 +128,26 @@ export function ChatModelSection() {
 				</p>
 			</div>
 			<Field label="Provider">
-				<select
-					aria-label="Provider"
-					className={FIELD}
-					onChange={(event) => pickProvider(event.target.value as ChatProvider)}
+				<Select
+					items={PROVIDER_ITEMS}
+					onValueChange={(id) => {
+						if (id) {
+							pickProvider(id as ChatProvider);
+						}
+					}}
 					value={draft.provider}
 				>
-					{PROVIDER_ORDER.map((id) => (
-						<option key={id} value={id}>
-							{PROVIDERS[id].label}
-						</option>
-					))}
-				</select>
+					<SelectTrigger aria-label="Provider">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{PROVIDER_ITEMS.map((item) => (
+							<SelectItem key={item.value} value={item.value}>
+								{item.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 			</Field>
 			{draft.provider === "anthropic" ? null : (
 				<Field label="Base URL">
@@ -175,22 +192,22 @@ export function ChatModelSection() {
 				</Field>
 			) : null}
 			<Field label="Model">
-				<Input
-					aria-label="Model"
-					className="bg-muted"
-					list={models.length > 0 ? listId : undefined}
-					onChange={(event) => update({ model: event.target.value })}
-					placeholder={models[0] ?? "Model name"}
-					spellCheck={false}
-					value={draft.model}
-				/>
 				{models.length > 0 ? (
-					<datalist id={listId}>
-						{models.map((model) => (
-							<option key={model} value={model} />
-						))}
-					</datalist>
-				) : null}
+					<ModelPicker
+						models={models}
+						onPick={(model) => update({ model })}
+						value={draft.model}
+					/>
+				) : (
+					<Input
+						aria-label="Model"
+						className="bg-muted"
+						onChange={(event) => update({ model: event.target.value })}
+						placeholder="Model name"
+						spellCheck={false}
+						value={draft.model}
+					/>
+				)}
 			</Field>
 			<div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
 				<SecondaryButton
@@ -216,6 +233,40 @@ export function ChatModelSection() {
 				) : null}
 			</div>
 		</section>
+	);
+}
+
+/** The provider's models as a picker; a saved name it does not list stays first. */
+function ModelPicker({
+	models,
+	onPick,
+	value,
+}: {
+	models: string[];
+	onPick: (model: string) => void;
+	value: string;
+}) {
+	const names = value && !models.includes(value) ? [value, ...models] : models;
+	return (
+		<Select
+			onValueChange={(model) => {
+				if (model) {
+					onPick(model);
+				}
+			}}
+			value={value || null}
+		>
+			<SelectTrigger aria-label="Model">
+				<SelectValue placeholder="Pick a model" />
+			</SelectTrigger>
+			<SelectContent className="max-h-[min(18rem,var(--available-height))]">
+				{names.map((name) => (
+					<SelectItem key={name} value={name}>
+						{name}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }
 

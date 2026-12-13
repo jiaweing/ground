@@ -1,104 +1,138 @@
 "use client";
 
-import { Trash2Icon } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@ground/ui/components/select";
+import { useEffect } from "react";
+import { ModelOption, ModelValue, sizeLabel } from "@/components/model-select";
 import { ProgressBar } from "@/components/progress-bar";
 import { SecondaryButton } from "@/components/secondary-button";
 import {
 	cancelVoiceDownload,
-	deleteVoiceModel,
-	downloadVoiceModel,
+	chooseVoiceModel,
+	deleteOtherVoiceModels,
 	refreshVoiceModel,
 	useVoice,
-	VOICE_MODEL,
 } from "@/lib/voice";
+import {
+	VOICE_MODELS,
+	type VoiceModelId,
+	voiceModelById,
+} from "@/lib/voice-models";
+
+const ITEMS = VOICE_MODELS.map((model) => ({
+	label: model.name,
+	value: model.id,
+}));
 
 /**
- * Settings > AI > Voice model (docs/design/app-ui.md, Dictation): the model
- * that writes down dictation. It downloads the first time you dictate, or here
- * ahead of time.
+ * Settings > AI > Voice model (docs/design/app-ui.md, Dictation): a picker of
+ * the models that write down dictation. Picking one downloads it when it is
+ * missing; the one picked also downloads by itself the first time you dictate.
  */
 export function VoiceModelSection() {
 	const voice = useVoice();
-	const busy = voice.recordingSince !== null || voice.waiting > 0;
+	const dictating = voice.recordingSince !== null || voice.waiting > 0;
+	const model = voiceModelById(voice.chosen);
+	const downloaded = voice.downloaded.has(voice.chosen);
+	const others = VOICE_MODELS.filter(
+		(item) => item.id !== voice.chosen && voice.downloaded.has(item.id)
+	);
 
 	useEffect(() => {
 		refreshVoiceModel().catch(() => undefined);
 	}, []);
 
-	let side: ReactNode;
-	if (voice.downloading) {
-		side = busy ? null : (
-			<SecondaryButton className="bg-background" onClick={cancelVoiceDownload}>
-				Cancel
-			</SecondaryButton>
-		);
-	} else if (voice.downloaded) {
-		side = (
-			<>
-				<span className="flex items-center gap-2 text-sm">
-					<span className="size-1.5 rounded-full bg-brand" />
-					Downloaded
-				</span>
-				<button
-					aria-label={`Delete ${VOICE_MODEL.name}`}
-					className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-					disabled={busy}
-					onClick={() => {
-						deleteVoiceModel().catch(() => undefined);
-					}}
-					type="button"
-				>
-					<Trash2Icon className="size-4" />
-				</button>
-			</>
-		);
-	} else {
-		side = (
-			<SecondaryButton className="bg-background" onClick={downloadVoiceModel}>
-				Download
-			</SecondaryButton>
-		);
+	let status: string | null = null;
+	if (!(downloaded || voice.downloading)) {
+		status = "Downloads the first time you dictate.";
 	}
-
-	const progress = voice.downloading
-		? voice.downloading.loaded / Math.max(1, voice.downloading.total)
-		: 0;
 
 	return (
 		<section className="flex flex-col gap-3">
 			<div className="flex flex-col gap-0.5">
 				<h3 className="m-0 font-medium text-[13px]">Voice model</h3>
 				<p className="m-0 text-[13px] text-muted-foreground">
-					Runs on this device. Downloads the first time you dictate.
+					Writes down dictation. Runs on this device.
 				</p>
 			</div>
-			<div className="flex flex-col gap-1">
-				<div
-					className="relative flex min-h-14 items-center justify-between gap-3 overflow-hidden rounded-md bg-muted px-3 py-2"
-					data-model="voice"
-				>
-					<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-						<span className="font-medium text-sm">{VOICE_MODEL.name}</span>
-						<span className="text-muted-foreground text-xs">
-							{VOICE_MODEL.detail}
-						</span>
-						{voice.downloading ? (
-							<ProgressBar
-								className="mt-1.5 mb-0.5"
-								label={`Downloading ${VOICE_MODEL.name}`}
-								value={progress}
+			<Select
+				disabled={dictating}
+				items={ITEMS}
+				onValueChange={(id) => {
+					if (id) {
+						chooseVoiceModel(id as VoiceModelId);
+					}
+				}}
+				value={voice.chosen}
+			>
+				<SelectTrigger aria-label="Voice model" className="h-10">
+					<SelectValue>
+						{() =>
+							model ? (
+								<ModelValue detail={model.detail} name={model.name} />
+							) : null
+						}
+					</SelectValue>
+				</SelectTrigger>
+				<SelectContent>
+					{VOICE_MODELS.map((item) => (
+						<SelectItem key={item.id} value={item.id}>
+							<ModelOption
+								detail={item.detail}
+								downloaded={
+									item.id !== voice.chosen && voice.downloaded.has(item.id)
+								}
+								name={item.name}
 							/>
-						) : null}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			{voice.downloading ? (
+				<div className="flex items-center gap-3">
+					<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+						<span className="text-muted-foreground text-xs">Downloading</span>
+						<ProgressBar
+							label={`Downloading ${model?.name ?? "the voice model"}`}
+							value={
+								voice.downloading.loaded / Math.max(1, voice.downloading.total)
+							}
+						/>
 					</div>
-					<div className="flex shrink-0 items-center gap-2">{side}</div>
+					{dictating ? null : (
+						<SecondaryButton onClick={cancelVoiceDownload}>
+							Cancel
+						</SecondaryButton>
+					)}
 				</div>
-				{voice.error && !busy ? (
-					<p className="m-0 text-[13px] text-destructive" role="alert">
-						{voice.error}
-					</p>
-				) : null}
-			</div>
+			) : null}
+			{status ? (
+				<p className="m-0 text-[13px] text-muted-foreground">{status}</p>
+			) : null}
+			{voice.error && !dictating ? (
+				<p className="m-0 text-[13px] text-destructive" role="alert">
+					{voice.error}
+				</p>
+			) : null}
+			{others.length > 0 ? (
+				<div>
+					<SecondaryButton
+						disabled={dictating || Boolean(voice.downloading)}
+						onClick={() => {
+							deleteOtherVoiceModels().catch(() => undefined);
+						}}
+					>
+						{`Delete unused downloads (${sizeLabel(
+							others.reduce((sum, item) => sum + item.size, 0)
+						)})`}
+					</SecondaryButton>
+				</div>
+			) : null}
 		</section>
 	);
 }

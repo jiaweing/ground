@@ -13,10 +13,12 @@ import {
 import { useTheme } from "next-themes";
 import { type ReactNode, useState } from "react";
 import { ChatModelSection } from "@/components/chat-model-section";
+import { GithubMark } from "@/components/github-mark";
 import { useCanPickFolder } from "@/components/import-dialog";
 import { SearchModelSection } from "@/components/search-model-section";
 import { SecondaryButton } from "@/components/secondary-button";
 import { VoiceModelSection } from "@/components/voice-model-section";
+import { openSource } from "@/lib/help";
 import {
 	SIDEBAR_STYLES,
 	type SidebarStyle,
@@ -53,7 +55,7 @@ const SECTIONS: { label: string; value: Section }[] = [
 
 /**
  * Settings (docs/design/app-ui.md, Settings dialog). Only sections that work are
- * listed: General (theme, sidebar style), AI (search and voice models) and
+ * listed: General (theme, sidebar style, a link to the code), AI (search and voice models) and
  * Import and export. Changes save as they are made. On phones the sheet opens on
  * the list of sections; tapping one pushes it, with a back button.
  */
@@ -168,6 +170,18 @@ export function SettingsDialog({
 							<>
 								<ThemeRow />
 								<SidebarRow />
+								<Row
+									label="Source code"
+									note="Ground is open source, MIT license"
+								>
+									<SecondaryButton
+										className="flex items-center gap-2"
+										onClick={openSource}
+									>
+										<GithubMark className="size-4" />
+										GitHub
+									</SecondaryButton>
+								</Row>
 							</>
 						) : null}
 						{section === "ai" ? (

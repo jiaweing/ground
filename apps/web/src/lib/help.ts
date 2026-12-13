@@ -1,6 +1,9 @@
 /** The Ground docs: how the app works, Notion import, Ask AI and agents. */
 export const DOCS_URL = "https://docs-ground.amajor.ai/docs";
 
+/** Ground's code: open source under the MIT license. */
+export const SOURCE_URL = "https://github.com/jiaweing/ground";
+
 interface TauriWindow extends Window {
 	__TAURI_INTERNALS__?: {
 		invoke: (command: string) => Promise<unknown>;
@@ -8,15 +11,22 @@ interface TauriWindow extends Window {
 }
 
 /**
- * Opens the docs outside the app: a new tab in a browser, the default browser
- * from the desktop app (src-tauri/src/help.rs), where a link would otherwise
- * take over the app's own window.
+ * Opens an address outside the app: a new tab in a browser, the default
+ * browser from the desktop app (src-tauri/src/help.rs, which only opens its
+ * own fixed addresses), where a link would otherwise take over the app's own
+ * window.
  */
-export const openDocs = (): void => {
+const openOutside = (url: string, command: string): void => {
 	const internals = (window as TauriWindow).__TAURI_INTERNALS__;
 	if (internals) {
-		internals.invoke("open_docs").catch(() => undefined);
+		internals.invoke(command).catch(() => undefined);
 		return;
 	}
-	window.open(DOCS_URL, "_blank", "noopener,noreferrer");
+	window.open(url, "_blank", "noopener,noreferrer");
 };
+
+/** Opens the docs outside the app. */
+export const openDocs = (): void => openOutside(DOCS_URL, "open_docs");
+
+/** Opens the code on GitHub outside the app. */
+export const openSource = (): void => openOutside(SOURCE_URL, "open_source");

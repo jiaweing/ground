@@ -20,6 +20,7 @@ pub fn run() {
       folder::folder_mkdir,
       folder::folder_remove,
       help::open_docs,
+      help::open_source,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

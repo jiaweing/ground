@@ -46,6 +46,7 @@ import {
 	useCanDictate,
 } from "@/components/dictation";
 import { ExportDialog } from "@/components/export-dialog";
+import { GithubMark } from "@/components/github-mark";
 import { GroundMark } from "@/components/ground-mark";
 import { ImportDialog } from "@/components/import-dialog";
 import { NotionImportDialog } from "@/components/notion-import-dialog";
@@ -54,7 +55,7 @@ import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { TrashDialog } from "@/components/trash-dialog";
 import { writeGuide } from "@/lib/guide";
-import { openDocs } from "@/lib/help";
+import { openDocs, openSource } from "@/lib/help";
 import {
 	autoStartModel,
 	indexPage,
@@ -1005,6 +1006,10 @@ function SidebarHeader({
 					<DropdownMenuItem onClick={openDocs}>
 						<BookOpenIcon />
 						Help and docs
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={openSource}>
+						<GithubMark />
+						Source code on GitHub
 					</DropdownMenuItem>
 					{touch ? null : (
 						<DropdownMenuItem onClick={onToggle}>

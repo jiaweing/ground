@@ -119,7 +119,7 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - **Hide.** `Ctrl+\` hides it, and so does "Hide sidebar" in the workspace menu. Hidden, the page takes the full width, a 28 px "Show sidebar" button sits first in the top bar, and moving the pointer to the left edge slides the sidebar in over the page as a floating card (8 px gap, `rounded-xl`, `shadow-md`, 150 ms); it slides away when the pointer leaves. The card keeps the drag edge, so it resizes the same way and stays open while dragging. Hidden or shown is remembered per device.
 - **Rows** 28 px tall, `gap-2`, `rounded-md`, 14 px text in `--muted-foreground`. Text only: no default page or folder icon; the page emoji shows before the title only when one is set. Hover: `--sidebar-accent` and `--foreground` text. Current page: `--sidebar-accent`, `--foreground` text, weight 500.
 - **Header**, one 44 px line and the only fixed part of the sidebar: the workspace button (the mark at 20 px, the name in 14 px weight 500, a 14 px chevron) and, at the right, two 28 px icon buttons, Search and New page, with the shortcut in the tooltip. There are no labelled Search, Settings or New page rows.
-- **Workspace menu**, 224 px, opened by the workspace button: Settings (`Ctrl ,`), Open a Markdown folder (where the browser can), Import Markdown, Export workspace, Help and docs, and Hide sidebar (`Ctrl \`, desktop only). Trash and Import from Notion join it once each works. Help and docs opens the docs site (docs-ground.amajor.ai) in a new tab, or in the default browser from the desktop app; the docs link back with "Open the app" in their sidebar.
+- **Workspace menu**, 224 px, opened by the workspace button: Settings (`Ctrl ,`), Open a Markdown folder (where the browser can), Import Markdown, Export workspace, Help and docs, Source code on GitHub (with the GitHub mark), and Hide sidebar (`Ctrl \`, desktop only). Trash and Import from Notion join it once each works. Help and docs opens the docs site (docs-ground.amajor.ai) and Source code on GitHub opens the repository, each in a new tab, or in the default browser from the desktop app; the docs link back with "Open the app" in their sidebar.
 - **Favorites** section shows only when at least one page is starred. Starring is from the page top bar or the row menu.
 - **Pages tree.** Each level indents 12 px. A 20 px chevron toggle sits left of the title. A folder, or a page with pages inside, always shows it, so the tree reads without icons; on any other row it shows on hover. An expanded page with no children shows one muted 12 px row "No pages inside". Row hover reveals two 20 px buttons at the right: `...` (rename, duplicate, add to favorites, copy link, move to, move to trash) and `+` (new subpage). Expand state is remembered.
 - **Section headers** 12 px, weight 500, muted, 24 px tall, click to collapse. They show only when there is more than one section: with no favorites the tree has no "Pages" label.
@@ -188,7 +188,7 @@ No system title bar: the window is one surface. The top bar, the sidebar header 
 ## Settings dialog
 
 - Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-lg`, laid out like the Inset sidebar: the whole dialog is `--sidebar`, the left nav (220 px, 28 px rows like the sidebar) sits on it with no fill of its own, and the right pane is an inset `--background` card (8 px from the top, right and bottom edges, `rounded-xl`, `shadow-sm`, no ring), 32 px padding, content max 560 px.
-- Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
+- Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only; Source code, a GitHub button to the repository), Workspace (name, icon, folder location with Show in folder on desktop), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
 - Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 500.
 - Changes save on change, no Save button. Destructive actions (remove device, reset index) use a confirm dialog with the `--destructive` button.
 - Phone: a floating sheet (see Drawers and sheets) that keeps its full height on every step. It opens on the list of sections: 44 px rows with a chevron on the right. Tapping a section pushes it; the header then shows a back button and the section name.
@@ -303,28 +303,22 @@ Failure copy, by `reason`:
 Settings > AI. Keys go to the OS keychain and are never shown again after saving. Two groups.
 
 - **Chat model.**
-  - Provider: a select with OpenAI-compatible, Anthropic, Ollama, llama.cpp.
+  - Provider: a picker with OpenAI-compatible, Anthropic, Ollama, llama.cpp.
   - Base URL: shown for all but Anthropic, prefilled for Ollama (`http://localhost:11434/v1`) and llama.cpp (`http://localhost:8080/v1`).
   - API key: a password input. Once saved the row reads "Saved" with Replace and Remove buttons. Hidden for Ollama and llama.cpp.
-  - Model: a combobox filled from the provider's model list once the key works; free text when the provider has no list.
+  - Model: a picker filled from the provider's model list once the key works (a saved name the list lacks stays first); free text when the provider has no list.
   - Test: a secondary button. The result sits beside it: a `--brand` check and "Works", or the provider's own error text in `--destructive`.
-- **Search model.** Runs on the device. In the browser it runs through transformers.js on WebAssembly: the model downloads once from Hugging Face, the browser keeps it, and search then works offline. The index lives in the browser's IndexedDB, one per workspace and model. The four presets from `docs/plan.md` as a list, each row 56 px, `--muted` fill, `rounded-md`, 8 px apart: name in 14 px weight 500 ("Default"), then model, size and one note in 12 px muted ("EmbeddingGemma 300M, 217 MB, multilingual"). The right side shows the row's state:
+- **Search model.** Runs on the device. In the browser it runs through transformers.js on WebAssembly: the model downloads once from Hugging Face, the browser keeps it, and search then works offline. The index lives in the browser's IndexedDB, one per workspace and model. A picker (the shared select, 40 px tall, `--muted` fill) of the four presets from `docs/plan.md`: closed, it shows the name and, in 12 px muted, model, size and one note ("Default", "EmbeddingGemma 300M, 217 MB, multilingual"); open, each option has the name over that line, "Downloaded" beside names already in this browser, and a check on the one in use. There is no Download button: picking a preset downloads it when missing, indexes the workspace with it and puts it in use, while search keeps using the old one until it finishes. During a download or an index build the picker is disabled and under it sit "Downloading" or "Indexing 1,240 of 8,000 pages" in 12 px muted, the progress bar and Cancel.
 
-| State | Right side |
-|---|---|
-| Not downloaded | Secondary button "Download" |
-| Downloading | Cancel. Under the model line, a progress bar (no size counter) |
-| Downloaded | Secondary button "Use", and a trash icon button that deletes the file |
-| Indexing | "Indexing 1,240 of 8,000 pages", the progress bar and Cancel. Search keeps using the old model until it finishes |
-| In use | A 6 px `--brand` dot and "In use" |
+The progress bar: 4 px tall, `rounded-full`, `--foreground` at 10% for the track and `--brand` for the fill.
 
-The progress bar: 4 px tall, `rounded-full`, `--foreground` at 10% for the track and `--brand` for the fill, as wide as the model line. On a phone the row is too narrow for "Indexing 1,240 of 8,000 pages" beside Cancel, so it goes under the model line in 12 px muted, and only Cancel stays on the right. The voice model row follows the same rule.
-
-Under the list: "Rebuild index" (secondary; confirm dialog with the `--destructive` button).
+Under the picker: "Rebuild index" (secondary; confirm dialog with the `--destructive` button), and "Delete unused downloads (173 MB)" once presets other than the one in use are downloaded.
 
 Default downloads by itself on first start, then indexes the workspace and goes into use, so search by meaning works without a visit here. It starts only while no model is in use, not when the browser asks to save data or the connection is 2G, and never again once the user cancels a download or an index build. The other presets download when picked.
 
-- **Voice model.** The model that writes down dictation: Whisper base, quantized (80 MB, many languages), run the same way. One row in the same style, "Whisper base" and "80 MB, many languages". Right side: "Download" when missing (it also downloads by itself the first time you dictate), the progress bar and Cancel while downloading (no Cancel while a recording waits for it), then a `--brand` dot, "Downloaded" and the trash button.
+- **Voice model.** The model that writes down dictation, in the same picker: Parakeet v3 (the default; 409 MB, 25 European languages), Whisper small (250 MB), Whisper base (80 MB) and Moonshine base (63 MB, English only). Picking one downloads it when missing, with the progress bar and Cancel under the picker (no Cancel while a recording waits for it); the picked model also downloads by itself the first time you dictate, and until then the picker reads "Downloads the first time you dictate." under it. "Delete unused downloads" removes the others. The picker is disabled while a recording is open or waits to be written down.
+
+- **Pickers.** Every select in the app is the shared shadcn select on Base UI (`packages/ui/src/components/select.tsx`): `--muted` fill, a chevron on the right, a `--popover` list with `shadow-float`, the highlighted option in `--accent` and a check on the picked one.
 
 ## Dictation
 

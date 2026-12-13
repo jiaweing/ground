@@ -518,21 +518,44 @@ export const switchModel = async (
 	}
 };
 
-/** Deletes a downloaded model that is not in use. */
-export const deleteModel = async (id: PresetId): Promise<void> => {
-	const preset = presetById(id);
-	if (!preset || state.active === id) {
+/**
+ * Picked in Settings: downloads the model when missing, then indexes the
+ * workspace with it and makes it the one search uses.
+ */
+export const chooseModel = async (
+	id: PresetId,
+	workspace: Workspace
+): Promise<void> => {
+	if (job || state.active === id) {
+		return;
+	}
+	if (!state.downloaded.has(id)) {
+		await downloadModel(id);
+	}
+	if (state.downloaded.has(id) && !job) {
+		await switchModel(id, workspace);
+	}
+};
+
+/** Deletes the downloaded models that search does not use. */
+export const deleteOtherModels = async (): Promise<void> => {
+	if (job) {
 		return;
 	}
 	const cache = await caches.open(MODEL_CACHE);
-	const prefix = `https://huggingface.co/${preset.model}/`;
+	const others = PRESETS.filter((preset) => preset.id !== state.active);
+	const prefixes = others.map(
+		(preset) => `https://huggingface.co/${preset.model}/`
+	);
 	const keys = await cache.keys();
 	await Promise.all(
 		keys
-			.filter((request) => request.url.startsWith(prefix))
+			.filter((request) =>
+				prefixes.some((prefix) => request.url.startsWith(prefix))
+			)
 			.map((request) => cache.delete(request))
 	);
-	await dropModel(id);
+	await Promise.all(others.map((preset) => dropModel(preset.id)));
 	await refreshDownloaded();
 };
 

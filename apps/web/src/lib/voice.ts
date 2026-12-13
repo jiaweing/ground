@@ -6,6 +6,13 @@ import type {
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { fileUrl, MODEL_CACHE } from "@/lib/search-models";
+import {
+	DEFAULT_VOICE_MODEL,
+	VOICE_MODELS,
+	type VoiceModel,
+	type VoiceModelId,
+	voiceModelById,
+} from "@/lib/voice-models";
 import type { VoiceReply, VoiceRequest } from "@/lib/voice-worker";
 import { readText, type Workspace, writeText } from "@/lib/workspace";
 
@@ -16,19 +23,8 @@ import { readText, type Workspace, writeText } from "@/lib/workspace";
  * caret was when recording started.
  */
 
-const MB = 1_000_000;
-
-/** The voice model: Whisper base, quantized, run by transformers.js on WebAssembly. */
-export const VOICE_MODEL = {
-	detail: "80 MB, many languages",
-	files: [
-		"onnx/encoder_model_quantized.onnx",
-		"onnx/decoder_model_merged_quantized.onnx",
-	],
-	model: "onnx-community/whisper-base",
-	name: "Whisper base",
-	size: 80 * MB,
-} as const;
+/** The voice model picked in Settings. */
+const CHOSEN_KEY = "ground:voice-model";
 
 const SAMPLE_RATE = 16_000;
 /** Shorter recordings are a tap, not speech. */
@@ -42,8 +38,10 @@ const NOISE =
 const SPACES = /\s+/g;
 
 export interface VoiceState {
-	downloaded: boolean;
-	downloading: { loaded: number; total: number } | null;
+	/** The model dictation uses. */
+	chosen: VoiceModelId;
+	downloaded: ReadonlySet<VoiceModelId>;
+	downloading: { id: VoiceModelId; loaded: number; total: number } | null;
 	/** Why the model could not load or write down a recording. */
 	error: string | null;
 	/** When the recording started; null while not recording. */
@@ -70,8 +68,20 @@ interface Job {
 	workspace: Workspace;
 }
 
+const savedChoice = (): VoiceModelId => {
+	try {
+		return (
+			voiceModelById(localStorage.getItem(CHOSEN_KEY))?.id ??
+			DEFAULT_VOICE_MODEL
+		);
+	} catch {
+		return DEFAULT_VOICE_MODEL;
+	}
+};
+
 let state: VoiceState = {
-	downloaded: false,
+	chosen: typeof window === "undefined" ? DEFAULT_VOICE_MODEL : savedChoice(),
+	downloaded: new Set(),
 	downloading: null,
 	error: null,
 	recordingSince: null,
@@ -116,7 +126,8 @@ class VoiceWorker {
 		}
 	>();
 
-	constructor() {
+	constructor(model: VoiceModel) {
+		this.model = model;
 		this.worker.onmessage = (event: MessageEvent<VoiceReply>) => {
 			const reply = event.data;
 			const waiting = this.pending.get(reply.id);
@@ -154,9 +165,11 @@ class VoiceWorker {
 		});
 	}
 
+	readonly model: VoiceModel;
+
 	load(progress: (loaded: number, total: number) => void): Promise<string> {
 		return this.send(
-			(id) => ({ id, model: VOICE_MODEL.model, type: "load" }),
+			(id) => ({ id, model: this.model, type: "load" }),
 			progress
 		);
 	}
@@ -201,16 +214,24 @@ export const registerDictationTarget = (
 	};
 };
 
-/** Looks for the voice model in the browser cache. */
+/** Looks for downloaded voice models in the browser cache. */
 export const refreshVoiceModel = async (): Promise<void> => {
 	if (typeof caches === "undefined") {
 		return;
 	}
 	const cache = await caches.open(MODEL_CACHE);
-	const hits = await Promise.all(
-		VOICE_MODEL.files.map((file) => cache.match(fileUrl(VOICE_MODEL, file)))
+	const found = new Set<VoiceModelId>();
+	await Promise.all(
+		VOICE_MODELS.map(async (model) => {
+			const hits = await Promise.all(
+				model.files.map((file) => cache.match(fileUrl(model, file)))
+			);
+			if (hits.every(Boolean)) {
+				found.add(model.id);
+			}
+		})
 	);
-	setState({ downloaded: hits.every(Boolean) });
+	setState({ downloaded: found });
 };
 
 const refreshQuietly = async (): Promise<void> => {
@@ -237,17 +258,21 @@ const unloadLater = () => {
 	}, IDLE_UNLOAD);
 };
 
-/** Loads the voice model, downloading it first when it is not in the cache. */
+const chosenModel = (): VoiceModel =>
+	voiceModelById(state.chosen) ?? (VOICE_MODELS[0] as VoiceModel);
+
+/** Loads the chosen voice model, downloading it first when it is not in the cache. */
 const ensureModel = (): Promise<void> => {
 	clearTimeout(idleTimer);
 	if (ready) {
 		return ready;
 	}
-	const running = new VoiceWorker();
+	const model = chosenModel();
+	const running = new VoiceWorker(model);
 	worker = running;
-	if (!state.downloaded) {
+	if (!state.downloaded.has(model.id)) {
 		setState({
-			downloading: { loaded: 0, total: VOICE_MODEL.size },
+			downloading: { id: model.id, loaded: 0, total: model.size },
 			error: null,
 		});
 	}
@@ -255,7 +280,11 @@ const ensureModel = (): Promise<void> => {
 		.load((loaded, total) => {
 			if (worker === running && state.downloading) {
 				setState({
-					downloading: { loaded, total: Math.max(total, VOICE_MODEL.size) },
+					downloading: {
+						id: model.id,
+						loaded,
+						total: Math.max(total, model.size),
+					},
 				});
 			}
 		})
@@ -274,8 +303,25 @@ const ensureModel = (): Promise<void> => {
 	return loading;
 };
 
-/** Downloads the voice model ahead of the first dictation. */
-export const downloadVoiceModel = (): void => {
+/** True while a recording is open or waits to be written down. */
+const dictating = (): boolean => session !== null || jobs.length > 0;
+
+/**
+ * Makes `id` the model dictation uses and downloads it when missing. Not while
+ * a recording is open or waits to be written down.
+ */
+export const chooseVoiceModel = (id: VoiceModelId): void => {
+	if (dictating() || !voiceModelById(id)) {
+		return;
+	}
+	if (worker && worker.model.id !== id) {
+		stopWorker();
+	}
+	localStorage.setItem(CHOSEN_KEY, id);
+	setState({ chosen: id, downloading: null, error: null });
+	if (state.downloaded.has(id)) {
+		return;
+	}
 	ensureModel().then(unloadLater, (error: unknown) => {
 		if (messageOf(error) !== STOPPED) {
 			setState({ error: messageOf(error) });
@@ -285,25 +331,28 @@ export const downloadVoiceModel = (): void => {
 
 /** Stops a download started from Settings; not while a recording waits for it. */
 export const cancelVoiceDownload = (): void => {
-	if (session || jobs.length > 0) {
+	if (dictating()) {
 		return;
 	}
 	stopWorker();
 	setState({ downloading: null });
 };
 
-/** Removes the voice model from this browser; it downloads again on the next dictation. */
-export const deleteVoiceModel = async (): Promise<void> => {
-	if (session || jobs.length > 0 || state.downloading) {
+/** Removes the downloaded voice models other than the chosen one. */
+export const deleteOtherVoiceModels = async (): Promise<void> => {
+	if (dictating() || state.downloading) {
 		return;
 	}
-	stopWorker();
 	const cache = await caches.open(MODEL_CACHE);
-	const prefix = `https://huggingface.co/${VOICE_MODEL.model}/`;
+	const prefixes = VOICE_MODELS.filter(
+		(model) => model.id !== state.chosen
+	).map((model) => `https://huggingface.co/${model.model}/`);
 	const keys = await cache.keys();
 	await Promise.all(
 		keys
-			.filter((request) => request.url.startsWith(prefix))
+			.filter((request) =>
+				prefixes.some((prefix) => request.url.startsWith(prefix))
+			)
 			.map((request) => cache.delete(request))
 	);
 	await refreshVoiceModel();
@@ -313,7 +362,7 @@ export const deleteVoiceModel = async (): Promise<void> => {
 export const cleanTranscript = (text: string): string =>
 	text.replace(NOISE, " ").replace(SPACES, " ").trim();
 
-/** A recording as 16 kHz mono samples, the way Whisper reads audio. */
+/** A recording as 16 kHz mono samples, the way the voice models read audio. */
 const toSamples = async (blob: Blob): Promise<Float32Array> => {
 	const context = new AudioContext({ sampleRate: SAMPLE_RATE });
 	try {

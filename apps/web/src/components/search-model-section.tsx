@@ -1,26 +1,37 @@
 "use client";
 
 import { Dialog } from "@ground/ui/components/dialog";
-import { Trash2Icon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@ground/ui/components/select";
+import { useEffect, useState } from "react";
+import { ModelOption, ModelValue, sizeLabel } from "@/components/model-select";
 import { ProgressBar } from "@/components/progress-bar";
 import { SecondaryButton } from "@/components/secondary-button";
-import { PRESETS, type SearchPreset } from "@/lib/search-models";
+import { PRESETS, type PresetId, presetById } from "@/lib/search-models";
 import {
 	cancelJob,
-	deleteModel,
-	downloadModel,
+	chooseModel,
+	deleteOtherModels,
 	rebuildIndex,
 	refreshDownloaded,
-	type SearchModelState,
-	switchModel,
 	useSearchModel,
 } from "@/lib/semantic";
 import type { Workspace } from "@/lib/workspace";
 
+const ITEMS = PRESETS.map((preset) => ({
+	label: preset.name,
+	value: preset.id,
+}));
+
 /**
- * Settings > AI > Search model (docs/design/app-ui.md, AI settings): the four
- * presets, each downloaded once into this browser and run on WebAssembly.
+ * Settings > AI > Search model (docs/design/app-ui.md, AI settings): a picker
+ * of the four presets. Picking one downloads it into this browser when it is
+ * missing, indexes the workspace with it and puts it in use.
  */
 export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 	const state = useSearchModel();
@@ -30,32 +41,113 @@ export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 		refreshDownloaded().catch(() => undefined);
 	}, []);
 
+	const busy = state.downloading ?? state.indexing;
+	const shown = busy?.id ?? state.active;
+	const preset = presetById(shown);
+	const error = state.error ? state.error.message : null;
+	const others = PRESETS.filter(
+		(item) => item.id !== state.active && state.downloaded.has(item.id)
+	);
+
+	let progress: { label: string; status: string | null; value: number } | null =
+		null;
+	if (state.downloading) {
+		progress = {
+			label: `Downloading ${preset?.name ?? "the search model"}`,
+			status: "Downloading",
+			value: state.downloading.loaded / Math.max(1, state.downloading.total),
+		};
+	} else if (state.indexing) {
+		const { done, total } = state.indexing;
+		progress = {
+			label: `Indexing with ${preset?.name ?? "the search model"}`,
+			status: total
+				? `Indexing ${done.toLocaleString()} of ${total.toLocaleString()} pages`
+				: "Starting",
+			value: total ? done / total : 0,
+		};
+	}
+
 	return (
 		<section className="flex flex-col gap-3">
 			<div className="flex flex-col gap-0.5">
 				<h3 className="m-0 font-medium text-[13px]">Search model</h3>
 				<p className="m-0 text-[13px] text-muted-foreground">
-					Finds pages by meaning. Runs on this device.
+					Finds pages by meaning. Runs on this device; a new pick downloads
+					once.
 				</p>
 			</div>
-			<div className="flex flex-col gap-2">
-				{PRESETS.map((preset) => (
-					<ModelRow
-						key={preset.id}
-						preset={preset}
-						state={state}
-						workspace={workspace}
-					/>
-				))}
-			</div>
-			{state.active ? (
-				<div>
-					<SecondaryButton
-						disabled={Boolean(state.indexing || state.downloading)}
-						onClick={() => setConfirm(true)}
-					>
-						Rebuild index
-					</SecondaryButton>
+			<Select
+				disabled={Boolean(busy)}
+				items={ITEMS}
+				onValueChange={(id) => {
+					if (id) {
+						chooseModel(id as PresetId, workspace);
+					}
+				}}
+				value={shown}
+			>
+				<SelectTrigger aria-label="Search model" className="h-10">
+					<SelectValue placeholder="Pick a model">
+						{() =>
+							preset ? (
+								<ModelValue detail={preset.detail} name={preset.name} />
+							) : null
+						}
+					</SelectValue>
+				</SelectTrigger>
+				<SelectContent>
+					{PRESETS.map((item) => (
+						<SelectItem key={item.id} value={item.id}>
+							<ModelOption
+								detail={item.detail}
+								downloaded={
+									item.id !== state.active && state.downloaded.has(item.id)
+								}
+								name={item.name}
+							/>
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			{progress ? (
+				<div className="flex items-center gap-3">
+					<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+						<span className="text-muted-foreground text-xs tabular-nums">
+							{progress.status}
+						</span>
+						<ProgressBar label={progress.label} value={progress.value} />
+					</div>
+					<SecondaryButton onClick={cancelJob}>Cancel</SecondaryButton>
+				</div>
+			) : null}
+			{error ? (
+				<p className="m-0 text-[13px] text-destructive" role="alert">
+					{error}
+				</p>
+			) : null}
+			{state.active || others.length > 0 ? (
+				<div className="flex flex-wrap items-center gap-2">
+					{state.active ? (
+						<SecondaryButton
+							disabled={Boolean(busy)}
+							onClick={() => setConfirm(true)}
+						>
+							Rebuild index
+						</SecondaryButton>
+					) : null}
+					{others.length > 0 ? (
+						<SecondaryButton
+							disabled={Boolean(busy)}
+							onClick={() => {
+								deleteOtherModels().catch(() => undefined);
+							}}
+						>
+							{`Delete unused downloads (${sizeLabel(
+								others.reduce((sum, item) => sum + item.size, 0)
+							)})`}
+						</SecondaryButton>
+					) : null}
 				</div>
 			) : null}
 			<Dialog
@@ -93,155 +185,5 @@ export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 				</div>
 			</Dialog>
 		</section>
-	);
-}
-
-type Download = NonNullable<SearchModelState["downloading"]>;
-type Indexing = NonNullable<SearchModelState["indexing"]>;
-
-/**
- * Indexing counts pages: beside Cancel on desktop, under the model line on a
- * phone where the row is too narrow. A download shows only its bar.
- */
-const indexStatus = (indexing: Indexing | null): string | null => {
-	if (!indexing) {
-		return null;
-	}
-	return indexing.total
-		? `Indexing ${indexing.done.toLocaleString()} of ${indexing.total.toLocaleString()} pages`
-		: "Starting";
-};
-
-/** The bar under the model line while it downloads or indexes. */
-function JobProgress({
-	downloading,
-	indexing,
-	name,
-}: {
-	downloading: Download | null;
-	indexing: Indexing | null;
-	name: string;
-}) {
-	if (downloading) {
-		return (
-			<ProgressBar
-				className="mt-1.5 mb-0.5"
-				label={`Downloading ${name}`}
-				value={downloading.loaded / Math.max(1, downloading.total)}
-			/>
-		);
-	}
-	if (indexing) {
-		return (
-			<ProgressBar
-				className="mt-1.5 mb-0.5"
-				label={`Indexing with ${name}`}
-				value={indexing.total ? indexing.done / indexing.total : 0}
-			/>
-		);
-	}
-	return null;
-}
-
-function ModelRow({
-	preset,
-	state,
-	workspace,
-}: {
-	preset: SearchPreset;
-	state: SearchModelState;
-	workspace: Workspace;
-}) {
-	const downloading =
-		state.downloading?.id === preset.id ? state.downloading : null;
-	const indexing = state.indexing?.id === preset.id ? state.indexing : null;
-	const busy = Boolean(state.downloading || state.indexing);
-	const inUse = state.active === preset.id && !indexing;
-	const downloaded = state.downloaded.has(preset.id);
-	const error = state.error?.id === preset.id ? state.error.message : null;
-	const status = indexStatus(indexing);
-
-	let side: ReactNode;
-	if (downloading || indexing) {
-		side = (
-			<>
-				{status ? (
-					<span className="hidden text-[13px] text-muted-foreground tabular-nums md:inline">
-						{status}
-					</span>
-				) : null}
-				<SecondaryButton className="bg-background" onClick={cancelJob}>
-					Cancel
-				</SecondaryButton>
-			</>
-		);
-	} else if (inUse) {
-		side = (
-			<span className="flex items-center gap-2 text-sm">
-				<span className="size-1.5 rounded-full bg-brand" />
-				In use
-			</span>
-		);
-	} else if (downloaded) {
-		side = (
-			<>
-				<SecondaryButton
-					className="bg-background"
-					disabled={busy}
-					onClick={() => switchModel(preset.id, workspace)}
-				>
-					Use
-				</SecondaryButton>
-				<button
-					aria-label={`Delete ${preset.name}`}
-					className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-					disabled={busy}
-					onClick={() => deleteModel(preset.id)}
-					type="button"
-				>
-					<Trash2Icon className="size-4" />
-				</button>
-			</>
-		);
-	} else {
-		side = (
-			<SecondaryButton
-				className="bg-background"
-				disabled={busy}
-				onClick={() => downloadModel(preset.id)}
-			>
-				Download
-			</SecondaryButton>
-		);
-	}
-
-	return (
-		<div className="flex flex-col gap-1">
-			<div
-				className="relative flex min-h-14 items-center justify-between gap-3 overflow-hidden rounded-md bg-muted px-3 py-2"
-				data-model={preset.id}
-			>
-				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<span className="font-medium text-sm">{preset.name}</span>
-					<span className="text-muted-foreground text-xs">{preset.detail}</span>
-					{status ? (
-						<span className="text-muted-foreground text-xs tabular-nums md:hidden">
-							{status}
-						</span>
-					) : null}
-					<JobProgress
-						downloading={downloading}
-						indexing={indexing}
-						name={preset.name}
-					/>
-				</div>
-				<div className="flex shrink-0 items-center gap-2">{side}</div>
-			</div>
-			{error ? (
-				<p className="m-0 text-[13px] text-destructive" role="alert">
-					{error}
-				</p>
-			) : null}
-		</div>
 	);
 }
