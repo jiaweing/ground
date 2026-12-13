@@ -28,6 +28,7 @@ import {
 } from "react";
 import { AnswerText, CITE_CHIP } from "@/components/answer-text";
 import { askShortcut } from "@/components/command-palette";
+import { ProgressBar } from "@/components/progress-bar";
 import {
 	type AskScope,
 	answer,
@@ -40,6 +41,7 @@ import {
 	useMedia,
 } from "@/lib/ask";
 import { chatReady, useChatModel } from "@/lib/chat-model";
+import { useLocalChat } from "@/lib/local-chat";
 import type { TreeNode, Workspace } from "@/lib/workspace";
 
 const HIGHLIGHT_MS = 1000;
@@ -483,6 +485,7 @@ function TurnView({
 }) {
 	const [copied, setCopied] = useState(false);
 	const rows = citedRows(turn);
+	const { downloading } = useLocalChat();
 	const cite = (n: number) => {
 		const source = turn.sources[n - 1];
 		if (source) {
@@ -508,7 +511,18 @@ function TurnView({
 					sourceCount={turn.sources.length}
 				/>
 			) : null}
-			{busy && !turn.answer && !turn.error ? (
+			{busy && !turn.answer && !turn.error && downloading ? (
+				<div className="flex flex-col gap-1.5">
+					<span className="text-muted-foreground text-sm">
+						Downloading the chat model, once
+					</span>
+					<ProgressBar
+						label="Downloading the chat model"
+						value={downloading.loaded / Math.max(1, downloading.total)}
+					/>
+				</div>
+			) : null}
+			{busy && !turn.answer && !turn.error && !downloading ? (
 				<p className="m-0 text-muted-foreground text-sm">
 					{turn.sources.length > 0
 						? `Reading ${turn.sources.length} ${turn.sources.length === 1 ? "page" : "pages"}`

@@ -303,11 +303,14 @@ Failure copy, by `reason`:
 Settings > AI. Keys go to the OS keychain and are never shown again after saving. Two groups.
 
 - **Chat model.**
-  - Provider: a picker with OpenAI-compatible, Anthropic, Ollama, llama.cpp.
-  - Base URL: shown for all but Anthropic, prefilled for Ollama (`http://localhost:11434/v1`) and llama.cpp (`http://localhost:8080/v1`).
-  - API key: a password input. Once saved the row reads "Saved" with Replace and Remove buttons. Hidden for Ollama and llama.cpp.
-  - Model: a picker filled from the provider's model list once the key works (a saved name the list lacks stays first); free text when the provider has no list.
-  - Test: a secondary button. The result sits beside it: a `--brand` check and "Works", or the provider's own error text in `--destructive`.
+  - Provider: a picker with On this device (the default), OpenAI-compatible, Anthropic, Ollama, llama.cpp.
+  - On this device: a Model picker (the same select as the search model) and nothing else; picking saves at once and downloads the model when missing, with the progress bar and Cancel under the picker, "Downloads the first time you ask." until then, and "Delete unused downloads" for the others. In the browser it lists the transformers.js demo models: SmolLM2 1.7B (default, 1.1 GB), Llama 3.2 1B, Qwen3 0.6B (570 MB, fastest). In the desktop app it lists Gemma 4 E2B, E4B (default, or E2B when E4B does not fit), 12B and 26B, each with its size at the picked quantization; models this computer cannot hold are disabled with "Needs more memory than this computer has". Under the picker one 12 px muted line names the quantization and why: "Quality Q5_K_M, picked for this computer's 16 GB of memory and a graphics card with 8 GB." The rules are in `lib/chat-models.ts` (pickQuant).
+  - Ask AI with the model still downloading shows "Downloading the chat model, once" and the progress bar where the answer goes.
+  - The other providers:
+    - Base URL: shown for all but Anthropic, prefilled for Ollama (`http://localhost:11434/v1`) and llama.cpp (`http://localhost:8080/v1`).
+    - API key: a password input. Once saved the row reads "Saved" with Replace and Remove buttons. Hidden for Ollama and llama.cpp.
+    - Model: a picker filled from the provider's model list once the key works (a saved name the list lacks stays first); free text when the provider has no list.
+    - Test: a secondary button. The result sits beside it: a `--brand` check and "Works", or the provider's own error text in `--destructive`.
 - **Search model.** Runs on the device. In the browser it runs through transformers.js on WebAssembly: the model downloads once from Hugging Face, the browser keeps it, and search then works offline. The index lives in the browser's IndexedDB, one per workspace and model. A picker (the shared select, 40 px tall, `--muted` fill) of the four presets from `docs/plan.md`: closed, it shows the name and, in 12 px muted, model, size and one note ("Default", "EmbeddingGemma 300M, 217 MB, multilingual"); open, each option has the name over that line, "Downloaded" beside names already in this browser, and a check on the one in use. There is no Download button: picking a preset downloads it when missing, indexes the workspace with it and puts it in use, while search keeps using the old one until it finishes. During a download or an index build the picker is disabled and under it sit "Downloading" or "Indexing 1,240 of 8,000 pages" in 12 px muted, the progress bar and Cancel.
 
 The progress bar: 4 px tall, `rounded-full`, `--foreground` at 10% for the track and `--brand` for the fill.
@@ -332,7 +335,7 @@ Speak into the open page. The microphone in the top bar or Dictate in the comman
 
 ## AI chat
 
-Shows only when a chat model is set and answers; until then the only AI surface is Settings > AI.
+Shows from the start with the model on this device; with another provider, only once it answers its Test.
 
 - **Open** with `Ctrl J` (Cmd J), the "Ask AI" palette action, or a `Sparkles` icon button in the top bar, left of the sync dot.
 - **Desktop.** A right panel, 400 px, full height, `--sidebar` fill, no border; the page column narrows to make room and keeps its 720 px text column while the window allows. Under 1100 px window width and on phones it is a floating right side sheet (see Drawers and sheets), so it is never capped at half height.

@@ -24,6 +24,13 @@ log = "0.4"
 tauri = { version = "2.13.0" }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
+# The chat model on this computer (src/llm.rs): downloads, unpacking, memory size.
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
+tar = "0.4"
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-decorum = "1.1"

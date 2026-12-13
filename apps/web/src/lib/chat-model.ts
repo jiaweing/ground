@@ -1,13 +1,22 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { isDesktop } from "@/lib/desktop-folder";
+import { startDesktopChat, streamWebChat } from "@/lib/local-chat";
 
 /**
- * The chat model the user brings: which provider, where it runs, the key and the model name.
- * Kept in this browser's storage. Calls go straight from the app to the provider.
+ * The chat model: one that runs on this device (the default, lib/local-chat.ts),
+ * or one the user brings: which provider, where it runs, the key and the model
+ * name. Kept in this browser's storage. Calls go straight from the app to the
+ * provider.
  */
 
-export type ChatProvider = "anthropic" | "llamacpp" | "ollama" | "openai";
+export type ChatProvider =
+	| "anthropic"
+	| "device"
+	| "llamacpp"
+	| "ollama"
+	| "openai";
 
 export interface ChatModelSettings {
 	apiKey: string;
@@ -30,6 +39,7 @@ export const PROVIDERS: Record<
 		key: true,
 		label: "Anthropic",
 	},
+	device: { baseUrl: "", key: false, label: "On this device" },
 	llamacpp: {
 		baseUrl: "http://localhost:8080/v1",
 		key: false,
@@ -55,6 +65,9 @@ export const emptySettings = (provider: ChatProvider): ChatModelSettings => ({
 	provider,
 });
 
+/** The model that runs on this device, until another is picked. Its model "" means the default one. */
+const ON_DEVICE: ChatModelSettings = emptySettings("device");
+
 interface Saved {
 	settings: ChatModelSettings | null;
 	/** Set once a test or an answer came back from these settings. */
@@ -66,14 +79,20 @@ const isProvider = (value: unknown): value is ChatProvider =>
 
 const read = (): Saved => {
 	if (typeof localStorage === "undefined") {
-		return { settings: null, works: false };
+		return { settings: ON_DEVICE, works: true };
 	}
 	try {
 		const raw = JSON.parse(
 			localStorage.getItem(STORE_KEY) ?? "null"
 		) as Partial<ChatModelSettings> | null;
 		if (!(raw && isProvider(raw.provider))) {
-			return { settings: null, works: false };
+			return { settings: ON_DEVICE, works: true };
+		}
+		if (raw.provider === "device") {
+			return {
+				settings: { ...ON_DEVICE, model: raw.model ?? "" },
+				works: true,
+			};
 		}
 		return {
 			settings: {
@@ -85,7 +104,7 @@ const read = (): Saved => {
 			works: localStorage.getItem(VERIFIED_KEY) === "1",
 		};
 	} catch {
-		return { settings: null, works: false };
+		return { settings: ON_DEVICE, works: true };
 	}
 };
 
@@ -127,7 +146,10 @@ export const saveChatModel = (settings: ChatModelSettings | null): void => {
 		localStorage.removeItem(STORE_KEY);
 	}
 	localStorage.removeItem(VERIFIED_KEY);
-	current = { settings, works: false };
+	// The model on this device needs no test: it answers once downloaded.
+	current = settings
+		? { settings, works: settings.provider === "device" }
+		: { settings: ON_DEVICE, works: true };
 	loaded = true;
 	emit();
 };
@@ -142,9 +164,10 @@ export const markWorks = (): void => {
 	emit();
 };
 
-/** Whether the chat can be offered: a model is set and has answered. */
+/** Whether the chat can be offered: the model on this device, or one set that has answered. */
 export const chatReady = (saved: Saved): boolean =>
-	saved.works && Boolean(saved.settings?.model);
+	saved.settings?.provider === "device" ||
+	(saved.works && Boolean(saved.settings?.model));
 
 const TRAILING_SLASH = /\/+$/;
 const trimSlash = (url: string) => url.replace(TRAILING_SLASH, "");
@@ -300,6 +323,21 @@ export const streamChat = async (
 			onText(piece);
 		}
 	};
+	if (settings.provider === "device" && isDesktop()) {
+		// llama-server on this computer speaks the same API as OpenAI.
+		const { baseUrl, file } = await startDesktopChat(settings.model);
+		return streamChat(
+			{ apiKey: "", baseUrl, model: file, provider: "llamacpp" },
+			system,
+			messages,
+			onText,
+			signal
+		);
+	}
+	if (settings.provider === "device") {
+		await streamWebChat(settings.model, system, messages, take, signal);
+		return answer;
+	}
 	if (settings.provider === "anthropic") {
 		const response = await call(settings, "/messages", {
 			body: JSON.stringify({

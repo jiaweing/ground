@@ -21,7 +21,7 @@ Ground is a Notion-style notes app where every page is a plain Markdown file in 
 - **Local-first.** Your workspace is a folder of Markdown files, readable by Obsidian, VS Code or Git. Edit a file outside Ground and the page picks it up when you switch back. Nothing leaves your machine unless you sync it.
 - **Block editor.** Slash menu, Markdown shortcuts, drag to reorder, headings, to-dos, toggles, callouts, quotes, code, tables and images, built on Plate.js.
 - **Command palette.** `Ctrl K` / `Cmd K` searches page titles, page content and, with a local search model, pages close in meaning.
-- **Ask AI.** `Ctrl J` / `Cmd J` answers questions about your notes with your own model (OpenAI-compatible, Anthropic, Ollama or llama.cpp) and cites the pages it used; click a citation to jump to the line. Setup in the [docs](https://docs-ground.amajor.ai/docs/ask-ai).
+- **Ask AI.** `Ctrl J` / `Cmd J` answers questions about your notes with a model that runs on your device (Qwen3 in the browser, Gemma 4 through llama.cpp in the desktop app, sized to your computer's memory) or your own (OpenAI-compatible, Anthropic, Ollama or llama.cpp) and cites the pages it used; click a citation to jump to the line. Setup in the [docs](https://docs-ground.amajor.ai/docs/ask-ai).
 - **Notion import.** Drop in the zip from Notion's Markdown & CSV export. Pages keep their nesting, databases become tables with their rows as subpages, and links and images keep working. Steps in the [docs](https://docs-ground.amajor.ai/docs/notion-import).
 - **Voice.** Dictate into a page with Whisper, running on your device.
 - **Desktop and web.** A small Tauri desktop app that opens any folder, and the same app in the browser.

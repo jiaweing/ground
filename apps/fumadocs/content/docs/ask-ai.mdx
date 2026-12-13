@@ -5,11 +5,20 @@ description: Ask questions about your notes with your own model. Answers cite th
 
 Ask AI answers questions from your pages. Each question picks the pages that match it, sends them to the model you set up, and the answer comes back with numbered citations. Click a number, or a row under **Sources**, to open the page at the line it came from.
 
-Ground has no AI service of its own. The app talks straight to the provider you choose, with your key, and the key stays on your device.
+Ground has no AI service of its own. By default a model runs on your device, so nothing leaves it. You can also point Ground at a provider of your choice, with your key, and the key stays on your device.
 
-## Set up a model
+## On this device (the default)
 
-Open **Settings > AI > Chat model**, pick a provider, fill in the fields and press **Test**. Ask AI appears (the sparkles button in the top bar, `Ctrl J` / `Cmd J`, and in the command palette) once the test answers.
+Ask AI works from the start (the sparkles button in the top bar, `Ctrl J` / `Cmd J`, and in the command palette). The model downloads the first time you ask, or when you pick one in **Settings > AI > Chat model**, then works offline.
+
+- **Browser.** A small model from the [transformers.js examples](https://github.com/huggingface/transformers.js-examples) runs in the page, on the graphics card through WebGPU when the browser has it. SmolLM2 1.7B (1.1 GB) is the default; Llama 3.2 1B is the same size, and Qwen3 0.6B (570 MB) is faster with looser answers.
+- **Desktop app.** Gemma 4 runs through [llama.cpp](https://github.com/ggml-org/llama.cpp), which the app downloads once (about 30 MB). Gemma 4 E4B is the default, or E2B when E4B does not fit; 12B and 26B are there for computers with more memory. The app reads the computer's memory and graphics card and picks the most exact quantization that fits: Q8_0 with plenty of room, down to Q3_K_M with little. Without a graphics card it stops at Q4_K_M, since more bits only slow a processor down.
+
+The model leaves memory after a while without a question (5 minutes in the browser, 10 in the desktop app) and loads again from disk.
+
+## Bring your own model
+
+Open **Settings > AI > Chat model**, pick a provider, fill in the fields and press **Test**.
 
 | Provider | Base URL | Key | Model, for example |
 |---|---|---|---|

@@ -1,5 +1,6 @@
 mod folder;
 mod help;
+mod llm;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -10,6 +11,7 @@ pub fn run() {
   let builder = builder.plugin(tauri_plugin_decorum::init());
   builder
     .manage(folder::Folder::default())
+    .manage(llm::Llm::default())
     .invoke_handler(tauri::generate_handler![
       folder::folder_current,
       folder::folder_pick,
@@ -21,6 +23,13 @@ pub fn run() {
       folder::folder_remove,
       help::open_docs,
       help::open_source,
+      llm::llm_machine,
+      llm::llm_files,
+      llm::llm_download,
+      llm::llm_progress,
+      llm::llm_cancel,
+      llm::llm_start,
+      llm::llm_delete,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {
@@ -39,8 +48,14 @@ pub fn run() {
           window.create_overlay_titlebar()?;
         }
       }
+      llm::watch_idle(app.handle().clone());
       Ok(())
     })
-    .run(tauri::generate_context!())
-    .expect("error while building tauri application");
+    .build(tauri::generate_context!())
+    .expect("error while building tauri application")
+    .run(|app, event| {
+      if let tauri::RunEvent::Exit = event {
+        llm::shutdown(app);
+      }
+    });
 }

@@ -32,7 +32,8 @@ export const isDesktop = (): boolean =>
 	typeof window !== "undefined" &&
 	(window as TauriWindow).__TAURI_INTERNALS__ !== undefined;
 
-const invoke = <T>(
+/** Calls a command of the desktop app's Tauri shell. */
+export const invoke = <T>(
 	command: string,
 	args?: Record<string, unknown> | Uint8Array,
 	options?: { headers: Record<string, string> }

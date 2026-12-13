@@ -42,7 +42,7 @@ export const guideText = (mac: boolean, place: string): string => {
 		"## Find and ask",
 		"",
 		`- **Search:** \`${key("K")}\`, or Search in the sidebar, finds pages by title and text. Once its model has downloaded, it also finds pages by meaning, not only by matching words.`,
-		`- **Ask AI:** \`${key("J")}\` answers questions from your notes and links the pages it used. Pick a chat model in Settings first: Ollama or llama.cpp on your computer, or a key for Anthropic or any OpenAI-compatible service.`,
+		`- **Ask AI:** \`${key("J")}\` answers questions from your notes and links the pages it used. A model runs on your device and downloads the first time you ask; Settings can switch it to Ollama, llama.cpp, Anthropic or any OpenAI-compatible service.`,
 		"- **Writing help:** the AI group in the `/` menu continues, summarizes or brainstorms. Select text and choose Ask AI to improve, shorten or translate it.",
 		"- **Dictate:** the microphone at the top right turns speech into text, on your device.",
 		"",
