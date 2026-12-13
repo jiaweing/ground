@@ -49,7 +49,7 @@ export function DictateButton() {
 			aria-label={label}
 			aria-pressed={recording}
 			className={cn(
-				"flex size-9 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:bg-accent md:size-7",
+				"flex size-9 shrink-0 items-center justify-center rounded-full outline-none hover:bg-accent focus-visible:bg-accent md:size-7",
 				recording
 					? "text-destructive"
 					: "text-muted-foreground/70 hover:text-foreground focus-visible:text-foreground"

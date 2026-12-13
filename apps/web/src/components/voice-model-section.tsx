@@ -42,7 +42,7 @@ export function VoiceModelSection() {
 				</span>
 				<button
 					aria-label={`Delete ${VOICE_MODEL.name}`}
-					className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+					className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
 					disabled={busy}
 					onClick={() => {
 						deleteVoiceModel().catch(() => undefined);
@@ -75,7 +75,7 @@ export function VoiceModelSection() {
 			</div>
 			<div className="flex flex-col gap-1">
 				<div
-					className="relative flex min-h-14 items-center justify-between gap-3 overflow-hidden rounded-md bg-muted px-3 py-2"
+					className="relative flex min-h-14 items-center justify-between gap-3 overflow-hidden rounded-2xl bg-muted px-3.5 py-2"
 					data-model="voice"
 				>
 					<div className="flex min-w-0 flex-1 flex-col gap-0.5">

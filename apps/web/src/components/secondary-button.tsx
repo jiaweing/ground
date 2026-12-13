@@ -19,7 +19,7 @@ export function SecondaryButton({
 	return (
 		<button
 			className={cn(
-				"h-8 shrink-0 rounded-md bg-muted px-3 font-medium text-sm hover:bg-accent disabled:opacity-50",
+				"h-8 shrink-0 rounded-full bg-muted px-3 font-medium text-sm hover:bg-accent disabled:opacity-50",
 				className
 			)}
 			disabled={disabled}

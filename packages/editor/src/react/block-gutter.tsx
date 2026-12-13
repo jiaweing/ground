@@ -162,7 +162,7 @@ function GutterButton({
 	return (
 		<button
 			aria-label={label}
-			className="flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground data-popup-open:bg-accent [&_svg]:size-4"
+			className="flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground data-popup-open:bg-accent [&_svg]:size-4"
 			data-popup-open={popupOpen ? "" : undefined}
 			onClick={onClick}
 			onMouseDown={(event) => {

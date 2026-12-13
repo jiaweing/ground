@@ -5,7 +5,7 @@
 
 Ground is a Notion-style notes app where every page is a plain Markdown file in a folder you own.
 
-**[Download for Windows, macOS and Linux](https://github.com/jiaweing/ground/releases/latest)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)**
+**[Download for Windows, macOS, Linux and Android](https://github.com/jiaweing/ground/releases/latest)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)**
 
 <img src="docs/assets/screenshot-desktop.png" alt="A page in Ground with to-dos, a callout, a numbered list and a code block" width="100%">
 
@@ -64,12 +64,21 @@ bun run build          # static site in apps/web/out
 bun run desktop:build  # installer for your OS
 ```
 
+Android app (needs the [Android SDK, NDK and Rust Android targets](https://v2.tauri.app/start/prerequisites/#android)):
+
+```bash
+cd apps/web
+bun run tauri android build --apk --target aarch64 --target x86_64
+```
+
+Without `src-tauri/gen/android/keystore.properties` (`storeFile`, `keyAlias`, `password`) the APK is unsigned. On Android the workspace is the `Ground` folder in the app's own storage.
+
 ## Release
 
 1. Set the new version in `apps/web/src-tauri/tauri.conf.json`, `apps/web/src-tauri/Cargo.toml` and `apps/web/package.json`, and merge to `main`.
 2. Tag it: `git tag v0.2.0 && git push origin v0.2.0`.
 
-The Release workflow checks that the tag matches the version, runs lint, types and tests, builds the Windows, macOS (universal) and Linux installers, and publishes them as a GitHub release.
+The Release workflow checks that the tag matches the version, runs lint, types and tests, builds the Windows, macOS (universal) and Linux installers and the signed Android APK, and publishes them as a GitHub release. The APK is signed with the key in the `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets; Android only installs an update signed with the same key, so never replace it.
 
 ## Contributing
 

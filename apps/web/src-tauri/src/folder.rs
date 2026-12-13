@@ -1,14 +1,19 @@
 //! The workspace folder on disk. The web app reads and writes pages through these
 //! commands, with paths relative to the folder the user picked; nothing outside it is reachable.
+//! Phones have no folder picker: there the workspace is `Ground` in the app's own data folder.
 
+use std::borrow::Cow;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+#[cfg(desktop)]
+use tauri::WebviewWindow;
+use tauri::{AppHandle, Manager, State};
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 
 /// The open folder, loaded from `folder.txt` in the app's config folder on first use.
@@ -81,7 +86,23 @@ fn root(app: &AppHandle, state: &Folder) -> Result<PathBuf, String> {
       *open = Some(path);
     }
   }
+  #[cfg(mobile)]
+  if open.is_none() {
+    *open = Some(app_folder(app)?);
+  }
   open.clone().ok_or_else(|| "No folder is open".to_string())
+}
+
+/// The phone app's workspace, created on first launch.
+#[cfg(mobile)]
+fn app_folder(app: &AppHandle) -> Result<PathBuf, String> {
+  let dir = app
+    .path()
+    .app_data_dir()
+    .map_err(|error| error.to_string())?
+    .join("Ground");
+  fs::create_dir_all(&dir).map_err(io_error)?;
+  Ok(dir)
 }
 
 fn at(app: &AppHandle, state: &Folder, path: &str) -> Result<PathBuf, String> {
@@ -97,6 +118,7 @@ pub fn folder_current(app: AppHandle, state: State<'_, Folder>) -> Option<String
 }
 
 /// Shows the system folder picker and remembers the choice.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn folder_pick(
   app: AppHandle,
@@ -120,6 +142,13 @@ pub async fn folder_pick(
   fs::write(&file, path.to_string_lossy().as_bytes()).map_err(io_error)?;
   *state.0.lock().map_err(|error| error.to_string())? = Some(path.clone());
   Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+/// Phones have no folder picker: the app's own folder stays open.
+#[cfg(mobile)]
+#[tauri::command]
+pub fn folder_pick(app: AppHandle, state: State<'_, Folder>) -> Result<Option<String>, String> {
+  root(&app, &state).map(|path| Some(path.to_string_lossy().into_owned()))
 }
 
 /// `"dir"`, `"file"`, or nothing when the path does not exist.
@@ -163,8 +192,12 @@ pub fn folder_write(app: AppHandle, state: State<'_, Folder>, request: Request<'
     .and_then(|value| value.to_str().ok())
     .ok_or("Missing x-path")?;
   let target = at(&app, &state, &percent_decode(header)?)?;
-  let InvokeBody::Raw(bytes) = request.body() else {
-    return Err("Expected raw bytes".to_string());
+  let bytes: Cow<'_, [u8]> = match request.body() {
+    InvokeBody::Raw(bytes) => Cow::Borrowed(bytes),
+    // Android has no raw request bodies: Tauri sends the bytes as a JSON array of numbers.
+    InvokeBody::Json(value) => {
+      Cow::Owned(Vec::<u8>::deserialize(value).map_err(|_| "Expected the file's bytes".to_string())?)
+    }
   };
   let name = target
     .file_name()

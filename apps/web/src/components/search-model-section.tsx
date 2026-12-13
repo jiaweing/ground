@@ -80,7 +80,7 @@ export function SearchModelSection({ workspace }: { workspace: Workspace }) {
 							Cancel
 						</SecondaryButton>
 						<button
-							className="h-8 rounded-md bg-destructive px-3 font-medium text-sm text-white hover:bg-destructive/90"
+							className="h-8 rounded-full bg-destructive px-3 font-medium text-sm text-white hover:bg-destructive/90"
 							onClick={() => {
 								setConfirm(false);
 								rebuildIndex(workspace);
@@ -194,7 +194,7 @@ function ModelRow({
 				</SecondaryButton>
 				<button
 					aria-label={`Delete ${preset.name}`}
-					className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+					className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
 					disabled={busy}
 					onClick={() => deleteModel(preset.id)}
 					type="button"
@@ -218,7 +218,7 @@ function ModelRow({
 	return (
 		<div className="flex flex-col gap-1">
 			<div
-				className="relative flex min-h-14 items-center justify-between gap-3 overflow-hidden rounded-md bg-muted px-3 py-2"
+				className="relative flex min-h-14 items-center justify-between gap-3 overflow-hidden rounded-2xl bg-muted px-3.5 py-2"
 				data-model={preset.id}
 			>
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">

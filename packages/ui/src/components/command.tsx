@@ -47,7 +47,7 @@ function CommandDialog({
 				/>
 				<DialogPrimitive.Popup
 					className={cn(
-						"fixed top-2 left-1/2 z-50 flex max-h-[min(480px,calc(100svh-16px))] w-[640px] max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-lg bg-popover shadow-float outline-none md:top-[12vh]",
+						"fixed top-2 left-1/2 z-50 flex max-h-[min(480px,calc(100svh-16px))] w-[640px] max-w-[calc(100%-16px)] -translate-x-1/2 flex-col overflow-hidden rounded-4xl bg-popover shadow-float outline-none md:top-[12vh]",
 						className
 					)}
 					data-slot="command-dialog"
@@ -71,7 +71,7 @@ function CommandInput({
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
 	return (
 		<div
-			className="flex h-12 shrink-0 items-center gap-2 px-4"
+			className="m-1.5 mb-1 flex h-10 shrink-0 items-center gap-2 rounded-full bg-foreground/5 px-3.5"
 			data-slot="command-input-wrapper"
 		>
 			<SearchIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -94,7 +94,7 @@ function CommandList({
 	return (
 		<CommandPrimitive.List
 			className={cn(
-				"min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1",
+				"min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5",
 				className
 			)}
 			data-slot="command-list"
@@ -126,7 +126,7 @@ function CommandGroup({
 	return (
 		<CommandPrimitive.Group
 			className={cn(
-				"[&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:h-7 [&_[cmdk-group-heading]]:items-center [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:text-xs",
+				"[&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:h-8 [&_[cmdk-group-heading]]:items-center [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:text-xs",
 				className
 			)}
 			data-slot="command-group"
@@ -142,7 +142,7 @@ function CommandItem({
 	return (
 		<CommandPrimitive.Item
 			className={cn(
-				"relative flex h-9 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-accent data-[disabled=true]:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+				"relative flex h-9 cursor-default select-none items-center gap-2.5 rounded-2xl px-3 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-accent data-[disabled=true]:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
 				className
 			)}
 			data-slot="command-item"

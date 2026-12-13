@@ -135,6 +135,15 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 
 44 px, `--background`, no border. Left: breadcrumb of page titles in 13 px `--muted-foreground`, each a link that goes to `--foreground` on hover, truncating the middle items first; a page emoji shows before its title only when one is set. Right, all 28 px icon buttons at `--muted-foreground` 70%: Dictate (a microphone, `--destructive` while recording; see Dictation), sync status (a 6 px dot, `--muted-foreground` at 40% when saved, `--page-yellow` while saving, `--destructive` on error, with a tooltip that says the state and last save time), favorite star, `...` page menu (full width, small text, copy link, export page as Markdown, move to trash). The bar stays fixed on every screen size, so the menu button and the save state are always in reach. The light or dark switch lives in Settings and the command palette, not in the bar.
 
+## Desktop window
+
+No system title bar: the window is one surface. The top bar, the sidebar header and the Ask AI header drag the window; a double-click there maximizes it. Their buttons stay clickable.
+
+- **Windows and Linux.** Minimize, maximize and close sit in the top right corner, centred on the 44 px bar: 44 x 32 px each, `rounded-full`, `--muted-foreground`, `--accent` and `--foreground` on hover; close turns `#c42b1c` with white. The topmost bar on the right (the top bar, or Ask AI when it is open) keeps 148 px free for them. Hovering maximize shows the Windows 11 snap layouts. In Inset the buttons follow the page card, 8 px in.
+- **macOS.** The traffic lights sit at the top left over the sidebar header, which keeps 76 px free for them; with the sidebar hidden the top bar does.
+- **Side drawers** open below the bar, so the window buttons stay reachable.
+- The browser and the phone app are unchanged.
+
 ## Page header
 
 - **Cover.** Optional. Full main-area width, height `clamp(200px, 30vh, 280px)`, phone 160 px. Sources: a solid page colour (`--page-*-bg` in 8 swatches plus the brand green) or an image file, copied into the workspace folder. On hover, three small buttons appear bottom right, on a `--background` at 90% fill chip: Change cover, Reposition, Remove. Reposition drags the image vertically and saves the offset.

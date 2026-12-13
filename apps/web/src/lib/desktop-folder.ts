@@ -32,6 +32,12 @@ export const isDesktop = (): boolean =>
 	typeof window !== "undefined" &&
 	(window as TauriWindow).__TAURI_INTERNALS__ !== undefined;
 
+const MOBILE = /Android|iPhone|iPad/i;
+
+/** Whether this is the phone app: pages live in the app's own folder and there is no folder picker. */
+export const isMobileApp = (): boolean =>
+	isDesktop() && MOBILE.test(navigator.userAgent);
+
 const invoke = <T>(
 	command: string,
 	args?: Record<string, unknown> | Uint8Array,
