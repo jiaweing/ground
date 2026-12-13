@@ -2,17 +2,25 @@
 
 import { dirname } from "@ground/core/files/paths";
 import { Dialog, DialogClose } from "@ground/ui/components/dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+} from "@ground/ui/components/dropdown-menu";
 import { cn } from "@ground/ui/lib/utils";
-import { FileTextIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { FileTextIcon, RotateCcwIcon, Trash2Icon, XIcon } from "lucide-react";
+import { type MouseEvent, useState } from "react";
+import { type MenuAnchor, pointAnchor } from "@/components/page-tree";
 import type { TreeNode } from "@/lib/workspace";
 
 const ROW_BUTTON =
-	"tap-h h-8 shrink-0 rounded-full px-3 font-medium text-[13px] outline-none hover:bg-accent focus-visible:bg-accent disabled:opacity-60";
+	"h-8 shrink-0 rounded-full px-3 font-medium text-[13px] outline-none hover:bg-accent focus-visible:bg-accent disabled:opacity-60";
 
 /**
  * Trash: pages moved to `.trash/`, by title. Restore puts a page back where
  * it was; Delete removes it and its subpages for good, after a second click.
+ * A right-click on a row offers the same two.
  */
 export function TrashDialog({
 	onDelete,
@@ -31,6 +39,17 @@ export function TrashDialog({
 	const [confirming, setConfirming] = useState<string | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [menu, setMenu] = useState<{
+		anchor: MenuAnchor;
+		page: TreeNode;
+	} | null>(null);
+
+	const openMenu = (event: MouseEvent, page: TreeNode) => {
+		event.preventDefault();
+		if (busy === null) {
+			setMenu({ anchor: pointAnchor(event.clientX, event.clientY), page });
+		}
+	};
 
 	const run = async (
 		page: TreeNode,
@@ -64,7 +83,7 @@ export function TrashDialog({
 				<h2 className="m-0 font-medium text-base">Trash</h2>
 				<DialogClose
 					aria-label="Close trash"
-					className="tap flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+					className="flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
 				>
 					<XIcon className="size-4" />
 				</DialogClose>
@@ -75,9 +94,14 @@ export function TrashDialog({
 						const where = dirname(page.path);
 						const count = countPages(page.children);
 						return (
+							// biome-ignore lint/a11y: the row's buttons are the keyboard path; right-click adds a menu with the same two actions
 							<li
-								className="flex min-h-11 items-center gap-2.5 rounded-2xl px-3 hover:bg-accent/60"
+								className={cn(
+									"flex min-h-11 items-center gap-2.5 rounded-2xl px-3 hover:bg-accent/60",
+									{ "bg-accent/60": menu?.page.path === page.path }
+								)}
 								key={page.path}
+								onContextMenu={(event) => openMenu(event, page)}
 							>
 								{page.icon && !page.icon.includes("/") ? (
 									<span className="w-4 shrink-0 text-center text-sm leading-none">
@@ -133,6 +157,40 @@ export function TrashDialog({
 						);
 					})}
 				</ul>
+				{menu ? (
+					<DropdownMenu
+						defaultOpen
+						modal={false}
+						onOpenChange={(next) => {
+							if (!next) {
+								setMenu(null);
+							}
+						}}
+					>
+						<DropdownMenuContent anchor={menu.anchor} className="w-48">
+							<DropdownMenuItem
+								onClick={() => {
+									setMenu(null);
+									run(menu.page, onRestore);
+								}}
+							>
+								<RotateCcwIcon />
+								Restore
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								onClick={() => {
+									setMenu(null);
+									run(menu.page, onDelete);
+								}}
+								variant="destructive"
+							>
+								<Trash2Icon />
+								Delete forever
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				) : null}
 				{error ? (
 					<p className="m-0 px-2 text-destructive text-sm" role="alert">
 						{error}

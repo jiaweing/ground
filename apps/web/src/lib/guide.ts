@@ -25,6 +25,7 @@ export const guideText = (device: GuideDevice, place: string): string => {
 	const key = (name: string) => chip(mac ? `⌘${name}` : `Ctrl ${name}`);
 	const slash = chip("/");
 	const search = touch ? "Search in the sidebar" : key("K");
+	const click = mac ? "⌘-click" : "Ctrl-click";
 	const pointer: string[] = touch
 		? [
 				"- Tap a line, then the handle that shows on its left to turn the block into another kind, copy, duplicate or delete it.",
@@ -49,7 +50,10 @@ export const guideText = (device: GuideDevice, place: string): string => {
 				`| ${slash} | Add a block |`,
 				`| ${chip("Esc")} | Select the block you are typing in |`,
 				`| ${key("A")} twice | Select every block |`,
-				`| ${key("D")} | Duplicate the selected blocks |`,
+				`| ${key("D")} | Duplicate the selected blocks or sidebar pages |`,
+				`| ${chip("F2")} | Rename the sidebar page with the focus |`,
+				`| ${chip(mac ? "⌫" : "Delete")} | Move the selected sidebar pages to trash |`,
+				`| ${chip("↑")} ${chip("↓")} ${chip("←")} ${chip("→")} | Move through the sidebar, open and close pages in it |`,
 				"",
 			];
 	return [
@@ -85,14 +89,23 @@ export const guideText = (device: GuideDevice, place: string): string => {
 		`- **Subpage:** type ${slash} and pick Page, or use the + next to a page in the sidebar. It shows as a link in the page it sits under.`,
 		touch
 			? "- **Rename:** edit the title at the top of the page."
-			: "- **Rename:** edit the title at the top of the page, or right-click the page in the sidebar.",
+			: `- **Rename:** edit the title at the top of the page, right-click the page in the sidebar or the path at the top, or press ${chip("F2")} in the sidebar.`,
 		touch
 			? "- **Icon and cover:** tap Add icon or Add cover above the title. Tap the icon to pick another emoji or upload an image; the cover's buttons change its colour, set an image or reposition it."
 			: "- **Icon and cover:** Add icon and Add cover show above the title when you point at it. Click the icon to pick another emoji or upload an image; point at the cover to change its colour, set an image or reposition it.",
 		touch
 			? "- **Reorder:** on a computer, drag a page in the sidebar above or below another, or onto it to put it inside."
 			: "- **Reorder:** drag a page in the sidebar above or below another, or onto it to put it inside.",
-		"- **Delete:** ⋯ at the top right, then Move to trash. Trash in the workspace menu brings it back.",
+		...(touch
+			? []
+			: [
+					`- **Select pages:** in the sidebar, ${click} adds a page and Shift-click selects a range. Drag, right-click or press keys to act on them all at once.`,
+					"- **Link a page:** drag it from the sidebar into the text.",
+					"- **Move blocks to another page:** drag a block's handle onto that page in the sidebar.",
+				]),
+		touch
+			? "- **Delete:** ⋯ at the top right, then Move to trash. Trash in the workspace menu brings it back."
+			: "- **Delete:** ⋯ at the top right or a right-click on the page in the sidebar, then Move to trash. Trash in the workspace menu brings it back.",
 		"",
 		"The workspace menu opens from Ground at the top of the sidebar.",
 		"",

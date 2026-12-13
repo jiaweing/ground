@@ -121,9 +121,11 @@ Expose each as `--color-*` in `@theme inline`. Brand green is used sparingly: ch
 - **Header**, one 44 px line and the only fixed part of the sidebar: the workspace button (the mark at 20 px, the name in 14 px weight 500, a 14 px chevron) and, at the right, two 28 px icon buttons, Search and New page, with the shortcut in the tooltip. There are no labelled Search, Settings or New page rows.
 - **Workspace menu**, 224 px, opened by the workspace button: Settings (`Ctrl ,`), Open a Markdown folder (where the browser can), Import Markdown, Export workspace, Getting started (opens the guide page, adding it back when it is gone), Help and docs, Source code on GitHub (with the GitHub mark), and Hide sidebar (`Ctrl \`, desktop only). Trash and Import from Notion join it once each works. Help and docs opens the docs site (docs-ground.amajor.ai) and Source code on GitHub opens the repository, each in a new tab, or in the default browser from the desktop app; the docs link back with "Open the app" in their sidebar.
 - **Favorites** section shows only when at least one page is starred. Starring is from the page top bar or the row menu.
-- **Pages tree.** Each level indents 12 px. A 20 px chevron toggle sits left of the title. A folder, or a page with pages inside, always shows it, so the tree reads without icons; on any other row it shows on hover. An expanded page with no children shows one muted 12 px row "No pages inside". Row hover reveals two 20 px buttons at the right: `...` (rename, duplicate, add to favorites, copy link, move to, move to trash) and `+` (new subpage). Right-clicking a page row opens the same menu at the pointer. Expand state is remembered.
+- **Pages tree.** Each level indents 12 px. A 20 px chevron toggle sits left of the title. A folder, or a page with pages inside, always shows it, so the tree reads without icons; on any other row it shows on hover. An expanded page with no children shows one muted 12 px row "No pages inside". Row hover reveals two 20 px buttons at the right: `...` (rename, duplicate, add to favorites, copy link, move to, move to trash) and `+` (new subpage). Right-clicking a page row opens the same menu at the pointer, and right-clicking the space below the pages offers New page. Right-clicking a page in the top bar path opens the same menu too. Expand state is remembered.
+- **Selecting pages.** `Ctrl`-click (`Cmd` on macOS) adds a row to the selection and Shift-click selects a range; selected rows take `--selection`. A click outside the sidebar clears it. The row menu, a drag and the keys act on every selected page ("Duplicate 3 pages", "Move 3 pages to trash"); Rename and New page inside only show for one.
+- **Sidebar keys**, while a row has the focus: arrows move (Shift+arrows extend the selection), Right opens a page or goes to its first child, Left closes it or goes to its parent, Home and End jump, `F2` renames, Delete or Backspace moves to trash, `Ctrl+D` duplicates, `Ctrl+A` selects every shown page, `Esc` clears.
 - **Section headers** 12 px, weight 500, muted, 24 px tall, click to collapse. They show only when there is more than one section: with no favorites the tree has no "Pages" label.
-- **Drag and drop.** Dragging a row shows a 2 px `--drop-line` between rows to reorder, or fills the target row with `--brand` at 12% to nest. The top and bottom quarter of a row place before and after it, the middle nests; a database row only takes before and after. Auto-expand a collapsed row after 600 ms hover. The order is saved in each page's front matter (`order`), so it survives a reload and other apps ignore it.
+- **Drag and drop.** Dragging a row shows a 2 px `--drop-line` between rows to reorder, or fills the target row with `--brand` at 12% to nest. The top and bottom quarter of a row place before and after it, the middle nests; a database row only takes before and after. Auto-expand a collapsed row after 600 ms hover. The order is saved in each page's front matter (`order`), so it survives a reload and other apps ignore it. Several selected rows move together and the drag shows "N pages". Dropping a row into the page text inserts a link to it (`[[Title]]`, or a relative link when two pages share the title). Dragging block handles onto a sidebar page moves those blocks to the end of that page, with their relative links rewritten.
 - **No bottom block.** Nothing is pinned to the foot of the sidebar; folder, import, export and Trash live in the workspace menu.
 - **Style**, picked in Settings > General (desktop only; phones always use the drawer):
   - **Standard.** One surface: the sidebar and the page both sit on `--background`, with no line and no fill between them.
@@ -229,28 +231,12 @@ Drawer open:
 ```
 
 - The sidebar becomes a floating left drawer (see Drawers and sheets): `min(85vw, 320px)`, opened by the menu button or a swipe from the left edge, closed by tapping the scrim, swiping left, or opening a page. 150 ms slide.
-- Drawer rows are 44 px tall on a touch screen, and so are the header buttons; the row `...` and `+` buttons are always visible, not on hover. A row shows its chevron only when it has pages inside. The workspace menu leaves out Hide sidebar and the shortcut hints.
+- Drawer rows are 36 px tall for touch, and so are the header buttons; the row `...` and `+` buttons are always visible, not on hover. A row shows its chevron only when it has pages inside. The workspace menu leaves out Hide sidebar and the shortcut hints.
 - Top bar 44 px: menu button, breadcrumb showing only the current page title (truncated), `...` menu. The sync dot is the last line of the `...` menu: the dot and "Saved at 6:59 PM", "Saving" or "Not saved" in 12 px muted. A screen with no `...` menu keeps the dot in the bar.
 - No gutter handles. Long-press a block to open the block menu; drag after the long-press to move it.
 - A 44 px toolbar sits above the keyboard while editing: `+` (slash menu), turn into, to-do, undo, hide keyboard.
 - Slash menu: full width minus 16 px, max 50vh, above the keyboard. Command palette and settings are floating sheets.
-- All tap targets at least 44 px: see Touch.
-- The page title wraps onto more lines; it never cuts off.
-- The browser's own bars take the page colour (`theme-color`), following the theme picked in Settings.
-- The shell keeps clear of the notch and rounded corners with `env(safe-area-inset-*)`.
-
-## Touch
-
-These rules follow the pointer, not the width: they apply wherever the main pointer is a finger (`pointer: coarse`), so a phone held sideways and a tablet get them in the desktop layout too. A mouse keeps the compact sizes.
-
-- **44 px to the finger.** Every control is at least 44 px tall, and icon buttons 44 px wide. `packages/ui/src/styles/globals.css` has the three utilities: `tap` (an icon button or a pill grows to 44 x 44), `tap-h` (a row grows to 44 tall) and `tap-around` (a small control keeps its look and its tap area grows to 44 around it; the element must be positioned). The menus, selects, inputs, palette rows and switches in `packages/ui` carry them, so screens built from the kit need nothing more.
-- **Kept small on purpose,** where a larger area would take taps meant for the text beside it: the sidebar chevron (40 x 44 tap area), the row `...` and `+` (32 px, 40 x 44 tap area), the to-do checkbox (40 x 32), the toggle arrow (44 x 32) and the phone block handle (24 x 44).
-- **Top bars** are 48 px, so a 44 px button has room.
-- **Nothing on hover only.** What a mouse shows on hover is always shown: sidebar row buttons, answer actions.
-- **Pressed.** There is no hover on touch, so a pressed control dims to 60%.
-- **No keyboard hints.** Shortcut labels in menus and the palette are hidden.
-- **Fields are 16 px or more,** so iOS does not zoom the page when one takes focus.
-- **Double tap does not zoom** (`touch-action: manipulation`); pinch still does.
+- All tap targets at least 36 px, primary ones 44 px.
 
 ## Drawers and sheets
 
@@ -448,6 +434,9 @@ Settings > Plugins, shown once the plugin system ships.
 | Toggle theme | Ctrl Shift L | Cmd Shift L |
 | Settings | Ctrl , | Cmd , |
 | Ask AI (once chat works) | Ctrl J | Cmd J |
+| Rename sidebar page | F2 | F2 |
+| Duplicate blocks or sidebar pages | Ctrl D | Cmd D |
+| Trash sidebar pages | Delete | Backspace |
 
 ## Screenshot set for review
 

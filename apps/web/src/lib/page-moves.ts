@@ -64,6 +64,38 @@ export const canDrop = (
 };
 
 /**
+ * Whether several dragged pages can land there together: each one can go
+ * there, and "inside" moves at least one of them.
+ */
+export const canDropAll = (
+	nodes: readonly TreeNode[],
+	target: TreeNode,
+	place: DropPlace
+): boolean => {
+	if (nodes.length === 0) {
+		return false;
+	}
+	if (place !== "inside") {
+		return nodes.every((node) => canDrop(node, target, place));
+	}
+	const blocked = nodes.some(
+		(node) =>
+			node.kind !== "page" || isWithin(target.path, node) || target.database
+	);
+	return !blocked && nodes.some((node) => canDrop(node, target, place));
+};
+
+/**
+ * The pages among `nodes` that are not inside another of them: moving,
+ * copying or trashing a page takes its subpages along.
+ */
+export const outermost = (nodes: readonly TreeNode[]): TreeNode[] =>
+	nodes.filter(
+		(node) =>
+			!nodes.some((other) => other !== node && isWithin(node.path, other))
+	);
+
+/**
  * Moves `node` next to or into `target` and writes the `order` keys that put
  * it there (docs/format.md, `order`). Returns the page's new path.
  */

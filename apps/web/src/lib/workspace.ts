@@ -247,6 +247,13 @@ const fileAt = async (
 	return dir.getFileHandle(path.split("/").at(-1) ?? "", { create });
 };
 
+/** Whether the workspace has a file at `path`. */
+export const hasFile = (workspace: Workspace, path: string): Promise<boolean> =>
+	fileAt(workspace.root, path).then(
+		() => true,
+		() => false
+	);
+
 export const readText = async (
 	root: FileSystemDirectoryHandle,
 	path: string

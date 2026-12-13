@@ -8,6 +8,7 @@ import {
 	type CreatedSubpage,
 	type EditorValue,
 	GroundEditor,
+	type LinkPage,
 } from "@ground/editor/react/ground-editor";
 import { mediaKind } from "@ground/markdown/urls";
 import { cn } from "@ground/ui/lib/utils";
@@ -47,6 +48,7 @@ export function PageView({
 	childTitles,
 	flushRef,
 	focusTitle,
+	linkPage,
 	onOpenNew,
 	onOpenPath,
 	onOpenTitle,
@@ -62,6 +64,8 @@ export function PageView({
 	/** Set to a function that writes pending edits now, before the file moves. */
 	flushRef?: RefObject<(() => Promise<void>) | null>;
 	focusTitle: boolean;
+	/** Turns a page dragged in from the sidebar into a link, or null to refuse it. */
+	linkPage?: LinkPage;
 	/** Opens a subpage just made from the slash menu, with its title ready to type. */
 	onOpenNew: (path: string) => void;
 	onOpenPath: (path: string) => void;
@@ -375,6 +379,7 @@ export function PageView({
 					ai={ai}
 					createSubpage={createSubpage}
 					key={`editor-${loads}`}
+					linkPage={linkPage}
 					onChange={(next) => {
 						value.current = next as PageValue;
 						if (timer.current) {
@@ -413,44 +418,31 @@ function TitleInput({
 	/** A new page opens with its starting name selected, so typing replaces it. */
 	const selectOnFocus = useRef(autoFocus);
 	return (
-		// A long title wraps. The hidden copy gives the box its height; the field lies over it.
-		<div className="mb-2 grid font-medium text-[30px] leading-[1.2] tracking-[-0.02em] md:text-[40px]">
-			<span
-				aria-hidden="true"
-				className="wrap-anywhere invisible col-start-1 row-start-1 whitespace-pre-wrap"
-			>
-				{`${draft || "Untitled"} `}
-			</span>
-			<textarea
-				aria-label="Page title"
-				autoFocus={autoFocus}
-				className="wrap-anywhere col-start-1 row-start-1 block w-full resize-none overflow-hidden whitespace-pre-wrap bg-transparent p-0 outline-none placeholder:text-muted-foreground/60"
-				onBlur={() => onCommit(draft)}
-				onChange={(event) =>
-					// One line of text: a pasted line break becomes a space.
-					setDraft(event.target.value.replace(/\s*\n\s*/g, " "))
+		<input
+			aria-label="Page title"
+			autoFocus={autoFocus}
+			className="mb-2 w-full bg-transparent font-medium text-[30px] leading-[1.2] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/60 md:text-[40px]"
+			onBlur={() => onCommit(draft)}
+			onChange={(event) => setDraft(event.target.value)}
+			onFocus={(event) => {
+				if (selectOnFocus.current) {
+					selectOnFocus.current = false;
+					event.currentTarget.select();
 				}
-				onFocus={(event) => {
-					if (selectOnFocus.current) {
-						selectOnFocus.current = false;
-						event.currentTarget.select();
-					}
-				}}
-				onKeyDown={(event) => {
-					if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-						event.preventDefault();
-						// Enter saves the title and moves on to the first block.
-						const body = event.currentTarget
-							.closest("article")
-							?.querySelector<HTMLElement>('[contenteditable="true"]');
-						event.currentTarget.blur();
-						body?.focus();
-					}
-				}}
-				placeholder="Untitled"
-				rows={1}
-				value={draft}
-			/>
-		</div>
+			}}
+			onKeyDown={(event) => {
+				if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+					event.preventDefault();
+					// Enter saves the title and moves on to the first block.
+					const body = event.currentTarget
+						.closest("article")
+						?.querySelector<HTMLElement>('[contenteditable="true"]');
+					event.currentTarget.blur();
+					body?.focus();
+				}
+			}}
+			placeholder="Untitled"
+			value={draft}
+		/>
 	);
 }

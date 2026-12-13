@@ -17,6 +17,8 @@ import {
 	notePathOf,
 	parentNotePathOf,
 	rebase,
+	relativePath,
+	resolvePath,
 	stemOf,
 	toPosix,
 	trashPathOf,
@@ -143,5 +145,36 @@ describe("workspacePath", () => {
 		expect(workspacePath("data:image/png;base64,AAAA")).toBeNull();
 		expect(workspacePath("file:///etc/passwd")).toBeNull();
 		expect(workspacePath("attachments/a.png:stream")).toBeNull();
+	});
+});
+
+describe("links between pages", () => {
+	test("resolves a link from the folder of the page it is in", () => {
+		expect(resolvePath("Ideas", "Plan.md")).toBe("Ideas/Plan.md");
+		expect(resolvePath("Ideas", "../Inbox.md")).toBe("Inbox.md");
+		expect(resolvePath("", "./Inbox.md")).toBe("Inbox.md");
+		expect(resolvePath("Ideas/Deep", "/Inbox.md")).toBe("Inbox.md");
+		expect(resolvePath("", "../../Inbox.md")).toBe("Inbox.md");
+	});
+
+	test("writes the shortest link from a folder to a page", () => {
+		expect(relativePath("", "Inbox.md")).toBe("Inbox.md");
+		expect(relativePath("Ideas", "Ideas/Plan.md")).toBe("Plan.md");
+		expect(relativePath("Ideas", "Inbox.md")).toBe("../Inbox.md");
+		expect(relativePath("Ideas/Deep", "Ideas/Plan/Step.md")).toBe(
+			"../Plan/Step.md"
+		);
+		expect(relativePath("Ideas", "Ideas.md")).toBe("../Ideas.md");
+	});
+
+	test("a written link leads back to the page", () => {
+		for (const [dir, path] of [
+			["", "A/B/C.md"],
+			["A/B", "C.md"],
+			["A/B", "A/D/E.md"],
+			["A", "A/B.md"],
+		] as const) {
+			expect(resolvePath(dir, relativePath(dir, path))).toBe(path);
+		}
 	});
 });

@@ -260,3 +260,20 @@ describe("Turn into and list shortcuts", () => {
 		expect(editor.children).toEqual([p("", bullet)]);
 	});
 });
+
+describe("removing every block", () => {
+	test("leaves one empty paragraph to type in", () => {
+		const editor = createPlateEditor({
+			plugins,
+			value: [p("one"), p("two"), p("three")],
+		});
+		editor.tf.removeNodes({ at: [2] });
+		editor.tf.removeNodes({ at: [1] });
+		editor.tf.removeNodes({ at: [0] });
+		expect(editor.children).toHaveLength(1);
+		expect(editor.children[0]?.type).toBe("p");
+		editor.tf.insertText("again");
+		expect(editor.children).toHaveLength(1);
+		expect(editor.api.string([])).toBe("again");
+	});
+});

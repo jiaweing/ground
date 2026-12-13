@@ -127,6 +127,42 @@ export const rebase = (path: string, from: string, to: string): string =>
 	path === from ? to : joinPath(to, path.slice(from.length + 1));
 
 /**
+ * A link written in a file in `dir`, as a workspace path: `Ideas/Plan.md` and
+ * `../Inbox.md` give `Inbox.md`. A link that climbs above the workspace
+ * stops at its top, as a browser does.
+ */
+export const resolvePath = (dir: string, link: string): string => {
+	const parts: string[] = [];
+	const full = link.startsWith("/") ? link.slice(1) : joinPath(dir, link);
+	for (const segment of full.split("/")) {
+		if (segment === "..") {
+			parts.pop();
+		} else if (segment !== "" && segment !== ".") {
+			parts.push(segment);
+		}
+	}
+	return parts.join("/");
+};
+
+/**
+ * How a file in `dir` links to `path`, both workspace paths: from `Ideas`,
+ * `Ideas/Plan.md` is `Plan.md` and `Inbox.md` is `../Inbox.md`.
+ */
+export const relativePath = (dir: string, path: string): string => {
+	const from = dir === "" ? [] : dir.split("/");
+	const to = path.split("/");
+	let shared = 0;
+	while (
+		shared < from.length &&
+		shared < to.length - 1 &&
+		from[shared] === to[shared]
+	) {
+		shared += 1;
+	}
+	return [...from.slice(shared).map(() => ".."), ...to.slice(shared)].join("/");
+};
+
+/**
  * A path from a file (front matter, a link) as a workspace-relative path:
  * `\` becomes `/`, `./` and repeated slashes go. Null when it would leave
  * the workspace (`..`, an absolute path, a drive letter), is a URL

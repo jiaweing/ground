@@ -1,7 +1,13 @@
 "use client";
 
-import { dirname, joinPath } from "@ground/core/files/paths";
-import { decodeLocalPath, isNoteLink } from "@ground/markdown/urls";
+import { dirname, relativePath, resolvePath } from "@ground/core/files/paths";
+import type { PageLink } from "@ground/editor/react/ground-editor";
+import type { DraggedBlocks } from "@ground/editor/react/page-drag";
+import {
+	decodeLocalPath,
+	encodeLocalPath,
+	isNoteLink,
+} from "@ground/markdown/urls";
 import { Drawer } from "@ground/ui/components/drawer";
 import {
 	DropdownMenu,
@@ -52,10 +58,16 @@ import { GroundMark } from "@/components/ground-mark";
 import { ImportDialog } from "@/components/import-dialog";
 import { NotionImportDialog } from "@/components/notion-import-dialog";
 import { PageIconGlyph, PageIconProvider } from "@/components/page-icon";
-import { PageTree } from "@/components/page-tree";
+import {
+	type MenuAnchor,
+	PageMenu,
+	PageTree,
+	pointAnchor,
+} from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { TrashDialog } from "@/components/trash-dialog";
+import { appendBlocks } from "@/lib/block-moves";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openSource } from "@/lib/help";
 import { canDrop, type DropPlace, dropPage } from "@/lib/page-moves";
@@ -158,19 +170,108 @@ const linkedPath = (from: string, url: string): string | null => {
 	if (!isNoteLink(url)) {
 		return null;
 	}
-	const target = decodeLocalPath(url.split("#")[0] ?? "");
-	const full = target.startsWith("/")
-		? target.slice(1)
-		: joinPath(dirname(from), target);
-	const parts: string[] = [];
-	for (const segment of full.split("/")) {
-		if (segment === "..") {
-			parts.pop();
-		} else if (segment !== "" && segment !== ".") {
-			parts.push(segment);
+	return resolvePath(dirname(from), decodeLocalPath(url.split("#")[0] ?? ""));
+};
+
+/** How many pages have `title`, open or not. */
+const countTitle = (nodes: TreeNode[], title: string): number =>
+	nodes.reduce(
+		(sum, node) =>
+			sum +
+			(node.kind === "page" && node.title === title ? 1 : 0) +
+			countTitle(node.children, title),
+		0
+	);
+
+/** The message for one thing, or for several. */
+const forCount = (count: number, one: string, several: string): string =>
+	count > 1 ? several : one;
+
+/**
+ * The page trashing `targets` takes the open page from (one of them, or one
+ * holding it), and the page above it to open instead ("" for none).
+ */
+const leavingPage = (
+	nodes: TreeNode[],
+	targets: string[],
+	opened: string
+): { above: string; holding: string | undefined } => {
+	const holding = targets.find(
+		(target) =>
+			opened === target ||
+			opened.startsWith(`${target.slice(0, -".md".length)}/`)
+	);
+	const parent = holding ? findPath(nodes, holding)?.at(-2) : undefined;
+	return { above: parent?.kind === "page" ? parent.path : "", holding };
+};
+
+/**
+ * Moves pages one at a time: all inside `target`, or each below the one
+ * moved before it. Says whether any moved; `onMove` hears each move.
+ */
+const dropAll = async (
+	workspace: Workspace,
+	start: TreeNode[],
+	paths: string[],
+	target: string,
+	place: DropPlace,
+	onMove: (from: string, to: string, into?: string) => void
+): Promise<boolean> => {
+	let scanned = start;
+	let onto = target;
+	let at = place;
+	let moved = false;
+	for (const path of paths) {
+		const moving = findPath(scanned, path)?.at(-1);
+		const ontoNode = findPath(scanned, onto)?.at(-1);
+		if (!(moving && ontoNode && canDrop(moving, ontoNode, at))) {
+			continue;
 		}
+		// biome-ignore lint/performance/noAwaitInLoops: each page's place depends on the one moved before it
+		const to = await dropPage(workspace, scanned, moving, ontoNode, at);
+		onMove(moving.path, to, at === "inside" ? ontoNode.path : undefined);
+		moved = true;
+		if (at !== "inside") {
+			onto = to;
+			at = "after";
+		}
+		scanned = await scanWorkspace(workspace);
 	}
-	return parts.join("/");
+	return moved;
+};
+
+/**
+ * The link a page dropped into the open page becomes: by title, with its
+ * path when another page has the same title. Null for a folder.
+ */
+const pageLink = (
+	nodes: TreeNode[] | null,
+	from: string | null,
+	path: string
+): PageLink | null => {
+	const node = nodes ? findPath(nodes, path)?.at(-1) : undefined;
+	if (!(nodes && from && node?.kind === "page")) {
+		return null;
+	}
+	return countTitle(nodes, node.title) > 1
+		? {
+				title: node.title,
+				url: encodeLocalPath(relativePath(dirname(from), path)),
+			}
+		: { title: node.title };
+};
+
+/** Puts trashed pages back, one at a time, and gives where the first went. */
+const restoreAll = async (
+	workspace: Workspace,
+	trashed: string[]
+): Promise<string> => {
+	const restored: string[] = [];
+	for (const path of trashed) {
+		// biome-ignore lint/performance/noAwaitInLoops: one at a time, so two pages never take the same name
+		restored.push(await restorePage(workspace, path));
+	}
+	return restored[0] ?? "";
 };
 
 const storageKey = (base: string, workspace: Workspace) =>
@@ -334,6 +435,39 @@ const pageColumnClass = (style: SidebarStyle, hidden: boolean): string =>
 		style === "inset" && hidden && "md:ml-2"
 	);
 
+/** The menu a right-click on a page in the breadcrumb opens, while open. */
+function CrumbMenu({
+	menu,
+	onClose,
+	onCreate,
+	onDuplicate,
+	onRename,
+	onTrash,
+}: {
+	menu: { anchor: MenuAnchor; node: TreeNode } | null;
+	onClose: () => void;
+	onCreate: (node: TreeNode) => void;
+	onDuplicate: (node: TreeNode) => void;
+	onRename: (node: TreeNode) => void;
+	onTrash: (node: TreeNode) => void;
+}) {
+	if (!menu) {
+		return null;
+	}
+	const { node } = menu;
+	return (
+		<PageMenu
+			anchor={menu.anchor}
+			database={Boolean(node.database)}
+			onClose={onClose}
+			onCreate={() => onCreate(node)}
+			onDuplicate={() => onDuplicate(node)}
+			onRename={() => onRename(node)}
+			onTrash={() => onTrash(node)}
+		/>
+	);
+}
+
 /** The app: a folder of Markdown pages, the page tree and the editor. */
 export function GroundApp() {
 	const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -356,6 +490,11 @@ export function GroundApp() {
 	const [problem, setProblem] = useState<string | null>(null);
 	const [trash, setTrash] = useState<TreeNode[]>([]);
 	const [trashOpen, setTrashOpen] = useState(false);
+	/** The menu a right-click on a page in the breadcrumb opens. */
+	const [crumbMenu, setCrumbMenu] = useState<{
+		anchor: MenuAnchor;
+		node: TreeNode;
+	} | null>(null);
 	// A "Moved to trash" message would sit on top of the Trash sheet on a phone.
 	useEffect(() => {
 		if (trashOpen) {
@@ -591,35 +730,50 @@ export function GroundApp() {
 		);
 	};
 
-	// The page goes to `.trash/` with its subpages. When it was open, its
-	// parent opens, or the first page when it was at the top; another open
-	// page stays open.
+	// The pages go to `.trash/` with their subpages. When the open page was
+	// one of them or inside one, its parent opens, or the first page when it
+	// was at the top; another open page stays open.
 	// A message says so and offers Undo.
-	const moveToTrash = async (path: string) => {
+	const moveToTrash = async (paths: string[]) => {
 		const settled = await settle();
-		if (!(workspace && settled)) {
+		if (!(workspace && settled) || paths.length === 0) {
 			return;
 		}
-		const target = settled.at(path);
+		const targets = paths.map(settled.at);
 		const opened = currentPath ? settled.at(currentPath) : "";
-		const parent = findPath(settled.nodes, target)?.at(-2);
-		const trashed = await trashPage(workspace, target);
-		const inside =
-			opened === target ||
-			opened.startsWith(`${target.slice(0, -".md".length)}/`);
-		const above = parent?.kind === "page" ? parent.path : "";
+		const { above, holding } = leavingPage(settled.nodes, targets, opened);
+		const trashed: string[] = [];
+		for (const target of targets) {
+			// biome-ignore lint/performance/noAwaitInLoops: one at a time, so two pages never take the same name in the trash
+			trashed.push(await trashPage(workspace, target));
+		}
 		setNewPath(null);
-		await load(workspace, inside ? above : opened, true);
-		toast("Moved to trash", {
-			action: {
-				label: "Undo",
-				onClick: () => {
-					restorePage(workspace, trashed)
-						.then((restored) => load(workspace, restored, true))
-						.catch(() => toast.error("The page could not be put back."));
+		await load(workspace, holding ? above : opened, true);
+		toast(
+			forCount(
+				trashed.length,
+				"Moved to trash",
+				`Moved ${trashed.length} pages to trash`
+			),
+			{
+				action: {
+					label: "Undo",
+					onClick: () => {
+						restoreAll(workspace, trashed)
+							.then((restored) => load(workspace, restored, true))
+							.catch(() =>
+								toast.error(
+									forCount(
+										trashed.length,
+										"The page could not be put back.",
+										"The pages could not be put back."
+									)
+								)
+							);
+					},
 				},
-			},
-		});
+			}
+		);
 	};
 
 	// Rename from the sidebar: the page opens with its title selected.
@@ -653,26 +807,39 @@ export function GroundApp() {
 		}
 	};
 
-	// The copy, with its subpages, goes beside the page and opens.
-	const duplicateFromTree = async (node: TreeNode) => {
+	// Each copy, with its subpages, goes beside its page. One copy opens;
+	// after copying several, the open page stays open.
+	const duplicateFromTree = async (nodes: TreeNode[]) => {
 		const settled = await settle();
-		if (!(workspace && settled)) {
+		if (!(workspace && settled) || nodes.length === 0) {
 			return;
 		}
 		try {
-			const copy = await duplicatePage(workspace, settled.at(node.path));
+			const copies: string[] = [];
+			for (const node of nodes) {
+				// biome-ignore lint/performance/noAwaitInLoops: one at a time, so two copies never take the same name
+				copies.push(await duplicatePage(workspace, settled.at(node.path)));
+			}
+			const opened = currentPath ? settled.at(currentPath) : undefined;
 			setNewPath(null);
-			await load(workspace, copy, true);
+			await load(workspace, copies.length === 1 ? copies[0] : opened, true);
 			setDrawer(false);
 		} catch {
-			toast.error("The page could not be copied.");
+			toast.error(
+				forCount(
+					nodes.length,
+					"The page could not be copied.",
+					"The pages could not be copied."
+				)
+			);
 		}
 	};
 
-	// A page dragged in the sidebar moves there with its subpages; the open
-	// page stays open, at its new path if it was the one that moved.
+	// Pages dragged in the sidebar move there with their subpages, in the
+	// order they show, each below the one before; the open page stays open,
+	// at its new path if it was one that moved.
 	const moveFromTree = async (
-		node: TreeNode,
+		nodes: TreeNode[],
 		target: TreeNode,
 		place: DropPlace
 	) => {
@@ -680,27 +847,68 @@ export function GroundApp() {
 		if (!(workspace && settled)) {
 			return;
 		}
-		const moving = findPath(settled.nodes, settled.at(node.path))?.at(-1);
-		const onto = findPath(settled.nodes, settled.at(target.path))?.at(-1);
-		if (!(moving && onto && canDrop(moving, onto, place))) {
-			return;
-		}
+		let opened = currentPath ? settled.at(currentPath) : undefined;
 		try {
-			const to = await dropPage(workspace, settled.nodes, moving, onto, place);
-			followMove(
+			const moved = await dropAll(
 				workspace,
-				moving.path,
-				to,
-				place === "inside" ? onto.path : undefined
+				settled.nodes,
+				nodes.map((node) => settled.at(node.path)),
+				settled.at(target.path),
+				place,
+				(from, to, into) => {
+					followMove(workspace, from, to, into);
+					opened = opened && movedPath(opened, from, to);
+				}
 			);
-			const opened = currentPath ? settled.at(currentPath) : undefined;
-			setNewPath(null);
-			await load(workspace, opened && movedPath(opened, moving.path, to), true);
+			if (moved) {
+				setNewPath(null);
+				await load(workspace, opened, true);
+			}
 		} catch {
-			toast.error("The page could not be moved.");
-			await load(workspace, currentPath ?? undefined, true);
+			toast.error(
+				forCount(
+					nodes.length,
+					"The page could not be moved.",
+					"The pages could not be moved."
+				)
+			);
+			await load(workspace, opened, true);
 		}
 	};
+
+	// Blocks dragged from the open page onto another page's row go to the
+	// end of that page.
+	const moveBlocks = async (target: TreeNode, blocks: DraggedBlocks) => {
+		if (!(workspace && currentPath && tree)) {
+			return;
+		}
+		const to = findPath(tree, target.path)?.at(-1) ?? target;
+		try {
+			const text = await appendBlocks(workspace, currentPath, to, blocks.nodes);
+			blocks.remove();
+			indexPage(workspace, to.path, text);
+			const count = blocks.nodes.length;
+			toast(
+				`Moved ${forCount(count, "a block", `${count} blocks`)} to ${to.title}`,
+				{ action: { label: "Open", onClick: () => open(to.path) } }
+			);
+		} catch {
+			toast.error(
+				forCount(
+					blocks.nodes.length,
+					"The block could not be moved.",
+					"The blocks could not be moved."
+				)
+			);
+		}
+	};
+
+	// A page dragged from the sidebar into the open page becomes a link: by
+	// title, with its path when another page has the same title.
+	const linkPage = useCallback(
+		(path: string) => pageLink(tree, currentPath, path),
+		[tree, currentPath]
+	);
 
 	const restoreFromTrash = async (page: TreeNode) => {
 		if (!workspace) {
@@ -849,33 +1057,21 @@ export function GroundApp() {
 		/>
 	);
 
+	const trashFromTree = (nodes: TreeNode[]) => {
+		moveToTrash(nodes.map((node) => node.path)).catch(() =>
+			toast.error(
+				forCount(
+					nodes.length,
+					"The page could not be moved to the trash.",
+					"The pages could not be moved to the trash."
+				)
+			)
+		);
+	};
+
 	const sidebarTree = (touch: boolean) => (
-		<div className="px-2 pb-2">
-			{tree.length > 0 ? (
-				<PageTree
-					currentPath={currentPath}
-					expanded={expanded}
-					nodes={tree}
-					onCreate={(parent) => newPage(parent)}
-					onDuplicate={(node) => {
-						duplicateFromTree(node).catch(() => undefined);
-					}}
-					onMove={(node, target, place) => {
-						moveFromTree(node, target, place).catch(() => undefined);
-					}}
-					onOpen={(node) => open(node.path)}
-					onRename={(node) => {
-						renameFromTree(node).catch(() => undefined);
-					}}
-					onToggle={toggle}
-					onTrash={(node) => {
-						moveToTrash(node.path).catch(() =>
-							toast.error("The page could not be moved to the trash.")
-						);
-					}}
-					touch={touch}
-				/>
-			) : (
+		<div className="flex min-h-full flex-col px-2 pb-2">
+			{tree.length > 0 ? null : (
 				<p
 					className={cn(
 						"m-0 flex items-center pl-8 text-[13px] text-muted-foreground/70",
@@ -885,6 +1081,30 @@ export function GroundApp() {
 					No pages yet
 				</p>
 			)}
+			<PageTree
+				currentPath={currentPath}
+				expanded={expanded}
+				nodes={tree}
+				onCreate={(parent) => {
+					newPage(parent).catch(() => undefined);
+				}}
+				onDropBlocks={(target, blocks) => {
+					moveBlocks(target, blocks).catch(() => undefined);
+				}}
+				onDuplicate={(nodes) => {
+					duplicateFromTree(nodes).catch(() => undefined);
+				}}
+				onMove={(nodes, target, place) => {
+					moveFromTree(nodes, target, place).catch(() => undefined);
+				}}
+				onOpen={(node) => open(node.path)}
+				onRename={(node) => {
+					renameFromTree(node).catch(() => undefined);
+				}}
+				onToggle={toggle}
+				onTrash={trashFromTree}
+				touch={touch}
+			/>
 		</div>
 	);
 
@@ -892,8 +1112,7 @@ export function GroundApp() {
 		<PageIconProvider workspace={workspace}>
 			<div
 				className={cn(
-					// The notch and rounded corners of a phone held sideways stay clear.
-					"flex h-svh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]",
+					"flex h-svh",
 					sidebarStyle === "inset" && "md:bg-sidebar"
 				)}
 				data-sidebar-style={sidebarStyle}
@@ -941,7 +1160,7 @@ export function GroundApp() {
 					data-slot="page-column"
 				>
 					<header
-						className="flex h-11 pointer-coarse:h-12 shrink-0 items-center gap-1 px-2 md:px-3"
+						className="flex h-11 shrink-0 items-center gap-1 px-2 md:px-3"
 						data-tauri-drag-region
 					>
 						<button
@@ -980,9 +1199,19 @@ export function GroundApp() {
 										<span className="hidden opacity-50 md:inline">/</span>
 									) : null}
 									<button
-										className="tap-h flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+										className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
 										disabled={node.kind !== "page"}
 										onClick={() => open(node.path)}
+										onContextMenu={(event) => {
+											if (node.kind !== "page") {
+												return;
+											}
+											event.preventDefault();
+											setCrumbMenu({
+												anchor: pointAnchor(event.clientX, event.clientY),
+												node,
+											});
+										}}
 										type="button"
 									>
 										<CrumbIcon node={node} />
@@ -991,6 +1220,20 @@ export function GroundApp() {
 								</span>
 							))}
 						</nav>
+						<CrumbMenu
+							menu={crumbMenu}
+							onClose={() => setCrumbMenu(null)}
+							onCreate={(node) => {
+								newPage(node).catch(() => undefined);
+							}}
+							onDuplicate={(node) => {
+								duplicateFromTree([node]).catch(() => undefined);
+							}}
+							onRename={(node) => {
+								renameFromTree(node).catch(() => undefined);
+							}}
+							onTrash={(node) => trashFromTree([node])}
+						/>
 						<AskButton
 							className={BAR_BUTTON}
 							onClick={() => setAsking((old) => !old)}
@@ -1002,7 +1245,7 @@ export function GroundApp() {
 								onExport={() => setExporting("page")}
 								onTrash={() => {
 									if (currentPath) {
-										moveToTrash(currentPath).catch(() => undefined);
+										moveToTrash([currentPath]).catch(() => undefined);
 									}
 								}}
 								page={current.kind === "page"}
@@ -1011,7 +1254,7 @@ export function GroundApp() {
 							/>
 						) : null}
 					</header>
-					<main className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges]">
+					<main className="min-h-0 flex-1 overflow-y-auto md:[scrollbar-gutter:stable_both-edges]">
 						{reopenName ? (
 							<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
 								<span className="text-muted-foreground">
@@ -1032,6 +1275,7 @@ export function GroundApp() {
 								flushRef={flushPage}
 								focusTitle={newPath === currentPath}
 								key={pageEpoch}
+								linkPage={linkPage}
 								onIconChange={() => {
 									scanWorkspace(workspace).then(setTree, () => undefined);
 								}}
@@ -1144,7 +1388,7 @@ export function GroundApp() {
 
 /** Icon buttons in the top bar: dim until the pointer or the keyboard is on them. */
 const BAR_BUTTON =
-	"tap flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:size-7";
+	"flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground md:size-7";
 
 /**
  * The top of the sidebar: the workspace name, which opens the workspace menu,
@@ -1185,7 +1429,7 @@ function SidebarHeader({
 	touch: boolean;
 }) {
 	const button = cn(
-		"tap flex shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground",
+		"flex shrink-0 items-center justify-center rounded-full text-muted-foreground/70 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent focus-visible:text-foreground",
 		touch ? "size-9" : "size-7"
 	);
 	return (
@@ -1193,7 +1437,7 @@ function SidebarHeader({
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					className={cn(
-						"tap-h flex min-w-0 items-center gap-2 rounded-xl pr-1.5 pl-1 font-medium text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[popup-open]:bg-sidebar-accent",
+						"flex min-w-0 items-center gap-2 rounded-xl pr-1.5 pl-1 font-medium text-sm outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[popup-open]:bg-sidebar-accent",
 						touch ? "h-9" : "h-7"
 					)}
 				>

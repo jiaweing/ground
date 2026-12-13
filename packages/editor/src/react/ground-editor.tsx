@@ -122,6 +122,7 @@ import {
 } from "./elements";
 import { type AddFile, dropFiles, FilesPlugin } from "./files";
 import { LeaveBlockPlugin } from "./leave-block";
+import { type LinkPage, PageDropPlugin, watchBlockDrags } from "./page-drag";
 import {
 	SlashInputElement,
 	SlashMenuContext,
@@ -133,6 +134,27 @@ const SubpagePlugin = createPlatePlugin({
 	key: "page",
 	node: { component: SubpageElement, isElement: true, isVoid: true },
 });
+
+/**
+ * A page always keeps one block to type in: removing every block (Ctrl+A
+ * twice, then Delete) leaves an empty paragraph, not an editor with none.
+ */
+const KeepOneBlockPlugin = createPlatePlugin({
+	key: "keepOneBlock",
+}).overrideEditor(({ editor, tf: { normalizeNode } }) => ({
+	transforms: {
+		normalizeNode(entry, options) {
+			if (entry[1].length === 0 && editor.children.length === 0) {
+				editor.tf.insertNodes(
+					{ children: [{ text: "" }], type: KEYS.p },
+					{ at: [0], select: true }
+				);
+				return;
+			}
+			normalizeNode(entry, options);
+		},
+	},
+}));
 
 const EquationPlugin = createPlatePlugin({
 	key: KEYS.equation,
@@ -289,6 +311,8 @@ export const plugins = [
 	AudioPlugin.withComponent(MediaFileElement),
 	FilePlugin.withComponent(MediaFileElement),
 	FilesPlugin,
+	// A page dragged in from the sidebar becomes a link to it.
+	PageDropPlugin,
 	MentionPlugin.withComponent(MentionElement),
 	DatePlugin.withComponent(DateElement),
 	SubpagePlugin,
@@ -386,11 +410,13 @@ export const plugins = [
 		],
 		render: { belowNodes: BlockList },
 	}),
+	KeepOneBlockPlugin,
 	// Last, so it sees Enter, Backspace and typing before the plugins above.
 	LeaveBlockPlugin,
 ];
 
 export type { AddedFile, AddFile } from "./files";
+export type { LinkPage, PageLink } from "./page-drag";
 
 /** A page body as the editor holds it. */
 export type EditorValue = Value;
@@ -402,6 +428,8 @@ export interface GroundEditorProps extends EditorLinks {
 	ai?: EditorAI;
 	/** Makes a subpage for the slash menu's "Page"; leave out to hide that item. */
 	createSubpage?: () => Promise<CreatedSubpage | null>;
+	/** Names a page dragged in from the sidebar, by its path, for the link it becomes. */
+	linkPage?: LinkPage;
 	/** Called with the new value after each edit. */
 	onChange: (value: Value) => void;
 	/** Called once the editor is ready, with what dictation needs; returns the cleanup. */
@@ -415,6 +443,7 @@ export function GroundEditor({
 	addFile,
 	ai,
 	createSubpage,
+	linkPage,
 	onChange,
 	onEditor,
 	openPage,
@@ -434,6 +463,11 @@ export function GroundEditor({
 	useEffect(() => {
 		editor.setOption(FilesPlugin, "add", addFile ?? null);
 	}, [editor, addFile]);
+	useEffect(() => {
+		editor.setOption(PageDropPlugin, "link", linkPage ?? null);
+	}, [editor, linkPage]);
+	// Blocks dragged by their handle can be dropped on a page in the sidebar.
+	useEffect(() => watchBlockDrags(editor), [editor]);
 	const [menu, setMenu] = useState<{
 		anchor: BlockMenuAnchor;
 		element: TElement;
