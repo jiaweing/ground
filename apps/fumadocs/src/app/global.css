@@ -105,14 +105,14 @@ figure.shiki {
 	border-width: 0;
 }
 
-/* "On this page" has no rail and no marker line: the current heading is the
-   one in full-strength text. */
+/* "On this page" has no rail and no marker line, in the side column and in
+   the phone drop-down: the current heading is the one in full-strength text. */
 svg [class*="stroke-fd-foreground"],
-#nd-toc svg path {
+:is(#nd-toc, [data-toc-popover-content]) svg path {
 	stroke: transparent;
 }
 
-#nd-toc [style*="offset-path"] {
+:is(#nd-toc, [data-toc-popover-content]) [style*="offset-path"] {
 	display: none;
 }
 
@@ -141,7 +141,7 @@ svg [class*="stroke-fd-foreground"],
 }
 
 /* So the focus fill on a heading link has the same corners as the rest. */
-#nd-toc a {
+:is(#nd-toc, [data-toc-popover-content]) a {
 	border-radius: 0.5rem;
 }
 
