@@ -13,6 +13,7 @@ import {
 import { useTheme } from "next-themes";
 import { type ReactNode, useState } from "react";
 import { ChatModelSection } from "@/components/chat-model-section";
+import { useCanPickFolder } from "@/components/import-dialog";
 import { SearchModelSection } from "@/components/search-model-section";
 import { SecondaryButton } from "@/components/secondary-button";
 import { VoiceModelSection } from "@/components/voice-model-section";
@@ -70,6 +71,7 @@ export function SettingsDialog({
 	workspace: Workspace;
 }) {
 	const [section, setSection] = useState<Section>("general");
+	const canPickFolder = useCanPickFolder();
 	const [pushed, setPushed] = useState(false);
 	const label =
 		SECTIONS.find((item) => item.value === section)?.label ?? "General";
@@ -187,7 +189,11 @@ export function SettingsDialog({
 								</Row>
 								<Row
 									label="Import Markdown"
-									note=".md files, a zip or a folder"
+									note={
+										canPickFolder
+											? ".md files, a zip or a folder"
+											: ".md files or a zip"
+									}
 								>
 									<SecondaryButton onClick={onImport}>Import</SecondaryButton>
 								</Row>
