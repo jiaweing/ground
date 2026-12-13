@@ -1573,10 +1573,6 @@ const SAVE_SHORT: Record<SaveState, string> = {
 	saving: "Saving",
 };
 
-/**
- * The right end of the top bar. A page gets dictation, the save dot and the
- * `...` menu; a folder only the save dot.
- */
 /** The pages sidebar on a phone: a bottom drawer, closed once the window widens. */
 function PhonePages({
 	children,
@@ -1600,6 +1596,10 @@ function PhonePages({
 	);
 }
 
+/**
+ * The right end of the top bar. A page gets dictation, the save dot and the
+ * `...` menu; a folder only the save dot.
+ */
 function TopBarActions({
 	dictate,
 	onExport,
