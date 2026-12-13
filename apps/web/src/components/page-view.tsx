@@ -91,17 +91,24 @@ const unsavedFor = (workspace: Workspace, path: string): Unsaved | null => {
 		: null;
 };
 
-/** Writes the text kept by `keepUnsaved` to its page, unless the file changed since. */
+/**
+ * Writes the text kept by `keepUnsaved` to its page, unless the file changed
+ * since. Never rejects: a failed write keeps the entry for the next open.
+ */
 const recoverUnsaved = async (workspace: Workspace, path: string) => {
 	const entry = unsavedFor(workspace, path);
 	if (!entry) {
 		return;
 	}
-	const now = await readText(workspace.root, path).catch(() => null);
-	if (now !== null && now !== entry.text && entry.bases.includes(now)) {
-		await writeText(workspace.root, path, entry.text);
+	try {
+		const now = await readText(workspace.root, path).catch(() => null);
+		if (now !== null && now !== entry.text && entry.bases.includes(now)) {
+			await writeText(workspace.root, path, entry.text);
+		}
+		keepUnsaved(null);
+	} catch {
+		// The page opens with what is on disk; the entry is tried again next time.
 	}
-	keepUnsaved(null);
 };
 
 /** One page: its title (the file name) and its body, saved to the Markdown file as you type. */
@@ -205,7 +212,7 @@ export function PageView({
 		let live = true;
 		setError(null);
 		save()
-			.then(() => recoverUnsaved(workspace, path).catch(() => undefined))
+			.then(() => recoverUnsaved(workspace, path))
 			.then(() => openPage(workspace, path, childTitles))
 			.then(
 				(opened) => {
