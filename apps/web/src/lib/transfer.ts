@@ -1,3 +1,4 @@
+import { fromNotion, isNotionExport } from "@ground/core/files/notion";
 import {
 	childrenDirOf,
 	isNotePath,
@@ -124,6 +125,29 @@ export interface ImportEntry {
 	path: string;
 }
 
+const isZip = (name: string): boolean => name.toLowerCase().endsWith(".zip");
+
+/** A zip's files. Zips inside it open too, as Notion packs big exports as `Part-1.zip`, `Part-2.zip`... */
+const unzipInto = (
+	entries: ImportEntry[],
+	bytes: Uint8Array,
+	level: number
+): void => {
+	for (const [inner, data] of Object.entries(unzipSync(bytes))) {
+		if (inner.endsWith("/")) {
+			continue;
+		}
+		if (isZip(inner) && level < 2) {
+			unzipInto(entries, data, level + 1);
+		} else {
+			entries.push({
+				data: new Blob([data.buffer as ArrayBuffer]),
+				path: cleanPath(inner),
+			});
+		}
+	}
+};
+
 /** Files from a pick or a drop: zips open into their files, a folder pick keeps its paths. */
 export const entriesFrom = async (
 	files: Iterable<File>
@@ -131,22 +155,60 @@ export const entriesFrom = async (
 	const entries: ImportEntry[] = [];
 	for (const file of files) {
 		const path = cleanPath(file.webkitRelativePath || file.name);
-		if (file.name.toLowerCase().endsWith(".zip")) {
+		if (isZip(file.name)) {
 			// biome-ignore lint/performance/noAwaitInLoops: zips open one at a time to bound memory
-			const unzipped = unzipSync(new Uint8Array(await file.arrayBuffer()));
-			for (const [inner, bytes] of Object.entries(unzipped)) {
-				if (!inner.endsWith("/")) {
-					entries.push({
-						data: new Blob([bytes.buffer as ArrayBuffer]),
-						path: cleanPath(inner),
-					});
-				}
-			}
+			unzipInto(entries, new Uint8Array(await file.arrayBuffer()), 0);
 		} else {
 			entries.push({ data: file, path });
 		}
 	}
 	return entries.filter((entry) => !isJunkPath(entry.path));
+};
+
+const NOTION_TEXT = /\.(md|csv)$/i;
+
+export interface NotionPlan {
+	/** The pages made from databases, by path. */
+	databases: string[];
+	/** The converted files, ready for importEntries. */
+	entries: ImportEntry[];
+	pages: number;
+	/** The pages and folders at the top of the export, by name. */
+	top: string[];
+}
+
+/**
+ * A Notion export ("Markdown & CSV") as Ground files: ids out of the names,
+ * links rewritten, databases as tables (fromNotion). Null when the files are
+ * not a Notion export.
+ */
+export const planNotion = async (
+	entries: readonly ImportEntry[]
+): Promise<NotionPlan | null> => {
+	if (!isNotionExport(entries.map((entry) => entry.path))) {
+		return null;
+	}
+	const data = new Map(entries.map((entry) => [entry.path, entry.data]));
+	const sources = await Promise.all(
+		entries.map(async (entry) =>
+			NOTION_TEXT.test(entry.path)
+				? { path: entry.path, text: await entry.data.text() }
+				: { path: entry.path }
+		)
+	);
+	const result = fromNotion(sources);
+	return {
+		databases: result.databases,
+		entries: result.files.map((file) => ({
+			data:
+				file.text === undefined
+					? (data.get(file.from) ?? new Blob())
+					: new Blob([file.text], { type: "text/markdown" }),
+			path: file.path,
+		})),
+		pages: result.pages,
+		top: result.top,
+	};
 };
 
 const depth = (path: string): number => path.split("/").length;

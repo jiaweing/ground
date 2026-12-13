@@ -10,7 +10,12 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { entriesFrom, type Imported, importEntries } from "@/lib/transfer";
+import {
+	entriesFrom,
+	type Imported,
+	importEntries,
+	planNotion,
+} from "@/lib/transfer";
 import type { Workspace } from "@/lib/workspace";
 
 type Step =
@@ -18,7 +23,8 @@ type Step =
 	| { done: number; kind: "progress"; total: number }
 	| { kind: "result"; result: Imported };
 
-const count = (value: number, one: string) =>
+/** `1 page`, `12 pages`. */
+export const count = (value: number, one: string) =>
 	`${value.toLocaleString()} ${one}${value === 1 ? "" : "s"}`;
 
 /**
@@ -94,7 +100,9 @@ export function ImportDialog({
 	const run = async (files: Iterable<File>) => {
 		setError(null);
 		try {
-			const entries = await entriesFrom(files);
+			const picked = await entriesFrom(files);
+			// A Notion export dropped here imports the same as from Import from Notion.
+			const entries = (await planNotion(picked))?.entries ?? picked;
 			if (!entries.some((entry) => entry.path.toLowerCase().endsWith(".md"))) {
 				setError(copy.nothingFound);
 				return;
@@ -260,7 +268,8 @@ export function ImportDialog({
 	);
 }
 
-function SourceRow({
+/** A 64 px source row of the import dialogs: icon, label and one muted line. */
+export function SourceRow({
 	children,
 	className,
 	icon,

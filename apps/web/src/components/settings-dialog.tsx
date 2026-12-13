@@ -60,12 +60,14 @@ const SECTIONS: { label: string; value: Section }[] = [
 export function SettingsDialog({
 	onExport,
 	onImport,
+	onImportNotion,
 	onOpenChange,
 	open,
 	workspace,
 }: {
 	onExport: () => void;
 	onImport: () => void;
+	onImportNotion: () => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 	workspace: Workspace;
@@ -196,6 +198,14 @@ export function SettingsDialog({
 									}
 								>
 									<SecondaryButton onClick={onImport}>Import</SecondaryButton>
+								</Row>
+								<Row
+									label="Import from Notion"
+									note="The zip from Notion's Markdown & CSV export"
+								>
+									<SecondaryButton onClick={onImportNotion}>
+										Import
+									</SecondaryButton>
 								</Row>
 								<Row
 									label="Export workspace"

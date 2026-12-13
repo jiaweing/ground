@@ -12,6 +12,7 @@ import { cn } from "@ground/ui/lib/utils";
 import {
 	ChevronDownIcon,
 	DownloadIcon,
+	FileArchiveIcon,
 	FolderOpenIcon,
 	MenuIcon,
 	MoreHorizontalIcon,
@@ -44,6 +45,7 @@ import {
 import { ExportDialog } from "@/components/export-dialog";
 import { GroundMark } from "@/components/ground-mark";
 import { ImportDialog } from "@/components/import-dialog";
+import { NotionImportDialog } from "@/components/notion-import-dialog";
 import { PageTree } from "@/components/page-tree";
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
@@ -276,6 +278,7 @@ export function GroundApp() {
 	const [settings, setSettings] = useState(false);
 	const [exporting, setExporting] = useState<"page" | "workspace" | null>(null);
 	const [importing, setImporting] = useState(false);
+	const [importingNotion, setImportingNotion] = useState(false);
 	const [asking, setAsking] = useState(false);
 	const sidebarStyle = useSidebarStyle();
 	const [saveState, setSaveState] = useState<SaveState>("saved");
@@ -561,6 +564,10 @@ export function GroundApp() {
 				setDrawer(false);
 				setImporting(true);
 			}}
+			onImportNotion={() => {
+				setDrawer(false);
+				setImportingNotion(true);
+			}}
 			onNewPage={() => newPage(null)}
 			onOpenFolder={folderSupport ? pickFolder : null}
 			onSearch={() => {
@@ -760,6 +767,7 @@ export function GroundApp() {
 							canOpen={folderSupport}
 							label={workspace.label}
 							onImport={() => setImporting(true)}
+							onImportNotion={() => setImportingNotion(true)}
 							onNewPage={() => newPage(null)}
 							onOpenFolder={pickFolder}
 						/>
@@ -780,6 +788,7 @@ export function GroundApp() {
 				onAsk={() => setAsking(true)}
 				onExport={() => setExporting("workspace")}
 				onImport={() => setImporting(true)}
+				onImportNotion={() => setImportingNotion(true)}
 				onNewPage={(title) => newPage(null, title ?? undefined)}
 				onOpen={open}
 				onOpenChange={setPalette}
@@ -798,6 +807,10 @@ export function GroundApp() {
 				onImport={() => {
 					setSettings(false);
 					setImporting(true);
+				}}
+				onImportNotion={() => {
+					setSettings(false);
+					setImportingNotion(true);
 				}}
 				onOpenChange={setSettings}
 				open={settings}
@@ -832,6 +845,14 @@ export function GroundApp() {
 				open={importing}
 				workspace={workspace}
 			/>
+			<NotionImportDialog
+				onImported={(first) => {
+					load(workspace, first ?? currentPath ?? undefined);
+				}}
+				onOpenChange={setImportingNotion}
+				open={importingNotion}
+				workspace={workspace}
+			/>
 		</div>
 	);
 }
@@ -849,6 +870,7 @@ function SidebarHeader({
 	name,
 	onExport,
 	onImport,
+	onImportNotion,
 	onNewPage,
 	onOpenFolder,
 	onSearch,
@@ -862,6 +884,7 @@ function SidebarHeader({
 	name: string;
 	onExport: () => void;
 	onImport: () => void;
+	onImportNotion: () => void;
 	onNewPage: () => void;
 	/** Null where the browser cannot open a folder. */
 	onOpenFolder: (() => void) | null;
@@ -909,6 +932,10 @@ function SidebarHeader({
 					<DropdownMenuItem onClick={onImport}>
 						<UploadIcon />
 						Import Markdown
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={onImportNotion}>
+						<FileArchiveIcon />
+						Import from Notion
 					</DropdownMenuItem>
 					<DropdownMenuItem onClick={onExport}>
 						<DownloadIcon />
@@ -1095,12 +1122,14 @@ function FirstRun({
 	canOpen,
 	label,
 	onImport,
+	onImportNotion,
 	onNewPage,
 	onOpenFolder,
 }: {
 	canOpen: boolean;
 	label: string;
 	onImport: () => void;
+	onImportNotion: () => void;
 	onNewPage: () => void;
 	onOpenFolder: () => void;
 }) {
@@ -1119,6 +1148,9 @@ function FirstRun({
 					) : null}
 					<FirstRunRow icon={<UploadIcon />} onClick={onImport}>
 						Import Markdown
+					</FirstRunRow>
+					<FirstRunRow icon={<FileArchiveIcon />} onClick={onImportNotion}>
+						Import from Notion
 					</FirstRunRow>
 				</div>
 				<p className="m-0 px-2 text-[13px] text-muted-foreground/70">

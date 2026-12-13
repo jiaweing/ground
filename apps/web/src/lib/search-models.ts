@@ -29,7 +29,7 @@ export interface SearchPreset {
 	pooling: Pooling;
 	/** Text as the model wants a search query. */
 	query: (text: string) => string;
-	/** Download size in bytes. */
+	/** Download size in bytes: the model files plus the tokenizer and config. */
 	size: number;
 }
 
@@ -40,7 +40,7 @@ const titled = (title: string, text: string): string =>
 
 export const PRESETS: readonly SearchPreset[] = [
 	{
-		detail: "EmbeddingGemma 300M, 195 MB, multilingual",
+		detail: "EmbeddingGemma 300M, 217 MB, multilingual",
 		dims: 256,
 		doc: (title, text) => `title: ${title || "none"} | text: ${text || title}`,
 		dtype: "q4",
@@ -56,10 +56,10 @@ export const PRESETS: readonly SearchPreset[] = [
 		name: "Default",
 		pooling: "sentence_embedding",
 		query: (text) => `task: search result | query: ${text}`,
-		size: 195 * MB,
+		size: 217 * MB,
 	},
 	{
-		detail: "nomic-embed-text v1.5, 137 MB, long context",
+		detail: "nomic-embed-text v1.5, 138 MB, long context",
 		doc: (title, text) => `search_document: ${titled(title, text)}`,
 		dtype: "q8",
 		files: ["onnx/model_quantized.onnx"],
@@ -69,10 +69,10 @@ export const PRESETS: readonly SearchPreset[] = [
 		name: "Long notes",
 		pooling: "mean",
 		query: (text) => `search_query: ${text}`,
-		size: 137 * MB,
+		size: 138 * MB,
 	},
 	{
-		detail: "bge-small-en v1.5, 34 MB, English only",
+		detail: "bge-small-en v1.5, 35 MB, English only",
 		doc: titled,
 		dtype: "q8",
 		files: ["onnx/model_quantized.onnx"],
@@ -83,10 +83,10 @@ export const PRESETS: readonly SearchPreset[] = [
 		pooling: "cls",
 		query: (text) =>
 			`Represent this sentence for searching relevant passages: ${text}`,
-		size: 34 * MB,
+		size: 35 * MB,
 	},
 	{
-		detail: "Qwen3-Embedding 0.6B, 614 MB, slow on older computers",
+		detail: "Qwen3-Embedding 0.6B, 625 MB, slow on older computers",
 		doc: titled,
 		dtype: "q8",
 		files: ["onnx/model_quantized.onnx"],
@@ -97,7 +97,7 @@ export const PRESETS: readonly SearchPreset[] = [
 		pooling: "last_token",
 		query: (text) =>
 			`Instruct: Given a search query, retrieve passages from notes that answer it\nQuery:${text}`,
-		size: 614 * MB,
+		size: 625 * MB,
 	},
 ];
 

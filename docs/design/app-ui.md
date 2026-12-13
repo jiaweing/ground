@@ -308,7 +308,7 @@ Settings > AI. Keys go to the OS keychain and are never shown again after saving
   - API key: a password input. Once saved the row reads "Saved" with Replace and Remove buttons. Hidden for Ollama and llama.cpp.
   - Model: a combobox filled from the provider's model list once the key works; free text when the provider has no list.
   - Test: a secondary button. The result sits beside it: a `--brand` check and "Works", or the provider's own error text in `--destructive`.
-- **Search model.** Runs on the device. In the browser it runs through transformers.js on WebAssembly: the model downloads once from Hugging Face, the browser keeps it, and search then works offline. The index lives in the browser's IndexedDB, one per workspace and model. The four presets from `docs/plan.md` as a list, each row 56 px, `--muted` fill, `rounded-md`, 8 px apart: name in 14 px weight 500 ("Default"), then model, size and one note in 12 px muted ("EmbeddingGemma 300M, 195 MB, multilingual"). The right side shows the row's state:
+- **Search model.** Runs on the device. In the browser it runs through transformers.js on WebAssembly: the model downloads once from Hugging Face, the browser keeps it, and search then works offline. The index lives in the browser's IndexedDB, one per workspace and model. The four presets from `docs/plan.md` as a list, each row 56 px, `--muted` fill, `rounded-md`, 8 px apart: name in 14 px weight 500 ("Default"), then model, size and one note in 12 px muted ("EmbeddingGemma 300M, 217 MB, multilingual"). The right side shows the row's state:
 
 | State | Right side |
 |---|---|

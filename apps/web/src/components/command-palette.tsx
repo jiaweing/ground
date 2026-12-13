@@ -17,6 +17,7 @@ import {
 } from "@ground/ui/components/command";
 import {
 	DownloadIcon,
+	FileArchiveIcon,
 	FileTextIcon,
 	FolderOpenIcon,
 	MicIcon,
@@ -95,6 +96,7 @@ export function CommandPalette({
 	onAsk,
 	onExport,
 	onImport,
+	onImportNotion,
 	onNewPage,
 	onOpen,
 	onOpenChange,
@@ -112,6 +114,7 @@ export function CommandPalette({
 	dictate: boolean;
 	onExport: () => void;
 	onImport: () => void;
+	onImportNotion: () => void;
 	onNewPage: (title: string | null) => void;
 	onOpen: (path: string) => void;
 	onOpenChange: (open: boolean) => void;
@@ -253,6 +256,7 @@ export function CommandPalette({
 	const showSettings = offered("Open settings");
 	const showExport = offered("Export workspace");
 	const showImport = offered("Import Markdown");
+	const showImportNotion = offered("Import from Notion");
 	const dictateLabel = recording ? "Stop dictation" : "Dictate";
 	const showDictate = dictate && offered(dictateLabel);
 	const showAsk = askReady && offered("Ask AI");
@@ -266,6 +270,7 @@ export function CommandPalette({
 		[dictateLabel, dictate],
 		[folderLabel(workspace), onOpenFolder],
 		["Import Markdown", true],
+		["Import from Notion", true],
 		["Export workspace", true],
 		["Trash", onTrash],
 	]);
@@ -412,6 +417,15 @@ export function CommandPalette({
 							<CommandItem onSelect={() => run(onImport)} value="action:import">
 								<UploadIcon />
 								Import Markdown
+							</CommandItem>
+						) : null}
+						{showImportNotion ? (
+							<CommandItem
+								onSelect={() => run(onImportNotion)}
+								value="action:import-notion"
+							>
+								<FileArchiveIcon />
+								Import from Notion
 							</CommandItem>
 						) : null}
 						{showExport ? (

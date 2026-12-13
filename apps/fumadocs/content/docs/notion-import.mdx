@@ -1,0 +1,35 @@
+---
+title: Import from Notion
+description: Bring a Notion workspace into Ground from Notion's Markdown & CSV export.
+---
+
+Ground reads the zip that Notion makes when you export your workspace. Nothing is uploaded: the zip is read on your device and written into your workspace folder as Markdown files.
+
+## Export from Notion
+
+1. In Notion, open **Settings** and choose **Export all workspace content**.
+2. Set the format to **Markdown & CSV** and include subpages.
+3. Notion emails a link or downloads a zip. Large workspaces come as one zip with several parts inside; Ground opens those too.
+
+To export a single page instead, open the page's **⋯** menu and choose **Export**, with the same format.
+
+## Import into Ground
+
+1. Open **Import from Notion** from the workspace menu, the command palette (`Ctrl K` / `Cmd K`) or **Settings**.
+2. Drop the zip on the dialog, or choose it.
+3. Untick any top-level pages you don't want, then choose **Import**.
+
+## What you get
+
+| In Notion | In Ground |
+|---|---|
+| Page with subpages | `Page.md` with its subpages in `Page/` |
+| Database | A page with the database as a table; each row links to its page |
+| Database row | A subpage of the database page; its properties go in the front matter |
+| Callout | A `> [!note]` callout |
+| Links between pages | Relative links to the imported pages, including links to headings |
+| Images and files | Kept in the folder of the page that uses them |
+
+Notion's 32-character ids are removed from file names. When two pages in the same place share a title, the second gets a number, as in `Notes 1.md`. A property whose name Ground uses itself, such as `Created`, is renamed to `Notion Created`.
+
+Nothing in your workspace is overwritten. A top-level page whose name is taken comes in under a numbered name, and any other file that already exists is skipped and listed at the end.
