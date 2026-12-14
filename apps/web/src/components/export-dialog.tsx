@@ -2,6 +2,7 @@
 
 import type { ExportScope } from "@ground/core/files/transfer";
 import { Dialog, DialogClose } from "@ground/ui/components/dialog";
+import { DownloadButton } from "@ground/ui/components/download-button";
 import { cn } from "@ground/ui/lib/utils";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -10,6 +11,9 @@ import { buildExport, download } from "@/lib/transfer";
 import type { TreeNode, Workspace } from "@/lib/workspace";
 
 type What = "page" | "subpages" | "workspace";
+
+/** The check on the button shows this long before the dialog closes. */
+const CLOSE_AFTER_MS = 900;
 
 const plural = (count: number, one: string) =>
 	`${count.toLocaleString()} ${one}${count === 1 ? "" : "s"}`;
@@ -34,7 +38,6 @@ export function ExportDialog({
 }) {
 	const [what, setWhat] = useState<What>("workspace");
 	const [includeFiles, setIncludeFiles] = useState(true);
-	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const hasSubpages = (page?.children.length ?? 0) > 0;
 
@@ -55,12 +58,12 @@ export function ExportDialog({
 		{ label: "Whole workspace", value: "workspace" },
 	];
 
-	const run = async () => {
+	// The button fills as the files are read and packed, then folds into a check.
+	const run = async (report: (progress: number) => void) => {
 		const scope: ExportScope =
 			what === "workspace" || !page
 				? { kind: "workspace" }
 				: { kind: "page", path: page.path, subpages: what === "subpages" };
-		setBusy(true);
 		setError(null);
 		try {
 			const workspaceName = workspace.local ? workspace.label : "Ground";
@@ -68,14 +71,19 @@ export function ExportDialog({
 				scope.kind === "workspace"
 					? workspaceName
 					: (page?.title ?? workspaceName);
-			const result = await buildExport(workspace, scope, includeFiles, name);
+			const result = await buildExport(
+				workspace,
+				scope,
+				includeFiles,
+				name,
+				report
+			);
 			download(result.blob, result.name);
-			onOpenChange(false);
 			toast(`Exported ${plural(result.pages, "page")}`);
+			setTimeout(() => onOpenChange(false), CLOSE_AFTER_MS);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : String(cause));
-		} finally {
-			setBusy(false);
+			throw cause;
 		}
 	};
 
@@ -147,14 +155,17 @@ export function ExportDialog({
 					</p>
 				) : null}
 				<div className="flex justify-end">
-					<button
-						className="tap-h h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-60"
-						disabled={busy}
-						onClick={run}
-						type="button"
-					>
-						{busy ? "Exporting" : "Export"}
-					</button>
+					<DownloadButton
+						labels={{
+							download: "Export",
+							downloaded: "Exported",
+							downloading: "Exporting",
+							progress: "Export progress",
+						}}
+						onDownload={run}
+						variant="primary"
+						width={160}
+					/>
 				</div>
 			</div>
 		</Dialog>

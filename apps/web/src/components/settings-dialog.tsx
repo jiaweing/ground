@@ -11,7 +11,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { ChatModelSection } from "@/components/chat-model-section";
 import { GithubMark } from "@/components/github-mark";
 import { useCanPickFolder } from "@/components/import-dialog";
@@ -47,6 +47,8 @@ const STYLE_LABEL: Record<SidebarStyle, string> = {
 
 type Section = "ai" | "general" | "transfer";
 
+const SECTION_KEY = "ground:settings-section";
+
 const SECTIONS: { label: string; value: Section }[] = [
 	{ label: "General", value: "general" },
 	{ label: "AI", value: "ai" },
@@ -75,6 +77,19 @@ export function SettingsDialog({
 	workspace: Workspace;
 }) {
 	const [section, setSection] = useState<Section>("general");
+	// Settings opens on the section it showed last, also after a reload.
+	useEffect(() => {
+		if (open) {
+			const saved = localStorage.getItem(SECTION_KEY);
+			if (SECTIONS.some((item) => item.value === saved)) {
+				setSection(saved as Section);
+			}
+		}
+	}, [open]);
+	const showSection = (next: Section) => {
+		setSection(next);
+		localStorage.setItem(SECTION_KEY, next);
+	};
 	const canPickFolder = useCanPickFolder();
 	const [pushed, setPushed] = useState(false);
 	const label =
@@ -107,7 +122,7 @@ export function SettingsDialog({
 							section === item.value && "bg-sidebar-accent font-medium"
 						)}
 						key={item.value}
-						onClick={() => setSection(item.value)}
+						onClick={() => showSection(item.value)}
 						type="button"
 					>
 						{item.label}
@@ -149,7 +164,7 @@ export function SettingsDialog({
 							className="flex h-11 shrink-0 items-center justify-between gap-3 rounded-2xl px-3 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
 							key={item.value}
 							onClick={() => {
-								setSection(item.value);
+								showSection(item.value);
 								setPushed(true);
 							}}
 							type="button"

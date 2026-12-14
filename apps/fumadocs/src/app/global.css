@@ -31,6 +31,36 @@ html {
 	--font-weight-black: 500;
 }
 
+/* The download button comes from the app's kit (@ground/ui) and reads the
+   app's colour names: ink for primary, the brand green for progress. */
+@source "../../../../packages/ui/src/components/download-button.tsx";
+@source "../../../../packages/ui/src/components/text-morph.tsx";
+
+:root {
+	--ground-brand: oklch(0.614 0.148 152.9);
+	--ground-brand-foreground: oklch(0.985 0 0);
+}
+
+.dark {
+	--ground-brand: oklch(0.691 0.166 152.6);
+	--ground-brand-foreground: oklch(0.145 0 0);
+}
+
+@theme inline {
+	--color-primary: var(--color-fd-primary);
+	--color-primary-foreground: var(--color-fd-primary-foreground);
+	--color-foreground: var(--color-fd-foreground);
+	--color-brand: var(--ground-brand);
+	--color-brand-foreground: var(--ground-brand-foreground);
+}
+
+/* The app kit's touch target: 44px tall on a touch screen. */
+@utility tap-h {
+	@media (pointer: coarse) {
+		min-height: 2.75rem;
+	}
+}
+
 b,
 strong,
 th,

@@ -39,6 +39,7 @@
       "name": "fumadocs",
       "version": "0.0.71",
       "dependencies": {
+        "@ground/ui": "workspace:*",
         "cn": "^0.5.2",
         "fumadocs-core": "16.19.9",
         "fumadocs-mdx": "15.6.5",
@@ -275,6 +276,7 @@
         "cn": "^0.5.2",
         "date-fns": "^4.4.0",
         "lucide-react": "catalog:",
+        "motion": "^14.14.0",
         "next-themes": "catalog:",
         "react": "catalog:",
         "react-day-picker": "^10.0.2",

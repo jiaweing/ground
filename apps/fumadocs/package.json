@@ -12,6 +12,7 @@
     "types:check": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@ground/ui": "workspace:*",
     "cn": "^0.5.2",
     "fumadocs-core": "16.19.9",
     "fumadocs-mdx": "15.6.5",

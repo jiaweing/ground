@@ -119,6 +119,20 @@ const movedPath = (path: string, from: string, to: string): string => {
 		: path;
 };
 
+/** The page in the address, `?page=`, so Back, Forward and reload find it. */
+const PAGE_PARAM = "page";
+
+const pageInUrl = (): string | null =>
+	typeof window === "undefined"
+		? null
+		: new URLSearchParams(window.location.search).get(PAGE_PARAM);
+
+const urlForPage = (path: string): string => {
+	const url = new URL(window.location.href);
+	url.searchParams.set(PAGE_PARAM, path);
+	return url.toString();
+};
+
 const clampSidebar = (width: number): number =>
 	Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width)));
 
@@ -537,18 +551,29 @@ export function GroundApp() {
 	} = useSidebarLayout();
 
 	const load = useCallback(
-		async (next: Workspace, openPath?: string, reread = false) => {
+		async (
+			next: Workspace,
+			openPath?: string,
+			reread = false,
+			urlPage?: string | null
+		) => {
 			const [scanned, trashed] = await Promise.all([
 				scanWorkspace(next),
 				scanTrash(next).then(trashedPages, () => []),
 			]);
 			const { guide, nodes } = await withGuide(next, scanned);
-			const saved =
-				openPath ??
-				(guide ? GUIDE_PATH : null) ??
-				localStorage.getItem(storageKey(LAST_PAGE_KEY, next));
+			// The page asked for, the guide the first time, the page in the address
+			// after a reload, then the page open last time.
+			const wanted = [
+				openPath,
+				guide ? GUIDE_PATH : null,
+				urlPage,
+				localStorage.getItem(storageKey(LAST_PAGE_KEY, next)),
+			];
 			const start =
-				(saved && findPath(nodes, saved)?.at(-1)) || firstPage(nodes);
+				wanted
+					.map((path) => (path ? findPath(nodes, path)?.at(-1) : undefined))
+					.find(Boolean) || firstPage(nodes);
 			const opened: string[] = JSON.parse(
 				localStorage.getItem(storageKey(EXPANDED_KEY, next)) ?? "[]"
 			);
@@ -571,9 +596,9 @@ export function GroundApp() {
 			(startup) => {
 				if (startup.kind === "reopen") {
 					setReopenName(startup.name);
-					return load(startup.fallback);
+					return load(startup.fallback, undefined, false, pageInUrl());
 				}
-				return load(startup.workspace);
+				return load(startup.workspace, undefined, false, pageInUrl());
 			},
 			() => setProblem("This browser does not let Ground keep files.")
 		);
@@ -677,6 +702,79 @@ export function GroundApp() {
 		setCurrentPath(move ? movedPath(path, move.from, move.to) : path);
 		setDrawer(false);
 	}, []);
+
+	// Each page opened is a step in the browser's history: Back and Forward go
+	// between pages, and the address keeps the page for a reload. A page that
+	// only moved, by a rename, takes the place of its old address.
+	/** Set by Back and Forward: the page they open is already in the address. */
+	const historyMode = useRef<"push" | "replace">("replace");
+	const shown = useRef<{ path: string; workspace: string } | null>(null);
+	/** Renames so far, so an older address still finds its page. */
+	const moves = useRef<{ from: string; to: string }[]>([]);
+	useEffect(() => {
+		if (!(workspace && currentPath)) {
+			return;
+		}
+		const id = storageKey("", workspace);
+		const before = shown.current;
+		const rename = moves.current.at(-1);
+		const renamed =
+			before !== null &&
+			rename !== undefined &&
+			before.path !== currentPath &&
+			movedPath(before.path, rename.from, rename.to) === currentPath;
+		const mode =
+			before?.workspace === id && !renamed ? historyMode.current : "replace";
+		shown.current = { path: currentPath, workspace: id };
+		historyMode.current = "push";
+		if (pageInUrl() === currentPath) {
+			return;
+		}
+		const state = { groundPage: currentPath };
+		if (mode === "push") {
+			window.history.pushState(state, "", urlForPage(currentPath));
+		} else {
+			window.history.replaceState(state, "", urlForPage(currentPath));
+		}
+	}, [workspace, currentPath]);
+
+	useEffect(() => {
+		const onPopState = () => {
+			const asked = pageInUrl();
+			if (!(tree && asked)) {
+				return;
+			}
+			const path = moves.current.reduce(
+				(at, move) => movedPath(at, move.from, move.to),
+				asked
+			);
+			const node = findPath(tree, path)?.at(-1);
+			if (node?.kind !== "page") {
+				// The page is gone: the address shows the open page again.
+				if (currentPath) {
+					window.history.replaceState(
+						{ groundPage: currentPath },
+						"",
+						urlForPage(currentPath)
+					);
+				}
+				return;
+			}
+			if (path !== asked) {
+				window.history.replaceState(
+					{ groundPage: path },
+					"",
+					urlForPage(path)
+				);
+			}
+			if (path !== currentPath) {
+				historyMode.current = "replace";
+				open(path);
+			}
+		};
+		window.addEventListener("popstate", onPopState);
+		return () => window.removeEventListener("popstate", onPopState);
+	}, [tree, currentPath, open]);
 
 	const onSaveState = useCallback((state: SaveState) => {
 		setSaveState(state);
@@ -982,6 +1080,7 @@ export function GroundApp() {
 				return;
 			}
 			lastMove.current = { from, to };
+			moves.current.push({ from, to });
 			setTree(await scanWorkspace(workspace));
 			setExpanded(
 				(old) => new Set([...old].map((path) => movedPath(path, from, to)))

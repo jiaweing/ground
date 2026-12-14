@@ -47,7 +47,9 @@ export const buildExport = async (
 	workspace: Workspace,
 	scope: ExportScope,
 	includeFiles: boolean,
-	zipName: string
+	zipName: string,
+	/** Files read so far, from 0 to 1, as the export is packed. */
+	onProgress?: (progress: number) => void
 ): Promise<Exported> => {
 	const all = await listFiles(workspace.root);
 	const existing = new Set(all);
@@ -79,6 +81,7 @@ export const buildExport = async (
 	const pages = paths.filter(isNotePath).length;
 	if (paths.length === 1 && scope.kind === "page") {
 		const file = await readFile(workspace.root, paths[0] ?? "");
+		onProgress?.(1);
 		return {
 			blob: new Blob([file ?? ""], { type: "text/markdown" }),
 			name: `${fileNameFor(stemOf(scope.path))}.md`,
@@ -86,6 +89,8 @@ export const buildExport = async (
 		};
 	}
 	const entries: Record<string, [Uint8Array, { level: 0 | 6 }]> = {};
+	let read = 0;
+	onProgress?.(0);
 	await Promise.all(
 		paths.map(async (path) => {
 			const file = await readFile(workspace.root, path);
@@ -95,6 +100,8 @@ export const buildExport = async (
 					{ level: STORED.test(path) ? 0 : 6 },
 				];
 			}
+			read += 1;
+			onProgress?.(read / paths.length);
 		})
 	);
 	if (paths.length === 0) {

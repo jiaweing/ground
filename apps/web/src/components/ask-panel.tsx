@@ -50,6 +50,7 @@ const HIGHLIGHT_MS = 1000;
 const FIND_TRIES = 20;
 const FIND_EVERY_MS = 100;
 const MATCH_CHARS = 48;
+const SCOPE_KEY = "ground:ask-scope";
 const SPACES = /\s+/g;
 
 const squash = (text: string) => text.replace(SPACES, " ").trim().toLowerCase();
@@ -124,6 +125,11 @@ export function AskPanel({
 	useEffect(() => {
 		if (open) {
 			setPast(loadChats(workspace));
+			// "This page" or "All pages" stays as it was left, also after a reload.
+			const savedScope = localStorage.getItem(SCOPE_KEY);
+			if (savedScope === "all" || savedScope === "page") {
+				setScope(savedScope);
+			}
 			requestAnimationFrame(() => inputRef.current?.focus());
 		}
 	}, [open, workspace]);
@@ -373,7 +379,11 @@ export function AskPanel({
 					<button
 						className="tap-around relative h-6 pointer-coarse:h-8 rounded-full bg-background pointer-coarse:px-3 px-2.5 text-muted-foreground text-xs hover:text-foreground disabled:opacity-50"
 						disabled={!currentPath && scope === "all"}
-						onClick={() => setScope(scope === "all" ? "page" : "all")}
+						onClick={() => {
+							const next = scope === "all" ? "page" : "all";
+							setScope(next);
+							localStorage.setItem(SCOPE_KEY, next);
+						}}
 						title={
 							scope === "all"
 								? "Answer from the open page only"

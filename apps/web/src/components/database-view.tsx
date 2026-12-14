@@ -7,7 +7,7 @@ import {
 	type PropertyDef,
 } from "@ground/core/model/database";
 import { DropdownMenuItem } from "@ground/ui/components/dropdown-menu";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, TableState } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DataGrid } from "@/components/data-grid/data-grid";
@@ -104,6 +104,32 @@ const frontMatterValue = (def: PropertyDef, cell: unknown): JsonValue => {
 			return Array.isArray(cell) ? cell.map(String) : [];
 		default:
 			return String(cell).trim();
+	}
+};
+
+/** How a grid is shown, kept per database so a reload, Back or Forward keeps it. */
+type GridView = Pick<
+	TableState<DataGridFeatures>,
+	| "columnFilters"
+	| "columnOrder"
+	| "columnPinning"
+	| "columnSizing"
+	| "columnVisibility"
+	| "rowHeight"
+	| "sorting"
+>;
+
+const viewKey = (workspace: Workspace, path: string) =>
+	`ground:grid-view:${workspace.local ? workspace.label : ""}:${path}`;
+
+const readView = (key: string): Partial<GridView> => {
+	try {
+		const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
+		return saved && typeof saved === "object" && !Array.isArray(saved)
+			? (saved as Partial<GridView>)
+			: {};
+	} catch {
+		return {};
 	}
 };
 
@@ -251,6 +277,10 @@ export function DatabaseView({
 		[schema, workspace, reload, onChanged]
 	);
 
+	const savedView = viewKey(workspace, path);
+	// Read once: the grid takes its first view when it is made.
+	const [initialState] = useState(() => readView(savedView));
+
 	const { table, ...gridProps } = useDataGrid<GridRow>({
 		columns,
 		createRow: async () => {
@@ -266,6 +296,7 @@ export function DatabaseView({
 		enableRowDeletion: true,
 		enableSearch: true,
 		getRowId: (row) => row.path,
+		initialState,
 		onDataChange: (next, details) => {
 			if (details.removedRows.length > 0) {
 				setRows(next);
@@ -285,6 +316,41 @@ export function DatabaseView({
 			setRows(next);
 		},
 	});
+
+	const {
+		columnFilters,
+		columnOrder,
+		columnPinning,
+		columnSizing,
+		columnVisibility,
+		rowHeight,
+		sorting,
+	} = table.state;
+	useEffect(() => {
+		const view: GridView = {
+			columnFilters,
+			columnOrder,
+			columnPinning,
+			columnSizing,
+			columnVisibility,
+			rowHeight,
+			sorting,
+		};
+		try {
+			localStorage.setItem(savedView, JSON.stringify(view));
+		} catch {
+			// Storage full or blocked: the view is only kept for this visit.
+		}
+	}, [
+		savedView,
+		columnFilters,
+		columnOrder,
+		columnPinning,
+		columnSizing,
+		columnVisibility,
+		rowHeight,
+		sorting,
+	]);
 
 	if (!rows) {
 		return null;

@@ -485,6 +485,7 @@ export function PageView({
 				</PageHeading>
 				{schema ? (
 					<DatabaseView
+						key={page.path}
 						onChanged={onTreeChange}
 						onOpenRow={onOpenPath}
 						path={page.path}
