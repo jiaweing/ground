@@ -90,6 +90,15 @@
   },
   "overrides": [
     {
+      "includes": ["scripts/checks/**"],
+      "linter": {
+        "enabled": false
+      },
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
       "includes": ["packages/db/**", "packages/auth/**"],
       "linter": {
         "rules": {

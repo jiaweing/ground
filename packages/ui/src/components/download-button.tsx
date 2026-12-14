@@ -438,6 +438,9 @@ export function DownloadButton({
 			return;
 		}
 		report(1);
+		// The spring still trails the target: close the fill now, or the button's
+		// own colour shows as a strip at the edge while the pill folds to a badge.
+		smooth.jump(1);
 		setPhase("done");
 	};
 
