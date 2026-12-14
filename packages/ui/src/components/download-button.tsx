@@ -49,6 +49,7 @@ import {
 	type AnimationPlaybackControls,
 	animate,
 	type HTMLMotionProps,
+	type MotionValue,
 	motion,
 	useMotionTemplate,
 	useMotionValue,
@@ -209,6 +210,123 @@ function CheckIcon({ className }: { className?: string }) {
 }
 
 /**
+ * The label and icon. It is drawn twice, identically: on the button, and in
+ * the light colour on the fill, clipped to the progress, so where the fill
+ * has reached the light copy shows.
+ */
+function Content({
+	label,
+	onFill,
+	percent,
+	phase,
+	reduce,
+}: {
+	label: string;
+	onFill: boolean;
+	percent: number | null;
+	phase: Phase;
+	reduce: boolean;
+}) {
+	const done = phase === "done";
+	const working = phase === "working";
+	return (
+		<motion.span
+			animate={{ opacity: done ? 0 : 1, scale: done && !reduce ? 0.9 : 1 }}
+			aria-hidden={onFill || undefined}
+			className="flex items-center justify-center gap-2 whitespace-nowrap"
+			initial={false}
+			transition={done ? FADE : { ...FADE, delay: 0.12 }}
+		>
+			{phase === "started" ? (
+				<CheckIcon className={onFill ? undefined : "text-brand"} />
+			) : (
+				<ArrowIcon dropping={working && !reduce} />
+			)}
+			<span className="inline-flex items-center gap-1">
+				<TextMorph>{label}</TextMorph>
+				{working && percent !== null ? (
+					// A fixed slot, so the label never shifts as the number grows.
+					<motion.span
+						animate={{ opacity: 1 }}
+						className="inline-block w-[4ch] text-left tabular-nums"
+						initial={{ opacity: 0 }}
+						transition={FADE}
+					>
+						{percent}%
+					</motion.span>
+				) : null}
+			</span>
+		</motion.span>
+	);
+}
+
+/** Stripes drifting across the fill while it works, and its bright leading edge. */
+function Sweep({
+	edgeX,
+	reduce,
+	working,
+}: {
+	edgeX: MotionValue<string>;
+	reduce: boolean;
+	working: boolean;
+}) {
+	return (
+		<>
+			{reduce ? null : (
+				<motion.span
+					animate={working ? { opacity: 1, x: [0, -STRIPE] } : { opacity: 0, x: 0 }}
+					className="absolute inset-y-0 -right-4 -left-4"
+					initial={false}
+					style={{
+						backgroundImage:
+							"repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in oklab, currentColor 12%, transparent) 6px 8px)",
+					}}
+					transition={working ? { opacity: FADE, x: DRIFT } : FADE}
+				/>
+			)}
+			<motion.span className="absolute inset-0" style={{ x: edgeX }}>
+				<motion.span
+					animate={{ opacity: working ? 1 : 0 }}
+					className="absolute inset-y-0 right-0 w-10 bg-linear-to-r from-transparent to-white/30"
+					initial={false}
+					transition={FADE}
+				/>
+			</motion.span>
+		</>
+	);
+}
+
+/** The badge's check, popping in once the pill has folded. */
+function DoneCheck({ reduce }: { reduce: boolean }) {
+	return (
+		<motion.svg
+			animate={{ opacity: 1, scale: 1 }}
+			aria-hidden="true"
+			className="absolute size-5 text-brand-foreground"
+			exit={{ opacity: 0, scale: reduce ? 1 : 0.6, transition: EXIT }}
+			fill="none"
+			initial={{ opacity: 0, scale: reduce ? 1 : 0.4 }}
+			stroke="currentColor"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			strokeWidth={2.75}
+			transition={{
+				opacity: { ...FADE, delay: reduce ? 0 : 0.16 },
+				scale: reduce ? INSTANT : POP,
+			}}
+			viewBox="0 0 24 24"
+		>
+			<motion.path
+				animate={{ pathLength: 1 }}
+				d="M4.5 12.5l5 5L19.5 7"
+				initial={{ pathLength: reduce ? 1 : 0 }}
+				transition={reduce ? INSTANT : DRAW}
+			/>
+		</motion.svg>
+	);
+}
+
+/**
  * A download where the whole button is the progress bar: the brand colour
  * sweeps across with drifting stripes and the label turns light where the
  * fill has passed; when done the pill folds into a round check badge, then
@@ -323,39 +441,6 @@ export function DownloadButton({
 	const working = phase === "working";
 	const label = labelFor(phase, text);
 
-	// The content is drawn twice, identically: on the button, and in the light
-	// colour on the fill, clipped to the progress. Where the fill has reached,
-	// the light copy shows.
-	const content = (onFill: boolean) => (
-		<motion.span
-			animate={{ opacity: done ? 0 : 1, scale: done && !reduce ? 0.9 : 1 }}
-			aria-hidden={onFill || undefined}
-			className="flex items-center justify-center gap-2 whitespace-nowrap"
-			initial={false}
-			transition={done ? FADE : { ...FADE, delay: 0.12 }}
-		>
-			{phase === "started" ? (
-				<CheckIcon className={onFill ? undefined : "text-brand"} />
-			) : (
-				<ArrowIcon dropping={working && !reduce} />
-			)}
-			<span className="inline-flex items-center gap-1">
-				<TextMorph>{label}</TextMorph>
-				{working && percent !== null ? (
-					// A fixed slot, so the label never shifts as the number grows.
-					<motion.span
-						animate={{ opacity: 1 }}
-						className="inline-block w-[4ch] text-left tabular-nums"
-						initial={{ opacity: 0 }}
-						transition={FADE}
-					>
-						{percent}%
-					</motion.span>
-				) : null}
-			</span>
-		</motion.span>
-	);
-
 	return (
 		<>
 			<motion.button
@@ -382,7 +467,13 @@ export function DownloadButton({
 				whileTap={reduce || phase !== "idle" ? undefined : { scale: 0.96 }}
 				{...rest}
 			>
-				{content(false)}
+				<Content
+					label={label}
+					onFill={false}
+					percent={percent}
+					phase={phase}
+					reduce={reduce}
+				/>
 
 				{/* The fill, clipped to the progress, with the light copy of the content on it. */}
 				<motion.span
@@ -390,61 +481,21 @@ export function DownloadButton({
 					className="absolute inset-0 flex items-center justify-center overflow-hidden bg-brand text-brand-foreground"
 					style={{ clipPath: clip, opacity: fillOpacity }}
 				>
-					{reduce ? null : (
-						<motion.span
-							animate={
-								working ? { opacity: 1, x: [0, -STRIPE] } : { opacity: 0, x: 0 }
-							}
-							className="absolute inset-y-0 -right-4 -left-4"
-							initial={false}
-							style={{
-								backgroundImage:
-									"repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in oklab, currentColor 12%, transparent) 6px 8px)",
-							}}
-							transition={working ? { opacity: FADE, x: DRIFT } : FADE}
-						/>
-					)}
-					{/* The bright leading edge, riding the front of the fill. */}
-					<motion.span className="absolute inset-0" style={{ x: edgeX }}>
-						<motion.span
-							animate={{ opacity: working ? 1 : 0 }}
-							className="absolute inset-y-0 right-0 w-10 bg-gradient-to-r from-transparent to-white/30"
-							initial={false}
-							transition={FADE}
-						/>
+					<Sweep edgeX={edgeX} reduce={reduce} working={working} />
 					</motion.span>
-					<span className="relative">{content(true)}</span>
+					<span className="relative">
+						<Content
+							label={label}
+							onFill
+							percent={percent}
+							phase={phase}
+							reduce={reduce}
+						/>
+					</span>
 				</motion.span>
 
-				{/* The badge's check, popping in once the pill has folded. */}
 				<AnimatePresence>
-					{done ? (
-						<motion.svg
-							animate={{ opacity: 1, scale: 1 }}
-							aria-hidden="true"
-							className="absolute size-5 text-brand-foreground"
-							exit={{ opacity: 0, scale: reduce ? 1 : 0.6, transition: EXIT }}
-							fill="none"
-							initial={{ opacity: 0, scale: reduce ? 1 : 0.4 }}
-							key="check"
-							stroke="currentColor"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-							strokeWidth={2.75}
-							transition={{
-								opacity: { ...FADE, delay: reduce ? 0 : 0.16 },
-								scale: reduce ? INSTANT : POP,
-							}}
-							viewBox="0 0 24 24"
-						>
-							<motion.path
-								animate={{ pathLength: 1 }}
-								d="M4.5 12.5l5 5L19.5 7"
-								initial={{ pathLength: reduce ? 1 : 0 }}
-								transition={reduce ? INSTANT : DRAW}
-							/>
-						</motion.svg>
-					) : null}
+					{done ? <DoneCheck key="check" reduce={reduce} /> : null}
 				</AnimatePresence>
 
 				{working && percent !== null ? (
@@ -459,8 +510,7 @@ export function DownloadButton({
 				) : null}
 			</motion.button>
 			<span aria-live="polite" className="sr-only">
-				{done ? text.downloaded : ""}
-				{phase === "started" ? text.started : ""}
+				{done || phase === "started" ? label : ""}
 			</span>
 		</>
 	);

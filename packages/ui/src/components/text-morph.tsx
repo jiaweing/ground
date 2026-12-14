@@ -27,6 +27,7 @@
  * SOFTWARE.
  */
 
+import { cn } from "@ground/ui/lib/utils";
 import {
 	AnimatePresence,
 	animate,
@@ -34,7 +35,6 @@ import {
 	useReducedMotion,
 } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { cn } from "@ground/ui/lib/utils";
 
 export const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 export const EASE_IN = [0.55, 0, 1, 0.45] as const;
@@ -107,8 +107,8 @@ const MIN_SHIFT = 0.5;
 const lcsTable = (a: string[], b: string[]): Uint16Array => {
 	const cols = b.length + 1;
 	const table = new Uint16Array((a.length + 1) * cols);
-	for (let i = a.length - 1; i >= 0; i--) {
-		for (let j = b.length - 1; j >= 0; j--) {
+	for (let i = a.length - 1; i >= 0; i -= 1) {
+		for (let j = b.length - 1; j >= 0; j -= 1) {
 			table[i * cols + j] =
 				a[i] === b[j]
 					? (table[(i + 1) * cols + j + 1] ?? 0) + 1
@@ -131,14 +131,14 @@ const lcsPairs = (a: string[], b: string[]): [number, number][] => {
 	while (i < a.length && j < b.length) {
 		if (a[i] === b[j]) {
 			pairs.push([i, j]);
-			i++;
-			j++;
+			i += 1;
+			j += 1;
 		} else if (
 			(table[(i + 1) * cols + j] ?? 0) >= (table[i * cols + j + 1] ?? 0)
 		) {
-			i++;
+			i += 1;
 		} else {
-			j++;
+			j += 1;
 		}
 	}
 	return pairs;
@@ -151,16 +151,12 @@ const nearestKept = (
 	kept: Set<number>,
 	forwardFirst: boolean
 ): number | undefined => {
-	const scan = (step: number) => {
-		for (let k = index + step; k >= 0 && k < ids.length; k += step) {
-			const id = ids[k];
-			if (id !== undefined && kept.has(id)) {
-				return id;
-			}
-		}
-		return;
-	};
-	return forwardFirst ? (scan(1) ?? scan(-1)) : (scan(-1) ?? scan(1));
+	const find = (list: number[]) => list.find((id) => kept.has(id));
+	const after = ids.slice(index + 1);
+	const before = ids.slice(0, index).reverse();
+	return forwardFirst
+		? (find(after) ?? find(before))
+		: (find(before) ?? find(after));
 };
 
 const firstMorph = (text: string): Morph => {
@@ -207,11 +203,16 @@ const nextMorph = (previous: Morph, text: string): Morph => {
 	const reuse = new Map(
 		pairs.map(([before, after]) => [after, previous.glyphs[before]?.id ?? -1])
 	);
-	let nextId = previous.nextId;
-	const glyphs = chars.map((char, index) => ({
-		char,
-		id: reuse.get(index) ?? nextId++,
-	}));
+	let { nextId } = previous;
+	const glyphs: Glyph[] = [];
+	for (const [index, char] of chars.entries()) {
+		let id = reuse.get(index);
+		if (id === undefined) {
+			id = nextId;
+			nextId += 1;
+		}
+		glyphs.push({ char, id });
+	}
 	const kept = new Set(reuse.values());
 	const oldIds = previous.glyphs.map((glyph) => glyph.id);
 	const newIds = glyphs.map((glyph) => glyph.id);
@@ -237,10 +238,70 @@ const nextMorph = (previous: Morph, text: string): Morph => {
 
 /** The x a glyph is drawn at right now, mid-slide included. */
 const drawnX = (el: HTMLElement): number => {
-	const transform = getComputedStyle(el).transform;
+	const { transform } = getComputedStyle(el);
 	return transform && transform !== "none"
 		? new DOMMatrixReadOnly(transform).m41
 		: 0;
+};
+
+/** Each glyph's layout x inside the root, transforms excluded. */
+const measure = (
+	root: HTMLElement,
+	glyphs: Glyph[],
+	nodes: Map<number, HTMLSpanElement>
+): Map<number, number> => {
+	const origin = root.getBoundingClientRect().left;
+	const next = new Map<number, number>();
+	for (const glyph of glyphs) {
+		const el = nodes.get(glyph.id);
+		if (el) {
+			next.set(glyph.id, el.getBoundingClientRect().left - origin - drawnX(el));
+		}
+	}
+	return next;
+};
+
+/**
+ * Slides each glyph from where it was drawn to its new place: kept glyphs
+ * spring over, new ones travel in with their anchor, leaving ones ride theirs out.
+ */
+const slide = (
+	morph: Morph,
+	before: Map<number, number>,
+	next: Map<number, number>,
+	nodes: Map<number, HTMLSpanElement>
+) => {
+	const travel = (id: number) => {
+		const from = before.get(id);
+		const to = next.get(id);
+		return from === undefined || to === undefined ? 0 : to - from;
+	};
+	for (const glyph of morph.glyphs) {
+		const el = nodes.get(glyph.id);
+		if (!el) {
+			continue;
+		}
+		const anchor = morph.enterAnchor.get(glyph.id);
+		let from = 0;
+		if (before.has(glyph.id)) {
+			// Kept: jump back to where it is drawn, then spring to the new place.
+			from = drawnX(el) - travel(glyph.id);
+		} else if (anchor !== undefined) {
+			// New: start where its anchor came from and travel in with it.
+			from = -travel(anchor);
+		}
+		if (Math.abs(from) > MIN_SHIFT) {
+			animate(el, { x: [from, 0] }, SPRING_LAYOUT);
+		}
+	}
+	// Leaving: popLayout has pinned them where they were; ride the anchor out.
+	for (const [id, anchor] of morph.leaveAnchor) {
+		const el = nodes.get(id);
+		const shift = travel(anchor);
+		if (el && Math.abs(shift) > MIN_SHIFT) {
+			animate(el, { x: drawnX(el) + shift }, SPRING_LAYOUT);
+		}
+	}
 };
 
 /**
@@ -270,66 +331,25 @@ export function TextMorph({
 	const nodes = useRef(new Map<number, HTMLSpanElement>());
 	// Each glyph's layout x inside the root from the last commit, transforms excluded.
 	const layout = useRef(new Map<number, number>());
-	const [width, setWidth] = useState<number>();
+	const [width, setWidth] = useState<number | null>(null);
 
 	useLayoutEffect(() => {
 		const root = rootRef.current;
 		if (!root) {
 			return;
 		}
-		const origin = root.getBoundingClientRect().left;
-		const next = new Map<number, number>();
-		for (const glyph of current.glyphs) {
-			const el = nodes.current.get(glyph.id);
-			if (el) {
-				next.set(
-					glyph.id,
-					el.getBoundingClientRect().left - origin - drawnX(el)
-				);
-			}
-		}
+		const next = measure(root, current.glyphs, nodes.current);
 		const before = layout.current;
 		layout.current = next;
 		setWidth(root.offsetWidth);
-		if (reduce || before.size === 0) {
-			return;
-		}
-		const travel = (id: number) => {
-			const from = before.get(id);
-			const to = next.get(id);
-			return from === undefined || to === undefined ? 0 : to - from;
-		};
-		for (const glyph of current.glyphs) {
-			const el = nodes.current.get(glyph.id);
-			if (!el) {
-				continue;
-			}
-			let from = 0;
-			if (before.has(glyph.id)) {
-				// Kept: jump back to where it is drawn, then spring to the new place.
-				from = drawnX(el) - travel(glyph.id);
-			} else {
-				// New: start where its anchor came from and travel in with it.
-				const anchor = current.enterAnchor.get(glyph.id);
-				from = anchor === undefined ? 0 : -travel(anchor);
-			}
-			if (Math.abs(from) > MIN_SHIFT) {
-				animate(el, { x: [from, 0] }, SPRING_LAYOUT);
-			}
-		}
-		// Leaving: popLayout has pinned them where they were; ride the anchor out.
-		for (const [id, anchor] of current.leaveAnchor) {
-			const el = nodes.current.get(id);
-			const shift = travel(anchor);
-			if (el && Math.abs(shift) > MIN_SHIFT) {
-				animate(el, { x: drawnX(el) + shift }, SPRING_LAYOUT);
-			}
+		if (!reduce && before.size > 0) {
+			slide(current, before, next, nodes.current);
 		}
 	}, [current, reduce]);
 
 	return (
 		<motion.span
-			animate={width === undefined ? undefined : { width }}
+			animate={width === null ? undefined : { width }}
 			className={cn("inline-block whitespace-pre", className)}
 			initial={false}
 			transition={reduce ? { duration: 0 } : SPRING_SWAP}
