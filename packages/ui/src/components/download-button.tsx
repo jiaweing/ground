@@ -180,7 +180,9 @@ function ArrowIcon({ dropping }: { dropping: boolean }) {
 			<path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
 			<motion.g
 				animate={
-					dropping ? { opacity: [0, 1, 0], y: [-12, 0, 3] } : { opacity: 1, y: 0 }
+					dropping
+						? { opacity: [0, 1, 0], y: [-12, 0, 3] }
+						: { opacity: 1, y: 0 }
 				}
 				initial={false}
 				transition={dropping ? { ...DROP, times: [0, 0.6, 1] } : SPRING_PRESS}
@@ -274,7 +276,9 @@ function Sweep({
 		<>
 			{reduce ? null : (
 				<motion.span
-					animate={working ? { opacity: 1, x: [0, -STRIPE] } : { opacity: 0, x: 0 }}
+					animate={
+						working ? { opacity: 1, x: [0, -STRIPE] } : { opacity: 0, x: 0 }
+					}
 					className="absolute inset-y-0 -right-4 -left-4"
 					initial={false}
 					style={{
