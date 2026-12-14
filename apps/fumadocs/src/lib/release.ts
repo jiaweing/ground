@@ -10,9 +10,17 @@ export const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`
 /** The apps. Their file names carry the version, so they are found by pattern. */
 export const INSTALLERS = [
 	{ file: "Installer, .exe", find: /_x64-setup\.exe$/, system: "Windows" },
-	{ file: "Apple silicon and Intel, .dmg", find: /_universal\.dmg$/, system: "macOS" },
+	{
+		file: "Apple silicon and Intel, .dmg",
+		find: /_universal\.dmg$/,
+		system: "macOS",
+	},
 	{ file: ".AppImage", find: /_amd64\.AppImage$/, system: "Linux" },
-	{ file: ".deb, for Debian and Ubuntu", find: /_amd64\.deb$/, system: "Linux" },
+	{
+		file: ".deb, for Debian and Ubuntu",
+		find: /_amd64\.deb$/,
+		system: "Linux",
+	},
 	{ file: ".apk", find: /_android\.apk$/, system: "Android" },
 ];
 
@@ -28,7 +36,8 @@ export const CLI_FILES = [
 export const cliUrl = (file: string) => `${RELEASES_PAGE}/download/${file}`;
 
 const APP_LIST = INSTALLERS.map(
-	({ file, system }) => `- ${system}, ${file}: [latest release](${RELEASES_PAGE})`
+	({ file, system }) =>
+		`- ${system}, ${file}: [latest release](${RELEASES_PAGE})`
 ).join("\n");
 
 const CLI_LIST = CLI_FILES.map(

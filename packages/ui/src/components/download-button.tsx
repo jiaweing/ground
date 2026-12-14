@@ -482,7 +482,6 @@ export function DownloadButton({
 					style={{ clipPath: clip, opacity: fillOpacity }}
 				>
 					<Sweep edgeX={edgeX} reduce={reduce} working={working} />
-					</motion.span>
 					<span className="relative">
 						<Content
 							label={label}

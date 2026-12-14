@@ -761,11 +761,7 @@ export function GroundApp() {
 				return;
 			}
 			if (path !== asked) {
-				window.history.replaceState(
-					{ groundPage: path },
-					"",
-					urlForPage(path)
-				);
+				window.history.replaceState({ groundPage: path }, "", urlForPage(path));
 			}
 			if (path !== currentPath) {
 				historyMode.current = "replace";

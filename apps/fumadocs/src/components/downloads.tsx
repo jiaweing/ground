@@ -113,10 +113,7 @@ export function CliDownloads() {
 					key={file}
 					system={system}
 				>
-					<DownloadButton
-						aria-label={`Download ${file}`}
-						href={cliUrl(file)}
-					/>
+					<DownloadButton aria-label={`Download ${file}`} href={cliUrl(file)} />
 				</Row>
 			))}
 		</ul>
