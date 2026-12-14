@@ -34,7 +34,8 @@
       "!**/.agents",
       "!**/.claude",
       "!**/src/env.ts",
-      "!**/node_modules"
+      "!**/node_modules",
+      "!scripts/checks"
     ]
   },
   "formatter": {
@@ -89,15 +90,6 @@
     }
   },
   "overrides": [
-    {
-      "includes": ["scripts/checks/**"],
-      "linter": {
-        "enabled": false
-      },
-      "formatter": {
-        "enabled": false
-      }
-    },
     {
       "includes": ["packages/db/**", "packages/auth/**"],
       "linter": {
