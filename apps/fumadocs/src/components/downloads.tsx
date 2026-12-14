@@ -2,6 +2,13 @@
 
 import { DownloadButton } from "@ground/ui/components/download-button";
 import type { ReactNode } from "react";
+import {
+	CLI_FILES,
+	cliUrl,
+	INSTALLERS,
+	LATEST_API,
+	RELEASES_PAGE,
+} from "@/lib/release";
 
 /**
  * Download buttons for the files in Ground's latest GitHub release. GitHub
@@ -9,10 +16,6 @@ import type { ReactNode } from "react";
  * browser downloads each file itself and keeps its progress; the button says
  * "Download started" and shows no percentage.
  */
-
-const REPO = "jiaweing/ground";
-const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
-const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 
 interface Asset {
 	browser_download_url: string;
@@ -43,7 +46,8 @@ const latestAssets = (): Promise<Asset[]> => {
 /**
  * The address of the latest file whose name matches. Installer names carry
  * the version, so they are looked up when the button is pressed. When GitHub
- * cannot be asked, the release page opens in a new tab instead.
+ * cannot be asked, the release page opens instead (a new tab would be
+ * blocked this long after the press).
  */
 const findInstaller = (pattern: RegExp) => async (): Promise<string> => {
 	try {
@@ -55,24 +59,10 @@ const findInstaller = (pattern: RegExp) => async (): Promise<string> => {
 		}
 		return asset.browser_download_url;
 	} catch (error) {
-		window.open(RELEASES_PAGE, "_blank", "noopener");
+		window.location.assign(RELEASES_PAGE);
 		throw error;
 	}
 };
-
-const WINDOWS_SETUP = /_x64-setup\.exe$/;
-const MAC_DMG = /_universal\.dmg$/;
-const LINUX_APPIMAGE = /_amd64\.AppImage$/;
-const LINUX_DEB = /_amd64\.deb$/;
-const ANDROID_APK = /_android\.apk$/;
-
-const INSTALLERS = [
-	{ file: "Installer, .exe", find: WINDOWS_SETUP, system: "Windows" },
-	{ file: "Apple silicon and Intel, .dmg", find: MAC_DMG, system: "macOS" },
-	{ file: ".AppImage", find: LINUX_APPIMAGE, system: "Linux" },
-	{ file: ".deb, for Debian and Ubuntu", find: LINUX_DEB, system: "Linux" },
-	{ file: ".apk", find: ANDROID_APK, system: "Android" },
-];
 
 function Row({
 	children,
@@ -114,15 +104,6 @@ export function AppDownloads() {
 	);
 }
 
-/** The `ground` command for each system: file names that stay the same in every release. */
-const CLI_FILES = [
-	{ file: "ground-windows-x64.exe", system: "Windows" },
-	{ file: "ground-macos-arm64", system: "macOS, Apple silicon" },
-	{ file: "ground-macos-x64", system: "macOS, Intel" },
-	{ file: "ground-linux-x64", system: "Linux, x64" },
-	{ file: "ground-linux-arm64", system: "Linux, Arm" },
-];
-
 export function CliDownloads() {
 	return (
 		<ul className="not-prose my-6 flex list-none flex-col gap-2 p-0">
@@ -134,7 +115,7 @@ export function CliDownloads() {
 				>
 					<DownloadButton
 						aria-label={`Download ${file}`}
-						href={`${RELEASES_PAGE}/download/${file}`}
+						href={cliUrl(file)}
 					/>
 				</Row>
 			))}
