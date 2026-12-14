@@ -5,7 +5,7 @@
 
 Ground is a Notion-style notes app where every page is a plain Markdown file in a folder you own.
 
-**[Download for Windows, macOS, Linux and Android](https://github.com/jiaweing/ground/releases/latest)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)**
+**[Download for Windows, macOS, Linux and Android](https://docs-ground.amajor.ai/docs/download)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)**
 
 <img src="docs/assets/screenshot-desktop.png" alt="A page in Ground with to-dos, a callout, a numbered list and a code block" width="100%">
 
@@ -78,9 +78,21 @@ Without `src-tauri/gen/android/keystore.properties` (`storeFile`, `keyAlias`, `p
 ## Release
 
 1. Set the new version in `apps/web/src-tauri/tauri.conf.json`, `apps/web/src-tauri/Cargo.toml` and `apps/web/package.json`, and merge to `main`.
-2. Tag it: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Tag it: `git tag v0.2.1 && git push origin v0.2.1`.
 
-The Release workflow checks that the tag matches the version, runs lint, types and tests, builds the Windows, macOS (universal) and Linux installers and the signed Android APK, and publishes them as a GitHub release. The APK is signed with the key in the `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets; Android only installs an update signed with the same key, so never replace it.
+The Release workflow checks that the tag matches the version, runs lint, types and tests, builds the Windows (`.exe` and `.msi`), macOS (universal `.dmg`) and Linux (`.AppImage`, `.deb`, `.rpm`) installers and the Android APK, and publishes them as a GitHub release once every build has passed. The [Download page](https://docs-ground.amajor.ai/docs/download) links the newest release.
+
+Installed desktop apps update themselves from that release: the workflow signs each installer and writes `latest.json`, which the app reads on start and every few hours.
+
+To try the workflow without a release, run it by hand on a branch and leave the tag empty (`gh workflow run release.yml --ref <branch>`). The installers and the screenshots of the macOS disk image window are kept as artifacts of the run.
+
+| Secret | Used for |
+|--------|----------|
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Signs updates. The app only installs an update signed with this key (its public half is in `tauri.conf.json`). |
+| `MACOS_SIGNING_P12_BASE64`, `MACOS_SIGNING_P12_PASSWORD` | The self-signed certificate "Ground Self-Signed" that signs the macOS app. |
+| `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signs the APK. Android only installs an update signed with the same key. |
+
+Never replace these keys: copies of Ground that are already installed would stop taking updates.
 
 ## Contributing
 

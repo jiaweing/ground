@@ -1,0 +1,82 @@
+name: macOS code signing identity
+description: >
+  Makes the fixed, free, self-signed "Ground Self-Signed" certificate the
+  signing identity of the macOS build. With an ad-hoc signature the app's
+  designated requirement is the build's cdhash, which changes with every
+  release, so macOS treats each update as a new app. Signed with this
+  certificate the requirement is
+  `identifier "ai.amajor.ground" and certificate root = H"<sha1>"` (the
+  certificate signs itself, so codesign names it the root), the same in every
+  release. The p12 and its password are repository secrets, never in git, and
+  never replaced. The p12 is imported into a temporary keychain that is added
+  to the search list, and APPLE_SIGNING_IDENTITY (the certificate's SHA-1) is
+  set for the steps after this one: `tauri build` signs the app and the DMG
+  with it. APPLE_CERTIFICATE is deliberately not used: tauri's own import only
+  accepts Apple-issued certificate names. Nothing here notarizes. Delete the
+  keychain at the end of the job with
+  `security delete-keychain "$GROUND_SIGNING_KEYCHAIN"`.
+
+inputs:
+  certificate:
+    description: The p12 (certificate and private key), base64 encoded.
+    required: true
+  password:
+    description: Password of the p12.
+    required: true
+  expected-sha1:
+    description: >
+      SHA-1 of the one certificate every release is signed with. Any other
+      certificate changes the designated requirement and fails the job.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Import the signing certificate
+      shell: bash
+      env:
+        P12_BASE64: ${{ inputs.certificate }}
+        P12_PASSWORD: ${{ inputs.password }}
+        EXPECTED_SHA1: ${{ inputs.expected-sha1 }}
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" != "macOS" ]; then
+          echo "Not a macOS runner: nothing to sign with."
+          exit 0
+        fi
+        if [ -z "$P12_BASE64" ] || [ -z "$P12_PASSWORD" ]; then
+          echo "::error::MACOS_SIGNING_P12_BASE64 and MACOS_SIGNING_P12_PASSWORD are not set: the macOS build must be signed with the Ground certificate."
+          exit 1
+        fi
+        keychain="$RUNNER_TEMP/ground-signing.keychain-db"
+        keychain_password="$(openssl rand -hex 24)"
+        echo "::add-mask::$keychain_password"
+        p12="$RUNNER_TEMP/ground-signing.p12"
+        printf '%s' "$P12_BASE64" > "$p12.b64"
+        openssl base64 -d -A -in "$p12.b64" -out "$p12"
+        rm -f "$p12.b64"
+        security create-keychain -p "$keychain_password" "$keychain"
+        # No auto-lock during the build.
+        security set-keychain-settings "$keychain"
+        security unlock-keychain -p "$keychain_password" "$keychain"
+        security import "$p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+        rm -f "$p12"
+        # codesign may use the key without a prompt.
+        security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+        # tauri runs codesign without --keychain: it must find the identity in
+        # the search list. The certificate is self-signed, so it is listed as
+        # not trusted (CSSMERR_TP_NOT_TRUSTED); codesign signs with it anyway.
+        existing="$(security list-keychains -d user | tr -d '"')"
+        # shellcheck disable=SC2086
+        security list-keychains -d user -s "$keychain" $existing
+        identity="$(security find-identity -p codesigning "$keychain" | awk '/^ *1\)/ { print $2; exit }')"
+        if [ "$identity" != "$EXPECTED_SHA1" ]; then
+          echo "::error::The signing certificate is ${identity:-missing}, expected $EXPECTED_SHA1. A new certificate changes the designated requirement of every release."
+          security delete-keychain "$keychain"
+          exit 1
+        fi
+        echo "Signing identity $identity (Ground Self-Signed)"
+        {
+          echo "APPLE_SIGNING_IDENTITY=$identity"
+          echo "GROUND_SIGNING_KEYCHAIN=$keychain"
+        } >> "$GITHUB_ENV"

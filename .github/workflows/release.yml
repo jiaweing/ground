@@ -1,8 +1,16 @@
-# Builds the desktop app for Windows, macOS and Linux and the Android app when a version tag
-# is pushed, attaches the installers to a GitHub release and publishes it once every build passes.
-# Release: bump the version in apps/web/src-tauri/tauri.conf.json and Cargo.toml, then push tag v<version>.
-# The Android APK is signed with the release key in the ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS and
-# ANDROID_KEY_PASSWORD secrets. Keep that key: Android only installs updates signed with the same one.
+# Builds the desktop app for Windows, macOS and Linux and the Android app, signs the updates,
+# attaches the installers to a GitHub release and publishes it once every build has passed.
+#
+# Release: set the version in apps/web/src-tauri/tauri.conf.json, Cargo.toml and apps/web/package.json,
+# merge to main, then push tag v<version>.
+# Trial: run this workflow by hand on a branch with the tag left empty. It builds everything and keeps
+# the installers as artifacts of the run, with no release.
+#
+# Secrets. Never replace any of them: installed copies would stop taking updates.
+# - TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: sign the updates listed in latest.json.
+#   The app only installs an update signed with this key (plugins.updater.pubkey in tauri.conf.json).
+# - MACOS_SIGNING_P12_BASE64, MACOS_SIGNING_P12_PASSWORD: the self-signed certificate that signs the macOS app.
+# - ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD: sign the APK.
 name: Release
 
 on:
@@ -11,8 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build, for example v0.1.0
-        required: true
+        description: Existing tag to release, for example v0.2.1. Empty builds this branch as a trial, with no release.
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -22,8 +31,14 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # Empty in a trial run.
+  TAG: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
   TURBO_UI: "false"
+  # Tauri skips the Finder script that lays out the DMG window (background,
+  # icon positions) when CI=true. This turns it back on for the macOS build.
+  TAURI_BUNDLER_DMG_IGNORE_CI: "true"
+  # SHA-1 of the "Ground Self-Signed" certificate (valid to 2051).
+  MACOS_CERTIFICATE_SHA1: 0D6080E831BCE54F2C0770E2DF11DA237932DE35
 
 jobs:
   check:
@@ -31,20 +46,28 @@ jobs:
     timeout-minutes: 20
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.TAG }}
-      - name: Tag matches app version
+          ref: ${{ env.TAG || github.sha }}
+      - name: Versions match
         id: version
         run: |
           version=$(jq -r .version apps/web/src-tauri/tauri.conf.json)
-          if [ "v$version" != "$TAG" ]; then
-            echo "::error::Tag $TAG does not match tauri.conf.json version $version"
+          cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/web/src-tauri/Cargo.toml | head -1)
+          web=$(jq -r .version apps/web/package.json)
+          if [ "$cargo" != "$version" ] || [ "$web" != "$version" ]; then
+            echo "::error::Versions differ: tauri.conf.json $version, Cargo.toml $cargo, apps/web/package.json $web"
+            exit 1
+          fi
+          if [ -n "$TAG" ] && [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match the app version $version"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: oven-sh/setup-bun@v2
+          if [ -n "$TAG" ]; then echo "release=true" >> "$GITHUB_OUTPUT"; else echo "release=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -57,72 +80,165 @@ jobs:
 
   build:
     needs: check
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Windows
+            id: windows
             os: windows-latest
             args: ""
+            bundles: apps/web/src-tauri/target/release/bundle
           - name: macOS
+            id: macos
             os: macos-latest
             args: --target universal-apple-darwin
+            bundles: apps/web/src-tauri/target/universal-apple-darwin/release/bundle
           - name: Linux
+            id: linux
             os: ubuntu-24.04
             args: ""
+            bundles: apps/web/src-tauri/target/release/bundle
     name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG || github.sha }}
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev librsvg2-dev patchelf
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/web/src-tauri -> target
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - uses: tauri-apps/tauri-action@v0
+
+      # One fixed self-signed certificate for every macOS build (see the
+      # action). Without it the job fails instead of shipping an ad-hoc build.
+      - name: macOS signing identity
+        if: runner.os == 'macOS'
+        uses: ./.github/actions/macos-signing
+        with:
+          certificate: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          password: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          expected-sha1: ${{ env.MACOS_CERTIFICATE_SHA1 }}
+
+      # Pinned to a commit (v0.6.2): this step holds the update signing key,
+      # so a moved tag must not change it. With an empty tagName (trial run)
+      # it only builds.
+      - name: Build the installers
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/web
           tauriScript: bun run tauri
-          args: ${{ matrix.args }}
+          # tauri.release.conf.json turns the signed update files on; a plain
+          # `bun run desktop:build` needs no signing key.
+          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
           tagName: ${{ env.TAG }}
           releaseName: Ground ${{ needs.check.outputs.version }}
+          releaseBody: Ground ${{ needs.check.outputs.version }}
+          # Stays a draft until the publish job: nobody is offered a release
+          # with a build missing.
           releaseDraft: true
-          releaseBody: |
-            Desktop app for Windows, macOS and Linux: opens any folder of Markdown files as a Ground workspace. Android app: pages saved on the phone.
+          includeUpdaterJson: true
+          # The plain "windows-x86_64" entry of latest.json points at the
+          # setup .exe, not the .msi.
+          updaterJsonPreferNsis: true
+          # The Finder script that lays out the DMG window can time out on a
+          # busy runner; one more try costs minutes, the Rust build is cached.
+          retryAttempts: 1
 
-            | System | File |
-            |---|---|
-            | Windows 10 and 11 | `Ground_${{ needs.check.outputs.version }}_x64-setup.exe` (or the `.msi`) |
-            | macOS 11 and later, Apple silicon and Intel | `Ground_${{ needs.check.outputs.version }}_universal.dmg` |
-            | Linux | `.AppImage`, `.deb` or `.rpm` |
-            | Android 7 and later, 64-bit phones and tablets | `Ground_${{ needs.check.outputs.version }}_android.apk` |
+      - name: Check the macOS signature
+        if: runner.os == 'macOS'
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+        run: bash .github/scripts/macos-signature-check.sh "$BUNDLES" "$APPLE_SIGNING_IDENTITY"
 
-            The desktop installers are not code-signed yet.
-            - **Windows:** if SmartScreen stops the installer, choose More info, then Run anyway.
-            - **macOS:** open the app once, then go to System Settings > Privacy & Security and choose Open Anyway.
-            - **Android:** open the APK on the phone and allow your browser or file app to install apps when asked. Pages are kept in the app's own storage. Not on Google Play.
+      # One .sha256 file (the hash only) per installer, next to it.
+      - name: Checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUNDLES: ${{ matrix.bundles }}
+        run: |
+          set -euo pipefail
+          # No mapfile: the macOS runners have Bash 3.2.
+          files=()
+          while IFS= read -r f; do files+=("$f"); done < <(find "$BUNDLES" -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \))
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No installers found in $BUNDLES"
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            if command -v sha256sum > /dev/null; then
+              sha256sum "$file" | cut -d' ' -f1 > "$file.sha256"
+            else
+              shasum -a 256 "$file" | cut -d' ' -f1 > "$file.sha256"
+            fi
+            echo "$(cat "$file.sha256")  $(basename "$file")"
+            if [ -n "$TAG" ]; then
+              gh release upload "$TAG" "$file.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+            fi
+          done
 
-            No iPhone app yet: it needs a paid Apple developer account.
+      - name: Keep the installers (trial run)
+        if: needs.check.outputs.release != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ground-${{ needs.check.outputs.version }}-${{ matrix.id }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ matrix.bundles }}/**/*.exe
+            ${{ matrix.bundles }}/**/*.msi
+            ${{ matrix.bundles }}/**/*.dmg
+            ${{ matrix.bundles }}/**/*.AppImage
+            ${{ matrix.bundles }}/**/*.deb
+            ${{ matrix.bundles }}/**/*.rpm
+            ${{ matrix.bundles }}/**/*.app.tar.gz
+            ${{ matrix.bundles }}/**/*.sig
+            ${{ matrix.bundles }}/**/*.sha256
 
-            **`ground` command and MCP server for AI agents:** the `ground-*` files, one per system. Setup: https://docs-ground.amajor.ai/docs/agents
+      # Fails when the DMG has no window layout; the screenshots (light and
+      # dark mode) are kept as an artifact.
+      - name: Check the DMG window
+        if: runner.os == 'macOS'
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+          OUT: ${{ runner.temp }}/dmg-window
+        run: bash .github/scripts/dmg-window-shots.sh "$BUNDLES"/dmg/*.dmg "$OUT"
+
+      - name: Keep the DMG window screenshots
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: dmg-window
+          retention-days: 30
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/dmg-window
+
+      - name: Remove the signing keychain
+        if: always() && runner.os == 'macOS'
+        run: |
+          if [ -n "${GROUND_SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$GROUND_SIGNING_KEYCHAIN" || true
+          fi
 
   cli:
-    needs: build
+    needs: [check, build]
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -135,14 +251,14 @@ jobs:
     name: CLI (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.TAG }}
-      - uses: oven-sh/setup-bun@v2
+          ref: ${{ env.TAG || github.sha }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: Build and attach the ground binaries
+      - name: Build the ground binaries
         working-directory: apps/cli
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -155,7 +271,17 @@ jobs:
             if [ "$RUNNER_OS" = macOS ]; then codesign --force --sign - "$out"; fi
           done
           ls -l dist
-          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          if [ -n "$TAG" ]; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+      - name: Keep the binaries (trial run)
+        if: needs.check.outputs.release != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ground-cli-${{ matrix.os }}
+          retention-days: 7
+          if-no-files-found: error
+          path: apps/cli/dist/*
 
   android:
     needs: check
@@ -163,20 +289,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.TAG }}
-      - uses: actions/setup-java@v5
+          ref: ${{ env.TAG || github.sha }}
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/web/src-tauri -> target
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -206,24 +332,67 @@ jobs:
           mkdir -p dist
           cp "$apk" "dist/Ground_${{ needs.check.outputs.version }}_android.apk"
           rm -f apps/web/src-tauri/gen/android/keystore.properties "$RUNNER_TEMP/ground-release.jks"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: android
           path: dist/*.apk
           if-no-files-found: error
 
   publish:
-    needs: [cli, android]
+    needs: [check, build, cli, android]
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           name: android
           path: dist
-      - name: Attach the APK and publish the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Attach the APK
+        run: gh release upload "$TAG" dist/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+      # The release goes public only with every installer and a complete
+      # update feed: latest.json must list this version for Windows, both Mac
+      # chips and Linux, each with a signature and a link into this release.
+      - name: Check the files and the update feed
         run: |
-          gh release upload "$TAG" dist/*.apk --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          set -euo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort > assets.txt
+          cat assets.txt
+          missing=0
+          for name in \
+            "Ground_${VERSION}_x64-setup.exe" "Ground_${VERSION}_x64_en-US.msi" \
+            "Ground_${VERSION}_universal.dmg" "Ground_${VERSION}_amd64.AppImage" \
+            "Ground_${VERSION}_amd64.deb" "Ground-${VERSION}-1.x86_64.rpm" \
+            "Ground_${VERSION}_android.apk" latest.json \
+            ground-linux-x64 ground-linux-arm64 ground-windows-x64.exe ground-macos-arm64 ground-macos-x64; do
+            if ! grep -qxF "$name" assets.txt; then
+              echo "::error::The release has no $name"
+              missing=1
+            fi
+          done
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir feed
+          if [ "$(jq -r .version feed/latest.json)" != "$VERSION" ]; then
+            echo "::error::latest.json is for version $(jq -r .version feed/latest.json), not $VERSION"
+            missing=1
+          fi
+          for platform in windows-x86_64 darwin-aarch64 darwin-x86_64 linux-x86_64; do
+            ok=$(jq -r --arg p "$platform" --arg base "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/" \
+              '(.platforms[$p] // {}) as $e | (($e.signature // "") != "" and (($e.url // "") | startswith($base)))' feed/latest.json)
+            if [ "$ok" != "true" ]; then
+              echo "::error::latest.json has no signed $platform update from this release"
+              missing=1
+            fi
+          done
+          jq '.platforms | map_values(.url)' feed/latest.json
+          exit "$missing"
+      - name: Publish the release
+        run: |
+          bash .github/scripts/release-notes.sh "$GITHUB_REPOSITORY" "$TAG" > notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md --draft=false --latest
