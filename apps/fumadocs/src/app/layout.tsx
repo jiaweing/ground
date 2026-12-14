@@ -40,6 +40,16 @@ export const viewport: Viewport = {
 export default function Layout({ children }: LayoutProps<"/">) {
 	return (
 		<html className={geist.className} lang="en" suppressHydrationWarning>
+			<head>
+				{/* Page views go to our own Plausible (data.amajor.ai): no cookies, live site only. */}
+				{process.env.NODE_ENV === "production" && (
+					<script
+						data-domain="docs-ground.amajor.ai"
+						defer
+						src="https://data.amajor.ai/js/script.outbound-links.js"
+					/>
+				)}
+			</head>
 			<body className="flex min-h-screen flex-col">
 				{/* The site is static files, so search loads a prebuilt index. */}
 				<RootProvider search={{ options: { type: "static" } }}>
