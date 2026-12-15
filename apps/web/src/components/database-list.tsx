@@ -45,7 +45,8 @@ export function DatabaseList({
 							<span className="flex min-w-0 shrink items-center justify-end gap-3 text-[13px] text-muted-foreground max-md:hidden">
 								{properties.map((property) => {
 									const value = rowValue(row, property);
-									return isEmptyValue(value) || property.type === "url" ? null : (
+									return isEmptyValue(value) ||
+										property.type === "url" ? null : (
 										<span className="flex min-w-0 max-w-48" key={property.id}>
 											<PropertyValueView property={property} value={value} />
 										</span>

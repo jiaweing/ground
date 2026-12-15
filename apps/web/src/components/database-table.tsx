@@ -251,9 +251,7 @@ export function DatabaseTable({
 	};
 
 	// Read once: the grid takes its first state when it is made.
-	const [initialState] = useState(() =>
-		initialGrid(schema, view, storageKey)
-	);
+	const [initialState] = useState(() => initialGrid(schema, view, storageKey));
 
 	const { table, ...gridProps } = useDataGrid<GridRow>({
 		columns,

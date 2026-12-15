@@ -2,11 +2,7 @@
 
 import type { JsonValue, NoteMeta } from "@ground/core/files/front-matter";
 import type { PageValue } from "@ground/core/model/content";
-import {
-	type View,
-	viewsOf,
-	viewToFrontMatter,
-} from "@ground/core/model/view";
+import { type View, viewsOf, viewToFrontMatter } from "@ground/core/model/view";
 import type { DictationHandle } from "@ground/editor/lib/dictation";
 import {
 	type AddedFile,
@@ -465,10 +461,10 @@ export function PageView({
 				database && typeof database === "object" && !Array.isArray(database)
 					? database
 					: {};
-			const views = JSON.parse(
+			const saved = JSON.parse(
 				JSON.stringify(next.map(viewToFrontMatter))
 			) as JsonValue;
-			return { ...before, database: { ...kept, views } };
+			return { ...before, database: { ...kept, views: saved } };
 		};
 		if (pageRef.current?.path === forPath) {
 			changeMeta(edit);

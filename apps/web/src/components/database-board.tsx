@@ -125,7 +125,7 @@ function Card({
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					aria-label={`More for ${row.title}`}
-					className="absolute top-1.5 right-1.5 z-1 flex size-6 items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-opacity hover:bg-muted focus-visible:bg-muted focus-visible:opacity-100 group-hover/card:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+					className="absolute top-1.5 right-1.5 z-1 flex size-6 items-center justify-center rounded-lg text-muted-foreground opacity-0 pointer-coarse:opacity-100 transition-opacity hover:bg-muted focus-visible:bg-muted focus-visible:opacity-100 group-hover/card:opacity-100 data-popup-open:opacity-100"
 				>
 					<MoreHorizontal className="size-4" />
 				</DropdownMenuTrigger>
@@ -210,7 +210,7 @@ export function DatabaseBoard({
 		}
 	};
 	return (
-		<div className="-mx-5 md:-mx-24 mb-6 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 pb-2 md:snap-none md:px-24">
+		<div className="-mx-5 mb-6 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 pb-2 md:-mx-24 md:snap-none md:px-24">
 			{columns.map((column) => {
 				const key = column.name ?? "\u0000none";
 				return (

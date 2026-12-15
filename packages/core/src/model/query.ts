@@ -154,7 +154,10 @@ const compareBySorts = <T>(
 		if (!property) {
 			continue;
 		}
-		const result = compareValues(readValue(a, property), readValue(b, property));
+		const result = compareValues(
+			readValue(a, property),
+			readValue(b, property)
+		);
 		if (result !== 0) {
 			return sort.direction === "asc" ? result : -result;
 		}

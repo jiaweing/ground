@@ -222,7 +222,9 @@ function ValueInput({
 			className="h-8"
 			onChange={(event) => {
 				const text = event.target.value;
-				onChange(property.type === "number" && text !== "" ? Number(text) : text);
+				onChange(
+					property.type === "number" && text !== "" ? Number(text) : text
+				);
 			}}
 			placeholder="Value"
 			type={inputType}
@@ -485,9 +487,7 @@ export function SortMenu({
 					<div className="flex items-center gap-1.5" key={sort.property}>
 						<PropertySelect
 							label="Property"
-							onChange={(next) =>
-								change(index, { ...sort, property: next.id })
-							}
+							onChange={(next) => change(index, { ...sort, property: next.id })}
 							properties={schema.properties.filter(
 								(property) =>
 									property.id === sort.property ||
@@ -572,7 +572,10 @@ export function RuleChips({
 		chips.push({
 			key: "nested",
 			open: onOpenFilter,
-			text: nested.length === 1 ? "1 group of rules" : `${nested.length} groups of rules`,
+			text:
+				nested.length === 1
+					? "1 group of rules"
+					: `${nested.length} groups of rules`,
 		});
 	}
 	for (const sort of view.sorts) {

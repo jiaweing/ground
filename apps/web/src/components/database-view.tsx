@@ -292,7 +292,9 @@ function ViewMenu({
 						</DropdownMenuRadioGroup>
 					</DropdownMenuSubContent>
 				</DropdownMenuSub>
-				<DropdownMenuItem onClick={onDuplicate}>Duplicate view</DropdownMenuItem>
+				<DropdownMenuItem onClick={onDuplicate}>
+					Duplicate view
+				</DropdownMenuItem>
 				{views.length > 1 ? (
 					<>
 						<DropdownMenuSeparator />
@@ -388,7 +390,8 @@ export function DatabaseView({
 		timer.current = setTimeout(flush, SAVE_DELAY);
 	};
 
-	const view = views.find((item) => item.id === activeId) ?? views[0] ?? DEFAULT_VIEW;
+	const view =
+		views.find((item) => item.id === activeId) ?? views[0] ?? DEFAULT_VIEW;
 
 	const pick = (id: string) => {
 		setActiveId(id);
@@ -428,7 +431,11 @@ export function DatabaseView({
 	};
 
 	const duplicate = () => {
-		const copy = { ...view, id: newId(), name: freshName(views, `${view.name} copy`) };
+		const copy = {
+			...view,
+			id: newId(),
+			name: freshName(views, `${view.name} copy`),
+		};
 		const at = views.findIndex((item) => item.id === view.id);
 		saveViews([...views.slice(0, at + 1), copy, ...views.slice(at + 1)]);
 		pick(copy.id);
@@ -460,7 +467,9 @@ export function DatabaseView({
 
 	const trash = useCallback(
 		async (paths: string[]) => {
-			setRows((list) => list?.filter((row) => !paths.includes(row.path)) ?? null);
+			setRows(
+				(list) => list?.filter((row) => !paths.includes(row.path)) ?? null
+			);
 			try {
 				for (const rowPath of paths) {
 					// biome-ignore lint/performance/noAwaitInLoops: each move reads the trash folder the one before wrote
@@ -532,7 +541,12 @@ export function DatabaseView({
 	const create = useCallback(
 		async (values: Props): Promise<DatabaseRow> => {
 			// Rows are listed by their folder, not linked from the database note's text.
-			const made = await createPage(workspace, { kind: "page", path }, undefined, false);
+			const made = await createPage(
+				workspace,
+				{ kind: "page", path },
+				undefined,
+				false
+			);
 			if (Object.keys(values).length > 0) {
 				await setRowValues(workspace, made.path, values);
 			}
@@ -648,7 +662,9 @@ export function DatabaseView({
 			{groupBy && !table ? (
 				<DatabaseBoard
 					groupBy={groupBy}
-					onCreate={(value) => newRow(value === null ? {} : { [groupBy.name]: value })}
+					onCreate={(value) =>
+						newRow(value === null ? {} : { [groupBy.name]: value })
+					}
 					onMove={(rowPath, value) =>
 						edit([{ path: rowPath, values: { [groupBy.name]: value } }])
 					}
