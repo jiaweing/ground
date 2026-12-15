@@ -15,8 +15,8 @@ export function getMDXComponents(components?: MDXComponents) {
 	return {
 		...defaultMdxComponents,
 		AppDownloads,
-		CliDownloads,
 		a: DocsLink,
+		CliDownloads,
 		...components,
 	} satisfies MDXComponents;
 }
