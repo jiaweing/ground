@@ -216,7 +216,553 @@ async function openSettingsSection(
 	await page.waitForTimeout(300);
 }
 
+/**
+ * A database the way an opened folder brings it (docs/format.md, Databases):
+ * Ground's own public issues as rows, with the tracker's kind of views.
+ */
+const DB_TITLE = "Ground issues";
+
+interface Issue {
+	area: string[];
+	number: number;
+	opened: string;
+	priority: string | null;
+	state: "Open" | "In progress" | "Done";
+	title: string;
+	type: string;
+}
+
+const ISSUES: Issue[] = [
+	{
+		area: ["Database"],
+		number: 1,
+		opened: "2026-12-14",
+		priority: "High",
+		state: "In progress",
+		title: "Ship databases (milestone M2) so the tracker opens in Ground",
+		type: "Feature",
+	},
+	{
+		area: ["Infra"],
+		number: 2,
+		opened: "2026-12-14",
+		priority: "High",
+		state: "Open",
+		title: "Move Ground to Azure",
+		type: "Chore",
+	},
+	{
+		area: ["Desktop", "Installer"],
+		number: 3,
+		opened: "2026-12-14",
+		priority: "High",
+		state: "In progress",
+		title: "Installers and auto updates with Restart to update",
+		type: "Feature",
+	},
+	{
+		area: ["Docs"],
+		number: 4,
+		opened: "2026-12-14",
+		priority: "High",
+		state: "In progress",
+		title: "README with banner and up-to-date docs",
+		type: "Docs",
+	},
+	{
+		area: ["Desktop"],
+		number: 5,
+		opened: "2026-12-14",
+		priority: "High",
+		state: "In progress",
+		title: "Flow audit for Ground",
+		type: "Test",
+	},
+	{
+		area: ["CI"],
+		number: 6,
+		opened: "2026-12-14",
+		priority: "High",
+		state: "In progress",
+		title: "Land unmerged branches (ground)",
+		type: "Chore",
+	},
+	{
+		area: ["Database"],
+		number: 7,
+		opened: "2026-12-15",
+		priority: "High",
+		state: "In progress",
+		title:
+			"Notion-style database views (board, list, gallery, calendar, timeline, map)",
+		type: "Feature",
+	},
+	{
+		area: ["Editor"],
+		number: 8,
+		opened: "2026-12-15",
+		priority: "Medium",
+		state: "Open",
+		title: "Unsplash covers for page banners",
+		type: "Feature",
+	},
+	{
+		area: ["Desktop"],
+		number: 10,
+		opened: "2026-12-15",
+		priority: "Medium",
+		state: "In progress",
+		title:
+			"Issue tracing for Ground: error ids, error reports and desktop crash logs",
+		type: "Feature",
+	},
+	{
+		area: ["Docs"],
+		number: 11,
+		opened: "2026-12-15",
+		priority: "Medium",
+		state: "Done",
+		title: "beUI download button on Ground's downloads",
+		type: "Feature",
+	},
+	{
+		area: ["Editor"],
+		number: 12,
+		opened: "2026-12-15",
+		priority: "Medium",
+		state: "Done",
+		title: "State survives Back, Forward and reload; search opens on phones",
+		type: "Bug",
+	},
+	{
+		area: ["Desktop", "Installer"],
+		number: 13,
+		opened: "2026-12-15",
+		priority: "Critical",
+		state: "Done",
+		title: 'Windows installer 0.2.2 fails: NSIS "Error launching installer"',
+		type: "Bug",
+	},
+	{
+		area: ["Desktop", "Installer"],
+		number: 14,
+		opened: "2026-12-15",
+		priority: "High",
+		state: "Done",
+		title: "ground-windows-x64.exe shows Bun's icon and name instead of Ground's",
+		type: "Bug",
+	},
+	{
+		area: ["Installer"],
+		number: 17,
+		opened: "2026-12-15",
+		priority: "Low",
+		state: "Open",
+		title: "Windows setup window lingers over the app after Finish",
+		type: "Bug",
+	},
+];
+
+const options = (names: [string, string][]) =>
+	names.map(([name, color]) => ({
+		color,
+		id: name.toLowerCase().replace(/\W+/g, "-"),
+		name,
+	}));
+
+const DB_SCHEMA = {
+	properties: [
+		{ id: "title", name: "Item", type: "title" },
+		{
+			id: "state",
+			name: "State",
+			options: [
+				{ color: "gray", group: "todo", id: "open", name: "Open" },
+				{
+					color: "blue",
+					group: "in-progress",
+					id: "in-progress",
+					name: "In progress",
+				},
+				{ color: "green", group: "done", id: "done", name: "Done" },
+			],
+			type: "status",
+		},
+		{
+			id: "priority",
+			name: "Priority",
+			options: options([
+				["Critical", "red"],
+				["High", "orange"],
+				["Medium", "yellow"],
+				["Low", "gray"],
+			]),
+			type: "select",
+		},
+		{
+			id: "type",
+			name: "Type",
+			options: options([
+				["Bug", "red"],
+				["Feature", "blue"],
+				["Chore", "gray"],
+				["Docs", "purple"],
+				["Test", "green"],
+			]),
+			type: "select",
+		},
+		{
+			id: "area",
+			name: "Area",
+			options: options([
+				["Database", "brand"],
+				["Desktop", "blue"],
+				["Installer", "orange"],
+				["Docs", "purple"],
+				["Editor", "pink"],
+				["Infra", "gray"],
+				["CI", "green"],
+			]),
+			type: "multi-select",
+		},
+		{ id: "opened", name: "Opened", type: "date" },
+		{ id: "number", name: "Number", type: "number" },
+		{ id: "issue", name: "Issue", type: "url" },
+	],
+	views: [
+		{
+			filter: {
+				conditions: [
+					{ operator: "not-equals", property: "state", value: "Done" },
+				],
+				op: "and",
+			},
+			id: "open",
+			name: "Open",
+			sorts: [{ direction: "desc", property: "number" }],
+			type: "table",
+		},
+		{ groupBy: "state", id: "board", name: "Board", type: "board" },
+		{ id: "list", name: "List", type: "list" },
+		{ id: "all", name: "All", type: "table" },
+	],
+};
+
+/** A title as a file name (docs/format.md, Titles and file names). */
+const fileStem = (title: string): string =>
+	title
+		.replace(/[\\/:*?"<>|#^[\]]/g, " ")
+		.replace(/\s+/g, " ")
+		.replace(/^[\s.]+|[\s.]+$/g, "");
+
+const issueNote = (issue: Issue): [string, string] => {
+	const stem = fileStem(issue.title);
+	const values: Record<string, unknown> = {
+		Area: issue.area,
+		Issue: `https://github.com/jiaweing/ground/issues/${issue.number}`,
+		Number: issue.number,
+		Opened: issue.opened,
+		Priority: issue.priority,
+		State: issue.state,
+		Type: issue.type,
+		...(stem === issue.title ? {} : { title: issue.title }),
+	};
+	const yaml = Object.entries(values)
+		.filter(([, value]) => value !== null)
+		.map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
+		.join("\n");
+	return [`${DB_TITLE}/${stem}.md`, `---\n${yaml}\n---\n`];
+};
+
+const DB_FILES: [string, string][] = [
+	[
+		`${DB_TITLE}.md`,
+		`---\nid: groundissues\ndatabase: ${JSON.stringify(DB_SCHEMA)}\n---\nThe public issues of Ground on GitHub.\n`,
+	],
+	...ISSUES.map(issueNote),
+];
+
+/** The database URL, on one of its views. */
+const dbUrl = (view: string): string =>
+	`/?page=${encodeURIComponent(`${DB_TITLE}.md`)}&view=${view}`;
+
+/** The database part of the open page. */
+const dbArea = (page: Page) => page.locator("main article");
+
+/**
+ * Write the database into the browser workspace (the origin private file
+ * system, `Ground/`), the way an opened folder holds it, and open one view.
+ */
+async function openDatabase(page: Page, view: string): Promise<void> {
+	await guideOpen(page);
+	await page.evaluate(async (files) => {
+		const origin = await navigator.storage.getDirectory();
+		const root = await origin.getDirectoryHandle("Ground", { create: true });
+		for (const [path, text] of files) {
+			const parts = path.split("/");
+			const name = parts.pop() as string;
+			let dir = root;
+			for (const part of parts) {
+				// biome-ignore lint/performance/noAwaitInLoops: each folder holds the next
+				dir = await dir.getDirectoryHandle(part, { create: true });
+			}
+			const file = await dir.getFileHandle(name, { create: true });
+			const writable = await file.createWritable();
+			await writable.write(text);
+			await writable.close();
+		}
+	}, DB_FILES);
+	await page.goto(new URL(dbUrl(view), page.url()).href);
+	await dbArea(page).getByRole("button", { name: "Add a view" }).waitFor();
+	await page.mouse.move(2, 600);
+}
+
+/** The view tab marked as the open one. */
+const activeView = (page: Page): Promise<string[]> =>
+	dbArea(page)
+		.locator('button[aria-current="page"]')
+		.allTextContents()
+		.then((names) => names.map((name) => name.trim()));
+
+async function expectView(page: Page, name: string): Promise<void> {
+	await page.waitForTimeout(300);
+	const active = await activeView(page);
+	if (!active.includes(name)) {
+		throw new Error(`Expected the ${name} view, found ${active.join(", ")}`);
+	}
+	const inUrl = new URL(page.url()).searchParams.get("view");
+	if (inUrl !== name.toLowerCase()) {
+		throw new Error(`Expected ?view=${name.toLowerCase()}, found ${inUrl}`);
+	}
+}
+
+/** A view tab by its name. */
+const viewTab = (page: Page, name: string) =>
+	dbArea(page)
+		.locator("div.overflow-x-auto > button[type=button]")
+		.filter({ hasText: new RegExp(`^${name}$`) });
+
+const chip = (page: Page, text: string) =>
+	dbArea(page).getByRole("button", { exact: true, name: text });
+
+async function expectChips(page: Page, texts: string[]): Promise<void> {
+	await page.waitForTimeout(200);
+	const shown = await dbArea(page)
+		.locator("div.pb-2 > button.rounded-full")
+		.allTextContents();
+	const missing = texts.filter((text) => !shown.includes(text));
+	const extra = shown.filter((text) => !texts.includes(text));
+	if (missing.length > 0 || extra.length > 0) {
+		throw new Error(
+			`Rule chips: expected [${texts.join(", ")}], found [${shown.join(", ")}]`
+		);
+	}
+}
+
+/**
+ * On phones every popover and menu opens as a bottom drawer: at most half the
+ * screen high, on the bottom edge, its content scrolling inside.
+ */
+async function expectDrawer(page: Page, variant: Variant): Promise<void> {
+	if (!variant.mobile) {
+		return;
+	}
+	await page.waitForTimeout(400);
+	const found = await page.evaluate(() => {
+		const panels = [
+			...document.querySelectorAll<HTMLElement>('[data-phone-drawer~="panel"]'),
+		].filter((panel) => panel.getClientRects().length > 0);
+		return panels.map((panel) => {
+			const rect = panel.getBoundingClientRect();
+			return {
+				bottom: rect.bottom,
+				height: rect.height,
+				left: rect.left,
+				overflow: getComputedStyle(panel).overflowY,
+				right: rect.right,
+				screen: window.innerHeight,
+				width: window.innerWidth,
+			};
+		});
+	});
+	const panel = found.at(-1);
+	if (!panel) {
+		throw new Error("No drawer is open");
+	}
+	const problems = [
+		panel.height > panel.screen / 2 + 1 &&
+			`${Math.round(panel.height)}px high on a ${panel.screen}px screen`,
+		panel.screen - panel.bottom > 24 &&
+			`${Math.round(panel.screen - panel.bottom)}px above the bottom edge`,
+		(panel.left > 16 || panel.width - panel.right > 16) &&
+			"not the width of the screen",
+		!["auto", "scroll"].includes(panel.overflow) &&
+			`overflow-y is ${panel.overflow}`,
+	].filter(Boolean);
+	if (problems.length > 0) {
+		throw new Error(`The drawer is wrong: ${problems.join(", ")}`);
+	}
+}
+
+/** The row titles in the order the open view shows them. */
+const rowOrder = (page: Page, titles: string[]): Promise<number[]> =>
+	Promise.all(
+		titles.map(async (title) => {
+			const box = await dbArea(page)
+				.getByText(title, { exact: true })
+				.first()
+				.boundingBox();
+			if (!box) {
+				throw new Error(`The row "${title}" is not shown`);
+			}
+			return box.y;
+		})
+	);
+
+const DATABASE_SCENES: Scene[] = [
+	{
+		act: (page) => openDatabase(page, "all"),
+		fresh: true,
+		name: "db-table",
+	},
+	{
+		act: async (page) => {
+			await openDatabase(page, "board");
+			await dbArea(page).getByText("In progress", { exact: true }).first().waitFor();
+		},
+		fresh: true,
+		name: "db-board",
+	},
+	{
+		act: async (page) => {
+			await openDatabase(page, "list");
+			await dbArea(page).getByText("14 rows").waitFor();
+		},
+		fresh: true,
+		name: "db-list",
+	},
+	{
+		// A filter made in the popover is written to the note and is still
+		// there after a reload.
+		act: async (page, { variant }) => {
+			await openDatabase(page, "all");
+			await dbArea(page).getByRole("button", { name: "Filter" }).click();
+			await expectDrawer(page, variant);
+			await page.getByRole("button", { name: "Add filter" }).click();
+			await page.getByRole("textbox", { name: "Value" }).fill("Windows");
+			await chip(page, "Item contains Windows").waitFor();
+			await page.keyboard.press("Escape");
+			await page.waitForTimeout(800);
+			await page.reload();
+			await chip(page, "Item contains Windows").waitFor();
+			await expectView(page, "All");
+			await expectChips(page, ["Item contains Windows"]);
+			const left = await dbArea(page)
+				.getByText("Move Ground to Azure", { exact: true })
+				.count();
+			if (left > 0) {
+				throw new Error("The filter let a row through after the reload");
+			}
+			await dbArea(page)
+				.getByText("Windows setup window lingers over the app after Finish", {
+					exact: true,
+				})
+				.first()
+				.waitFor();
+			await chip(page, "Item contains Windows").click();
+			await page.getByRole("button", { name: "Add filter" }).waitFor();
+			await expectDrawer(page, variant);
+		},
+		fresh: true,
+		name: "db-filter",
+	},
+	{
+		// A sort made in the popover orders the rows and survives a reload.
+		act: async (page, { variant }) => {
+			await openDatabase(page, "all");
+			await dbArea(page).getByRole("button", { name: "Sort" }).click();
+			await page.getByRole("button", { name: "Add sort" }).click();
+			await page.getByRole("combobox", { name: "Direction" }).click();
+			await expectDrawer(page, variant);
+			await page.getByRole("option", { name: "Descending" }).click();
+			await chip(page, "Item descending").waitFor();
+			await page.keyboard.press("Escape");
+			await page.waitForTimeout(800);
+			await page.reload();
+			await chip(page, "Item descending").waitFor();
+			await expectChips(page, ["Item descending"]);
+			const [first, second] = await rowOrder(page, [
+				"Windows setup window lingers over the app after Finish",
+				"Unsplash covers for page banners",
+			]);
+			if (!(first !== undefined && second !== undefined && first < second)) {
+				throw new Error("The rows are not in descending order after a reload");
+			}
+			await chip(page, "Item descending").click();
+			await page.getByRole("button", { name: "Add sort" }).waitFor();
+			await expectDrawer(page, variant);
+		},
+		fresh: true,
+		name: "db-sort",
+	},
+	{
+		// Back and Forward walk the views picked, each with its own rules, and
+		// come back to the right view after opening a row.
+		act: async (page) => {
+			await openDatabase(page, "all");
+			await expectChips(page, []);
+			await viewTab(page, "Board").click();
+			await expectView(page, "Board");
+			await viewTab(page, "Open").click();
+			await expectView(page, "Open");
+			await expectChips(page, ["State is not Done", "Number descending"]);
+			await page.goBack();
+			await expectView(page, "Board");
+			await page.goBack();
+			await expectView(page, "All");
+			await expectChips(page, []);
+			await page.goForward();
+			await page.goForward();
+			await expectView(page, "Open");
+			await expectChips(page, ["State is not Done", "Number descending"]);
+			await viewTab(page, "List").click();
+			await expectView(page, "List");
+			await dbArea(page)
+				.getByRole("button", { name: "Move Ground to Azure" })
+				.click();
+			await page
+				.locator("header")
+				.getByText("Move Ground to Azure")
+				.first()
+				.waitFor();
+			if (new URL(page.url()).searchParams.has("view")) {
+				throw new Error("A row page kept the database's view in its address");
+			}
+			await page.goBack();
+			await dbArea(page).getByText("14 rows").waitFor();
+			await expectView(page, "List");
+			await page.goBack();
+			await expectView(page, "Open");
+			await expectChips(page, ["State is not Done", "Number descending"]);
+			await page.mouse.move(2, 600);
+		},
+		fresh: true,
+		name: "db-history",
+	},
+	{
+		act: async (page, { variant }) => {
+			await openDatabase(page, "board");
+			await dbArea(page).getByRole("button", { name: "View options" }).click();
+			await page.getByRole("menuitem", { name: "Duplicate view" }).waitFor();
+			await expectDrawer(page, variant);
+		},
+		fresh: true,
+		name: "db-view-menu",
+	},
+];
+
 export const SCENES: Scene[] = [
+	...DATABASE_SCENES,
 	{
 		act: (page) => guideOpen(page),
 		fresh: true,
