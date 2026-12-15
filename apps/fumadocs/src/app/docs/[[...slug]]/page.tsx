@@ -10,7 +10,7 @@ import { createRelativeLink } from "fumadocs-ui/mdx";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { getMDXComponents } from "@/components/mdx";
+import { DocsLink, getMDXComponents } from "@/components/mdx";
 import { getPageImageUrl } from "@/lib/shared";
 import { source } from "@/lib/source";
 
@@ -38,7 +38,7 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
 				<MDX
 					components={getMDXComponents({
 						// this allows you to link to other pages with relative file paths
-						a: createRelativeLink(source, page),
+						a: createRelativeLink(source, page, DocsLink),
 					})}
 				/>
 			</DocsBody>

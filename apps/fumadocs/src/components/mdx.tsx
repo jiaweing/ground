@@ -5,7 +5,7 @@ import { AppDownloads, CliDownloads } from "@/components/downloads";
 import { isOwnSite } from "@/lib/shared";
 
 /** Links to our own sites (the app) open in the same tab, not a new one. */
-function DocsLink({ external, ...props }: LinkProps) {
+export function DocsLink({ external, ...props }: LinkProps) {
 	return (
 		<Link {...props} external={isOwnSite(props.href) ? false : external} />
 	);
