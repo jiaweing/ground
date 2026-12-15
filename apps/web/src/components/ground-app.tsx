@@ -130,6 +130,10 @@ const pageInUrl = (): string | null =>
 
 const urlForPage = (path: string): string => {
 	const url = new URL(window.location.href);
+	if (url.searchParams.get(PAGE_PARAM) !== path) {
+		// A database's open view belongs to that page only.
+		url.searchParams.delete("view");
+	}
 	url.searchParams.set(PAGE_PARAM, path);
 	return url.toString();
 };

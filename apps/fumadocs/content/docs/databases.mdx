@@ -1,0 +1,38 @@
+---
+title: Databases
+description: Show a folder of notes as a table, a board or a list, with filters and sorts saved in the note.
+---
+
+A database is a note whose child notes are its rows. `Reading list.md` holds the columns and views, and every note in `Reading list/` is one row, with its values in its front matter. The [file format](/docs/format#databases) page has the details.
+
+Open the database note to see its rows. The bar above them lists the saved views; pick one to switch.
+
+## Views
+
+| View | Shows |
+|---|---|
+| Table | One row per note, one column per property. Click a cell to change its value. **Add row** makes a new note. |
+| Board | A column for each option of a select or status property, with a card per row. Drag a card to another column, or use **Move to** in its menu. **New** at the bottom of a column makes a row with that value. |
+| List | The row titles only. Click one to open it. **New** makes a row. |
+
+- **Add a view:** the **+** at the end of the view bar. Pick Table, Board or List. A board needs a select or status property to group by.
+- **View options:** the **...** button. **Show as** turns the view into another type, **Group by** picks the board's columns, **Duplicate view** copies it with its rules, and **Delete view** removes it (a database keeps at least one view).
+- Open a row from its menu, or move it to the trash there.
+
+## Filters and sorts
+
+**Filter** and **Sort** in the toolbar open a panel with one line per rule.
+
+- **Filter:** pick a property, how to compare (for example *is*, *is not*, *contains*, *is before*, *is empty*) and a value. With two or more rules, choose whether rows must match all of them or any.
+- **Sort:** pick a property and Ascending or Descending. The first sort counts most.
+
+Rules show as chips under the view bar. Click a chip to change it. They belong to the view and are saved in the database note, so they are still there after a reload and for anyone who opens the same folder.
+
+## Back, Forward and links
+
+The open view is part of the page address (`?view=`), so Back and Forward step through the views you picked, and a link to a database can open a given view.
+
+## On phones
+
+The view bar scrolls sideways and keeps the open view in sight. Filter, Sort and the view menus open as a drawer from the bottom of the screen, at most half its height, and scroll inside.
+

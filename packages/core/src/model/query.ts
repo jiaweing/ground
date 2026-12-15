@@ -87,16 +87,20 @@ const textMatch = (
 	}
 };
 
-const evaluateCondition = (
+/** Reads a property's value from a row of any shape. */
+export type ValueOf<T> = (row: T, property: PropertyDef) => PropertyValue;
+
+const evaluateCondition = <T>(
 	condition: FilterCondition,
-	row: DatabaseRow,
-	properties: Map<string, PropertyDef>
+	row: T,
+	properties: Map<string, PropertyDef>,
+	readValue: ValueOf<T>
 ): boolean => {
 	const property = properties.get(condition.property);
 	if (!property) {
 		return true;
 	}
-	const actual = rowValue(row, property);
+	const actual = readValue(row, property);
 	const expected = condition.value ?? null;
 	switch (condition.operator) {
 		case "is-empty":
@@ -124,40 +128,63 @@ const evaluateCondition = (
 	}
 };
 
-const evaluateGroup = (
+const evaluateGroup = <T>(
 	group: FilterGroup,
-	row: DatabaseRow,
-	properties: Map<string, PropertyDef>
+	row: T,
+	properties: Map<string, PropertyDef>,
+	readValue: ValueOf<T>
 ): boolean => {
 	const results = group.conditions.map((node) =>
 		isFilterGroup(node)
-			? evaluateGroup(node, row, properties)
-			: evaluateCondition(node, row, properties)
+			? evaluateGroup(node, row, properties, readValue)
+			: evaluateCondition(node, row, properties, readValue)
 	);
 	return group.op === "and" ? results.every(Boolean) : results.some(Boolean);
 };
 
-const sortRows = (
-	rows: DatabaseRow[],
+const compareBySorts = <T>(
+	a: T,
+	b: T,
 	sorts: Sort[],
-	properties: Map<string, PropertyDef>
-): DatabaseRow[] =>
-	rows.sort((a, b) => {
-		for (const sort of sorts) {
-			const property = properties.get(sort.property);
-			if (!property) {
-				continue;
-			}
-			const result = compareValues(
-				rowValue(a, property),
-				rowValue(b, property)
-			);
-			if (result !== 0) {
-				return sort.direction === "asc" ? result : -result;
-			}
+	properties: Map<string, PropertyDef>,
+	readValue: ValueOf<T>
+): number => {
+	for (const sort of sorts) {
+		const property = properties.get(sort.property);
+		if (!property) {
+			continue;
 		}
-		return compareSiblings(a.page, b.page);
-	});
+		const result = compareValues(
+			readValue(a, property),
+			readValue(b, property)
+		);
+		if (result !== 0) {
+			return sort.direction === "asc" ? result : -result;
+		}
+	}
+	return 0;
+};
+
+/**
+ * Rows of any shape through a view: those that pass its filter, sorted by its
+ * sorts. Rows that tie keep the order they came in.
+ */
+export const applyView = <T>(
+	rows: T[],
+	schema: DatabaseSchema,
+	view: Pick<View, "filter" | "sorts"> | null,
+	readValue: ValueOf<T>
+): T[] => {
+	const properties = new Map(schema.properties.map((p) => [p.id, p]));
+	const filter = view?.filter ?? null;
+	const kept = filter
+		? rows.filter((row) => evaluateGroup(filter, row, properties, readValue))
+		: [...rows];
+	const sorts = view?.sorts ?? [];
+	return sorts.length > 0
+		? kept.sort((a, b) => compareBySorts(a, b, sorts, properties, readValue))
+		: kept;
+};
 
 /** Rows of a view: filtered, then sorted by the view's sorts, then manual order. */
 export const queryRows = (
@@ -165,11 +192,8 @@ export const queryRows = (
 	schema: DatabaseSchema,
 	view: Pick<View, "filter" | "sorts"> | null
 ): DatabaseRow[] => {
-	const properties = new Map(schema.properties.map((p) => [p.id, p]));
-	const live = rows.filter((row) => row.page.trashedAt === null);
-	const filter = view?.filter ?? null;
-	const filtered = filter
-		? live.filter((row) => evaluateGroup(filter, row, properties))
-		: live;
-	return sortRows(filtered, view?.sorts ?? [], properties);
+	const live = rows
+		.filter((row) => row.page.trashedAt === null)
+		.sort((a, b) => compareSiblings(a.page, b.page));
+	return applyView(live, schema, view, rowValue);
 };

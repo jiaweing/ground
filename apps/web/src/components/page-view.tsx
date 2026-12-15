@@ -1,7 +1,8 @@
 "use client";
 
-import type { NoteMeta } from "@ground/core/files/front-matter";
+import type { JsonValue, NoteMeta } from "@ground/core/files/front-matter";
 import type { PageValue } from "@ground/core/model/content";
+import { type View, viewsOf, viewToFrontMatter } from "@ground/core/model/view";
 import type { DictationHandle } from "@ground/editor/lib/dictation";
 import {
 	type AddedFile,
@@ -35,6 +36,7 @@ import {
 	renamePage,
 	saveAttachment,
 	saveImage,
+	setNoteMeta,
 	type Workspace,
 	writeText,
 } from "@/lib/workspace";
@@ -381,6 +383,10 @@ export function PageView({
 		() => databaseSchemaOf(page?.file.frontMatter.meta.database ?? null),
 		[page]
 	);
+	const views = useMemo(
+		() => viewsOf(page?.file.frontMatter.meta.database ?? null),
+		[page]
+	);
 
 	// The rename waits behind pending writes and later ones wait for it, so a
 	// page opened right after reads the renamed files.
@@ -445,6 +451,30 @@ export function PageView({
 
 	const uploadImage = (file: File) => saveImage(workspace, file);
 
+	// A database's views live next to its properties in the `database` key.
+	// `forPath` is the database they belong to: edits still waiting when that
+	// page is left are written to its file, not to the page opened next.
+	const changeViews = (next: View[], forPath: string) => {
+		const edit = (before: NoteMeta): NoteMeta => {
+			const { database } = before;
+			const kept =
+				database && typeof database === "object" && !Array.isArray(database)
+					? database
+					: {};
+			const saved = JSON.parse(
+				JSON.stringify(next.map(viewToFrontMatter))
+			) as JsonValue;
+			return { ...before, database: { ...kept, views: saved } };
+		};
+		if (pageRef.current?.path === forPath) {
+			changeMeta(edit);
+			return;
+		}
+		saving.current = saving.current
+			.then(() => setNoteMeta(workspace, forPath, edit))
+			.catch(() => onSaveState("error"));
+	};
+
 	if (error) {
 		return <p className="px-5 pt-8 text-muted-foreground md:px-24">{error}</p>;
 	}
@@ -488,8 +518,10 @@ export function PageView({
 						key={page.path}
 						onChanged={onTreeChange}
 						onOpenRow={onOpenPath}
+						onViewsChange={(next) => changeViews(next, page.path)}
 						path={page.path}
 						schema={schema}
+						views={views}
 						workspace={workspace}
 					/>
 				) : null}

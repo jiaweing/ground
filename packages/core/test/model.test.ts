@@ -7,9 +7,14 @@ import {
 import { isValidId, newId } from "../src/model/ids";
 import type { PageEntry } from "../src/model/page";
 import { pageMetaSchema } from "../src/model/page";
-import { type DatabaseRow, queryRows } from "../src/model/query";
+import { applyView, type DatabaseRow, queryRows } from "../src/model/query";
 import { buildTree, flattenTree } from "../src/model/tree";
-import { normalizeView, viewSchema } from "../src/model/view";
+import {
+	normalizeView,
+	viewSchema,
+	viewsOf,
+	viewToFrontMatter,
+} from "../src/model/view";
 
 const NOW = "2026-12-10T09:00:00.000Z";
 
@@ -171,5 +176,93 @@ describe("query", () => {
 			sorts: [],
 		});
 		expect(empty.map((r) => r.page.id)).toEqual(["b"]);
+	});
+
+	test("any row shape through a view, ties keep their order", () => {
+		const plain = [
+			{ id: "x", values: { Pages: 2, Status: "Done" } },
+			{ id: "y", values: { Pages: 1, Status: "Reading" } },
+			{ id: "z", values: { Pages: 2, Status: "Done" } },
+		];
+		const sorted = applyView(
+			plain,
+			schema,
+			{ filter: null, sorts: [{ direction: "desc", property: "n" }] },
+			(row, property) =>
+				(row.values as Record<string, string | number>)[property.name] ?? null
+		);
+		expect(sorted.map((row) => row.id)).toEqual(["x", "z", "y"]);
+	});
+});
+
+describe("views in front matter", () => {
+	test("is and is-not read as equals and not-equals", () => {
+		const views = viewsOf({
+			properties: [],
+			views: [
+				{
+					filter: {
+						conditions: [
+							{ operator: "is-not", property: "s", value: "Done" },
+							{ operator: "is", property: "c", value: true },
+						],
+						op: "and",
+					},
+					id: "open",
+					name: "Open",
+					type: "table",
+				},
+				{ groupBy: "s", id: "board", name: "Board", type: "board" },
+			],
+		});
+		expect(views.map((view) => view.id)).toEqual(["open", "board"]);
+		expect(views[0]?.filter?.conditions).toEqual([
+			{ operator: "not-equals", property: "s", value: "Done" },
+			{ operator: "equals", property: "c", value: true },
+		]);
+		expect(views[1]).toMatchObject({ filter: null, groupBy: "s", sorts: [] });
+	});
+
+	test("a bad view is left out and repeated ids are made unique", () => {
+		const views = viewsOf({
+			views: [
+				{ id: "a", name: "One", type: "table" },
+				{ id: "b", name: "Bad", type: "gallery" },
+				{ id: "a", name: "Two", type: "list" },
+				{ name: "Three", type: "board" },
+			],
+		});
+		expect(views.map((view) => [view.id, view.name])).toEqual([
+			["a", "One"],
+			["view-3", "Two"],
+			["view-4", "Three"],
+		]);
+		expect(viewsOf(null)).toEqual([]);
+		expect(viewsOf({ views: "no" })).toEqual([]);
+	});
+
+	test("written back with only the fields that are set", () => {
+		const view = normalizeView({ name: "All", type: "table" }, "all");
+		expect(viewToFrontMatter(view)).toEqual({
+			id: "all",
+			name: "All",
+			type: "table",
+		});
+		const board = normalizeView(
+			{
+				groupBy: "s",
+				name: "Board",
+				sorts: [{ direction: "asc", property: "title" }],
+				type: "board",
+			},
+			"b"
+		);
+		expect(viewToFrontMatter(board)).toEqual({
+			groupBy: "s",
+			id: "b",
+			name: "Board",
+			sorts: [{ direction: "asc", property: "title" }],
+			type: "board",
+		});
 	});
 });
