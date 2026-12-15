@@ -94,13 +94,13 @@ const evaluateCondition = <T>(
 	condition: FilterCondition,
 	row: T,
 	properties: Map<string, PropertyDef>,
-	valueOf: ValueOf<T>
+	readValue: ValueOf<T>
 ): boolean => {
 	const property = properties.get(condition.property);
 	if (!property) {
 		return true;
 	}
-	const actual = valueOf(row, property);
+	const actual = readValue(row, property);
 	const expected = condition.value ?? null;
 	switch (condition.operator) {
 		case "is-empty":
@@ -132,12 +132,12 @@ const evaluateGroup = <T>(
 	group: FilterGroup,
 	row: T,
 	properties: Map<string, PropertyDef>,
-	valueOf: ValueOf<T>
+	readValue: ValueOf<T>
 ): boolean => {
 	const results = group.conditions.map((node) =>
 		isFilterGroup(node)
-			? evaluateGroup(node, row, properties, valueOf)
-			: evaluateCondition(node, row, properties, valueOf)
+			? evaluateGroup(node, row, properties, readValue)
+			: evaluateCondition(node, row, properties, readValue)
 	);
 	return group.op === "and" ? results.every(Boolean) : results.some(Boolean);
 };
@@ -147,14 +147,14 @@ const compareBySorts = <T>(
 	b: T,
 	sorts: Sort[],
 	properties: Map<string, PropertyDef>,
-	valueOf: ValueOf<T>
+	readValue: ValueOf<T>
 ): number => {
 	for (const sort of sorts) {
 		const property = properties.get(sort.property);
 		if (!property) {
 			continue;
 		}
-		const result = compareValues(valueOf(a, property), valueOf(b, property));
+		const result = compareValues(readValue(a, property), readValue(b, property));
 		if (result !== 0) {
 			return sort.direction === "asc" ? result : -result;
 		}
@@ -170,16 +170,16 @@ export const applyView = <T>(
 	rows: T[],
 	schema: DatabaseSchema,
 	view: Pick<View, "filter" | "sorts"> | null,
-	valueOf: ValueOf<T>
+	readValue: ValueOf<T>
 ): T[] => {
 	const properties = new Map(schema.properties.map((p) => [p.id, p]));
 	const filter = view?.filter ?? null;
 	const kept = filter
-		? rows.filter((row) => evaluateGroup(filter, row, properties, valueOf))
+		? rows.filter((row) => evaluateGroup(filter, row, properties, readValue))
 		: [...rows];
 	const sorts = view?.sorts ?? [];
 	return sorts.length > 0
-		? kept.sort((a, b) => compareBySorts(a, b, sorts, properties, valueOf))
+		? kept.sort((a, b) => compareBySorts(a, b, sorts, properties, readValue))
 		: kept;
 };
 

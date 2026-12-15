@@ -96,6 +96,7 @@ function Card({
 }) {
 	const current = rowValue(row, groupBy);
 	return (
+		// biome-ignore lint/a11y: the card's buttons are the keyboard path; dragging adds to "Move to" in its menu
 		<div
 			className="group/card relative flex flex-col gap-1.5 rounded-xl bg-background px-3 py-2 transition-colors has-[>button:hover]:bg-background/70"
 			draggable
@@ -213,6 +214,7 @@ export function DatabaseBoard({
 			{columns.map((column) => {
 				const key = column.name ?? "\u0000none";
 				return (
+					// biome-ignore lint/a11y: a drop target; "Move to" in each card's menu does the same by keyboard
 					<section
 						aria-label={column.name ?? `No ${groupBy.name}`}
 						className={cn(

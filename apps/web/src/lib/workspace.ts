@@ -892,6 +892,24 @@ const withFrontMatter = (
 	return bom + (crlf ? text.replace(LF, "\r\n") : text);
 };
 
+/**
+ * Changes a note's front matter keys (not its properties) on disk, for a note
+ * that is no longer the open page, such as a database left before its view
+ * edits were written. The body stays as it was written.
+ */
+export const setNoteMeta = async (
+	workspace: Workspace,
+	path: string,
+	edit: (meta: NoteMeta) => NoteMeta
+): Promise<void> => {
+	const read = await readText(workspace.root, path);
+	const text = withFrontMatter(read, (meta, props) => ({
+		meta: edit(meta),
+		props,
+	}));
+	await writeText(workspace.root, path, text);
+};
+
 /** A database's rows: the notes in its folder, in title order. */
 export const readRows = async (
 	workspace: Workspace,

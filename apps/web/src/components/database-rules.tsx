@@ -306,7 +306,7 @@ export function FilterMenu({
 }) {
 	const { conditions, nested } = rulesOf(view.filter);
 	const byId = new Map(schema.properties.map((p) => [p.id, p]));
-	const first = schema.properties[0];
+	const [first] = schema.properties;
 	const change = (index: number, next: FilterCondition | null) => {
 		const list = conditions.flatMap((item, at) => {
 			if (at !== index) {

@@ -109,7 +109,7 @@ export const databaseSchemaOf = (
 const freshName = (views: View[], base: string): string => {
 	const taken = new Set(views.map((view) => view.name.toLowerCase()));
 	let name = base;
-	for (let n = 2; taken.has(name.toLowerCase()); n++) {
+	for (let n = 2; taken.has(name.toLowerCase()); n += 1) {
 		name = `${base} ${n}`;
 	}
 	return name;
@@ -134,7 +134,7 @@ const groupPropertyOf = (
 /** Values a new row takes so it shows in the view: each "is" rule of an all-rules filter. */
 const valuesForView = (schema: DatabaseSchema, view: View): Props => {
 	const values: Props = {};
-	if (!view.filter || view.filter.op !== "and") {
+	if (view.filter?.op !== "and") {
 		return values;
 	}
 	for (const node of view.filter.conditions) {
@@ -363,8 +363,21 @@ export function DatabaseView({
 			pending.current = null;
 		}
 	}, []);
-	// Leaving the page writes what is still waiting.
-	useEffect(() => flush, [flush]);
+	// Leaving the page, reloading or hiding the window writes what is still waiting.
+	useEffect(() => {
+		const onHide = () => {
+			if (document.visibilityState === "hidden") {
+				flush();
+			}
+		};
+		window.addEventListener("pagehide", flush);
+		document.addEventListener("visibilitychange", onHide);
+		return () => {
+			window.removeEventListener("pagehide", flush);
+			document.removeEventListener("visibilitychange", onHide);
+			flush();
+		};
+	}, [flush]);
 
 	const saveViews = (next: View[]) => {
 		setViews(next);
@@ -390,7 +403,10 @@ export function DatabaseView({
 
 	// Back and Forward between views of this database.
 	useEffect(() => {
-		const onPopState = () => setActiveId(viewInUrl());
+		const onPopState = () => {
+			setActiveId(viewInUrl());
+			setOpen(null);
+		};
 		window.addEventListener("popstate", onPopState);
 		return () => window.removeEventListener("popstate", onPopState);
 	}, []);

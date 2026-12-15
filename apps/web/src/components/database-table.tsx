@@ -9,7 +9,7 @@ import type {
 	SortingState,
 	TableState,
 } from "@tanstack/react-table";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DataGrid } from "@/components/data-grid/data-grid";
 import { getDataGridActionsColumn } from "@/components/data-grid/data-grid-actions-column";
 import { useDataGrid } from "@/hooks/use-data-grid";
@@ -298,13 +298,14 @@ export function DatabaseTable({
 		}
 	}, [table, viewSorting]);
 
-	// A column header sorted the grid: the view keeps it.
+	// A column header sorted the grid: the view keeps it. Only a change in the
+	// grid's own sorting is news here: the view's sorting is read, not watched.
+	const viewSortingNow = useRef(viewSorting);
+	viewSortingNow.current = viewSorting;
 	useEffect(() => {
-		if (JSON.stringify(sorting) !== viewSorting) {
+		if (JSON.stringify(sorting) !== viewSortingNow.current) {
 			onSortsChange(sortsOf(sorting));
 		}
-		// Only a change in the grid's own sorting is news here: the view's
-		// sorting is compared, not watched.
 	}, [sorting, onSortsChange]);
 
 	useEffect(() => {

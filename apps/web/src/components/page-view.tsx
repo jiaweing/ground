@@ -40,6 +40,7 @@ import {
 	renamePage,
 	saveAttachment,
 	saveImage,
+	setNoteMeta,
 	type Workspace,
 	writeText,
 } from "@/lib/workspace";
@@ -455,18 +456,28 @@ export function PageView({
 	const uploadImage = (file: File) => saveImage(workspace, file);
 
 	// A database's views live next to its properties in the `database` key.
-	const changeViews = (next: View[]) =>
-		changeMeta((meta) => {
-			const database = meta.database;
+	// `forPath` is the database they belong to: edits still waiting when that
+	// page is left are written to its file, not to the page opened next.
+	const changeViews = (next: View[], forPath: string) => {
+		const edit = (before: NoteMeta): NoteMeta => {
+			const { database } = before;
 			const kept =
 				database && typeof database === "object" && !Array.isArray(database)
 					? database
 					: {};
-			const written = JSON.parse(
+			const views = JSON.parse(
 				JSON.stringify(next.map(viewToFrontMatter))
 			) as JsonValue;
-			return { ...meta, database: { ...kept, views: written } };
-		});
+			return { ...before, database: { ...kept, views } };
+		};
+		if (pageRef.current?.path === forPath) {
+			changeMeta(edit);
+			return;
+		}
+		saving.current = saving.current
+			.then(() => setNoteMeta(workspace, forPath, edit))
+			.catch(() => onSaveState("error"));
+	};
 
 	if (error) {
 		return <p className="px-5 pt-8 text-muted-foreground md:px-24">{error}</p>;
@@ -511,7 +522,7 @@ export function PageView({
 						key={page.path}
 						onChanged={onTreeChange}
 						onOpenRow={onOpenPath}
-						onViewsChange={changeViews}
+						onViewsChange={(next) => changeViews(next, page.path)}
 						path={page.path}
 						schema={schema}
 						views={views}
