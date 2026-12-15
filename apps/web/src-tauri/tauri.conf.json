@@ -88,7 +88,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFENTZCOEMxNERFQjc0NkEKUldScWRPdE53YmhXclNyVWU5V2huaTN4ZWtDNVk2NmpNakpSMUQ5UllxSTBFV3ZFNFJmS0YzM0YK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFNEJGMEQ1NzM3Q0VGQ0YKUldUUDczeHoxZkJMWG5XbDFpL2hDTkhtUDZHV090NjVMUlF3ZGFBeDNMa1YzRDh3K0g2dFFVREEK",
       "endpoints": [
         "https://github.com/jiaweing/ground/releases/latest/download/latest.json"
       ],
