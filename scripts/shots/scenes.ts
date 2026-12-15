@@ -349,7 +349,8 @@ const ISSUES: Issue[] = [
 		opened: "2026-12-15",
 		priority: "High",
 		state: "Done",
-		title: "ground-windows-x64.exe shows Bun's icon and name instead of Ground's",
+		title:
+			"ground-windows-x64.exe shows Bun's icon and name instead of Ground's",
 		type: "Bug",
 	},
 	{
@@ -542,7 +543,9 @@ async function expectView(page: Page, name: string): Promise<void> {
 		.evaluate((tab) => {
 			const box = tab.parentElement?.getBoundingClientRect();
 			const rect = tab.getBoundingClientRect();
-			return box ? rect.left < box.left - 1 || rect.right > box.right + 1 : true;
+			return box
+				? rect.left < box.left - 1 || rect.right > box.right + 1
+				: true;
 		});
 	if (hidden) {
 		throw new Error(`The ${name} tab is scrolled out of sight`);
@@ -641,7 +644,10 @@ const DATABASE_SCENES: Scene[] = [
 	{
 		act: async (page) => {
 			await openDatabase(page, "board");
-			await dbArea(page).getByText("In progress", { exact: true }).first().waitFor();
+			await dbArea(page)
+				.getByText("In progress", { exact: true })
+				.first()
+				.waitFor();
 		},
 		fresh: true,
 		name: "db-board",
@@ -714,6 +720,16 @@ const DATABASE_SCENES: Scene[] = [
 			await chip(page, "Item descending").click();
 			await page.getByRole("button", { name: "Add sort" }).waitFor();
 			await expectDrawer(page, variant);
+			const clipped = await page
+				.getByRole("combobox", { name: "Direction" })
+				.evaluate((box) =>
+					[box, ...box.querySelectorAll<HTMLElement>("*")].some(
+						(node) => node.scrollWidth > node.clientWidth + 1
+					)
+				);
+			if (clipped) {
+				throw new Error("The sort direction is cut off");
+			}
 		},
 		fresh: true,
 		name: "db-sort",

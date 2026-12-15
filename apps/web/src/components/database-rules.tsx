@@ -508,7 +508,9 @@ export function SortMenu({
 							}
 							value={sort.direction}
 						>
-							<SelectTrigger aria-label="Direction" className="h-8 w-32">
+							<SelectTrigger aria-label="Direction"
+								className="h-8 w-32 shrink-0 max-md:w-auto"
+							>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
