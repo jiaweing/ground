@@ -73,10 +73,21 @@ if ($Kind -eq "msi") {
 	Start-Process $local
 	Start-Sleep 6; Shot "nsis-welcome"
 	Press "Next >"; Start-Sleep 2; Shot "nsis-folder"
-	# Next > through the folder pages (install folder, Start menu folder) until the Install button shows.
-	for ($i = 0; $i -lt 4 -and -not (Find "Install" 2); $i++) { Press "Next >"; Start-Sleep 2; Shot "nsis-page" }
-	Press "Install"; Start-Sleep 2; Shot "nsis-installing"
-	$fin = Find "Finish" 120
+	# Tauri's NSIS pages: folder, then Next > installs, then "Installation Complete", then Finish.
+	# Press Next > (or Install) page by page until Finish shows.
+	$fin = $null
+	for ($i = 0; $i -lt 8; $i++) {
+		$fin = Find "Finish" 2
+		if ($fin) { break }
+		$next = Find "Next >" 2
+		if (-not $next) { $next = Find "Install" 2 }
+		if ($next) {
+			$next.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+			Start-Sleep 4; Shot "nsis-page"
+		} else { Start-Sleep 5 }
+	}
+	if (-not $fin) { $fin = Find "Finish" 120 }
+	if (-not $fin) { Shot "no-finish"; throw "the installer never reached Finish" }
 	Start-Sleep 1; Shot "nsis-finished"
 	$fin.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
