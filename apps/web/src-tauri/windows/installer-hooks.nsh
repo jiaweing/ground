@@ -10,6 +10,13 @@
   !define MUI_UNICON "${__FILEDIR__}\..\icons\icon.ico"
 !endif
 
+; The publisher in the setup's and uninstaller's file details (Properties >
+; Details, "Company"). Tauri's template fills in ProductName, FileDescription,
+; copyright and the versions but leaves CompanyName out. MANUFACTURER is not
+; defined yet when this file is included, so the name is written out here;
+; apps/cli/test/release-details.test.ts keeps it equal to bundle.publisher.
+VIAddVersionKey "CompanyName" "A Major Pte. Ltd."
+
 ; The welcome page says what Ground is. $_CLICK is NSIS's own "Click Next to
 ; continue." in the installer's language.
 !ifndef MUI_WELCOMEPAGE_TEXT
