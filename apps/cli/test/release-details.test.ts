@@ -42,10 +42,10 @@ describe("release details", () => {
 				const size = view.getUint32(at + 8, true);
 				const offset = view.getUint32(at + 12, true);
 				return {
-					width: view.getUint8(at) || 256,
 					data: Buffer.from(bytes.slice(offset, offset + size)).toString(
 						"base64"
 					),
+					width: view.getUint8(at) || 256,
 				};
 			});
 		};

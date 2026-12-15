@@ -9,6 +9,8 @@
 //
 // bun src/windows-icon.ts <in.ico> <out.ico>
 
+import { readFile, writeFile } from "node:fs/promises";
+
 const HEADER = 6;
 const ENTRY = 16;
 
@@ -25,13 +27,12 @@ export function largestFirst(ico: Uint8Array): Uint8Array {
 		// 0 in the width byte means 256.
 		const width = view.getUint8(at) || 256;
 		return {
-			width,
-			entry: ico.slice(at, at + ENTRY),
 			data: ico.slice(offset, offset + size),
+			entry: ico.slice(at, at + ENTRY),
+			width,
 		};
 	});
-	const ordered = [...images].sort((a, b) => b.width - a.width);
-	const largest = ordered[0];
+	const [largest] = [...images].sort((a, b) => b.width - a.width);
 	if (!largest) {
 		throw new Error("the .ico has no images");
 	}
@@ -59,8 +60,5 @@ if (import.meta.main) {
 		console.error("usage: bun src/windows-icon.ts <in.ico> <out.ico>");
 		process.exit(1);
 	}
-	await Bun.write(
-		output,
-		largestFirst(new Uint8Array(await Bun.file(input).arrayBuffer()))
-	);
+	await writeFile(output, largestFirst(new Uint8Array(await readFile(input))));
 }
