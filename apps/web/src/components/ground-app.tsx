@@ -69,6 +69,7 @@ import {
 import { PageView, type SaveState } from "@/components/page-view";
 import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
 import { TrashDialog } from "@/components/trash-dialog";
+import { useUpdateWatch } from "@/lib/app-update";
 import { appendBlocks } from "@/lib/block-moves";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openSource } from "@/lib/help";
@@ -536,6 +537,7 @@ export function GroundApp() {
 		}
 	}, [trashOpen]);
 	const flushPage = useRef<(() => Promise<void>) | null>(null);
+	useUpdateWatch(flushPage);
 	/** Bumped when the sidebar changed the open page's file, so it reads it again. */
 	const [pageEpoch, setPageEpoch] = useState(0);
 	const dictation = useCanDictate();
