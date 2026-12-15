@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Ground">
+	<g transform="translate(100 100) scale(1.609375)">
+		<rect fill="#0a0a0a" height="512" rx="115.2" width="512"/>
+		<path d="M146 146A110 110 0 0 1 366 146A110 110 0 0 1 366 366A110 110 0 0 1 146 366A110 110 0 0 1 146 146ZM288 170A118 118 0 0 0 170 288L170 328A14 14 0 0 0 184 342L224 342A118 118 0 0 0 342 224L342 184A14 14 0 0 0 328 170L288 170Z" fill="#ffffff" transform="translate(73.96 73.96) scale(0.7111)"/>
+	</g>
+</svg>

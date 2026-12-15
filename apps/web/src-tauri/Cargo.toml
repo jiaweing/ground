@@ -1,6 +1,6 @@
 [package]
 name = "ground-desktop"
-version = "0.2.0"
+version = "0.2.3"
 description = "Ground desktop app"
 authors = ["A Major Pte. Ltd."]
 license = "MIT"
@@ -34,3 +34,5 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-decorum = "1.1"
+# Updates from the GitHub releases (src/update.rs).
+tauri-plugin-updater = "2"

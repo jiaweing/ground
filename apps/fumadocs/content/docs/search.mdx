@@ -1,0 +1,32 @@
+---
+title: Search
+description: Find pages by title, by text and by meaning, and run any command, from the command palette.
+---
+
+Press `Ctrl K` / `Cmd K`, or use **Search** at the top of the sidebar, to open the command palette.
+
+With nothing typed it lists your recent pages. As you type it shows:
+
+- **Pages:** titles that match.
+- **Content:** pages whose text matches, with the matching words.
+- **By meaning:** pages about the same thing even when the words differ. This needs at least three characters and a search model.
+- **Actions:** commands such as **New page**, **Ask AI**, **Dictate**, **Open settings**, switching the theme, **Import Markdown**, **Import from Notion**, **Export workspace**, **Trash**, **Getting started** and **Help and docs**.
+
+`Enter` opens the result. `Ctrl Enter` / `Cmd Enter` makes a new page named after what you typed.
+
+## Search by meaning
+
+A search model runs on your device and turns each page into numbers that capture what it is about. Nothing is uploaded. The default model downloads and indexes your pages on its own the first time Ground starts, unless you cancel it. After that, a page is indexed again each time it is saved.
+
+Pick another model in **Settings > AI > Search model**.
+
+| Model | Download | Good for |
+|---|---|---|
+| Default (EmbeddingGemma 300M) | 217 MB | Notes in many languages |
+| Long notes (nomic-embed-text v1.5) | 138 MB | Long pages |
+| Fastest (bge-small-en v1.5) | 35 MB | English only |
+| Best quality (Qwen3-Embedding 0.6B) | 625 MB | The best matches, but slow on older computers |
+
+A new pick downloads once and indexes your pages, and the old model keeps answering until it is done. **Cancel** stops it. **Rebuild index** reads every page again. **Delete unused downloads** removes models you no longer use.
+
+Models are kept in the browser's cache and the index in its own storage (IndexedDB), on this device. [Ask AI](/docs/ask-ai) uses the same model to find pages for a question.

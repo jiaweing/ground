@@ -1,13 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Ground",
-  "version": "0.2.0",
+  "version": "0.2.3",
   "identifier": "ai.amajor.ground",
   "build": {
     "frontendDist": "../out",
     "devUrl": "http://localhost:3001",
     "beforeDevCommand": "bun run dev",
-    "beforeBuildCommand": "bun run build"
+    "beforeBuildCommand": "bun run build",
+    "beforeBundleCommand": "bun scripts/dmg-background.mjs"
   },
   "app": {
     "withGlobalTauri": true,
@@ -37,6 +38,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "A Major Pte. Ltd.",
+    "homepage": "https://docs-ground.amajor.ai",
+    "license": "MIT",
+    "copyright": "Copyright © 2026 Jia Wei Ng",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -45,12 +50,51 @@
       "icons/icon.ico"
     ],
     "shortDescription": "Local-first notes in plain Markdown",
+    "longDescription": "Ground is a notes app that keeps every page as a plain Markdown file in a folder on this computer.",
     "category": "Productivity",
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "hardenedRuntime": false,
+      "dmg": {
+        "background": "macos/dmg-background.tiff",
+        "windowSize": {
+          "width": 660,
+          "height": 428
+        },
+        "appPosition": {
+          "x": 170,
+          "y": 196
+        },
+        "applicationFolderPosition": {
+          "x": 490,
+          "y": 196
+        }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "windows/installer-sidebar.bmp",
+        "installerHooks": "windows/installer-hooks.nsh"
+      },
+      "wix": {
+        "bannerPath": "windows/msi-banner.bmp",
+        "dialogImagePath": "windows/msi-dialog.bmp"
+      }
     },
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFNEJGMEQ1NzM3Q0VGQ0YKUldUUDczeHoxZkJMWG5XbDFpL2hDTkhtUDZHV090NjVMUlF3ZGFBeDNMa1YzRDh3K0g2dFFVREEK",
+      "endpoints": [
+        "https://github.com/jiaweing/ground/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "quiet"
+      }
     }
   }
 }

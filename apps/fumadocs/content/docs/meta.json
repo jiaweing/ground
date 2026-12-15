@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "index",
+    "download",
+    "editor",
+    "pages",
+    "search",
+    "ask-ai",
+    "voice",
+    "shortcuts",
+    "files",
+    "notion-import",
+    "format",
+    "agents"
+  ]
+}

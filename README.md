@@ -5,7 +5,7 @@
 
 Ground is a Notion-style notes app where every page is a plain Markdown file in a folder you own.
 
-**[Download for Windows, macOS, Linux and Android](https://github.com/jiaweing/ground/releases/latest)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)**
+**[Download for Windows, macOS, Linux and Android](https://docs-ground.amajor.ai/docs/download)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)** · **[Latest release](https://github.com/jiaweing/ground/releases/latest)**
 
 <img src="docs/assets/screenshot-desktop.png" alt="A page in Ground with to-dos, a callout, a numbered list and a code block" width="100%">
 
@@ -18,18 +18,16 @@ Ground is a Notion-style notes app where every page is a plain Markdown file in 
 
 ## Features
 
-- **Local-first.** Your workspace is a folder of Markdown files, readable by Obsidian, VS Code or Git. Edit a file outside Ground and the page picks it up when you switch back. Nothing leaves your machine unless you sync it.
-- **Block editor.** Slash menu, Markdown shortcuts, headings, to-dos, toggles, callouts, quotes, code, tables and images, built on Plate.js. Drag blocks to reorder them, select several and copy, cut, duplicate or delete them together, and right-click for a block menu. Paste or drop images and files into a page.
-- **Pages.** Nest pages in the sidebar by dragging, and every subpage shows as a link in its parent.
-- **Command palette.** `Ctrl K` / `Cmd K` searches page titles, page content and, with a local search model, pages close in meaning.
-- **Ask AI.** `Ctrl J` / `Cmd J` answers questions about your notes with a model that runs on your device (SmolLM2 in the browser, Gemma 4 through llama.cpp in the desktop app, sized to your computer's memory) or your own (OpenAI-compatible, Anthropic, Ollama or llama.cpp) and cites the pages it used; click a citation to jump to the line. Setup in the [docs](https://docs-ground.amajor.ai/docs/ask-ai).
+- **Local-first.** Your workspace is a folder of Markdown files, readable by Obsidian, VS Code or Git. Edit a file outside Ground and the page picks it up when you switch back. There is no account, and nothing is uploaded unless you set up your own AI provider.
+- **Block editor.** Slash menu, Markdown shortcuts, headings, lists, to-dos, toggles, callouts, quotes, code and tables, built on Plate.js. Drag blocks to reorder them or onto another page in the sidebar, select several and copy, duplicate or delete them together, and right-click for a block menu. Paste or drop images and files into a page. Steps in the [docs](https://docs-ground.amajor.ai/docs/editor).
+- **Pages.** Nest pages in the sidebar by dragging or with Move to, and every subpage shows as a link in its parent. Select several pages to move, duplicate or trash them together, and restore them from the trash. Give a page an emoji or image icon and a colour or image cover.
+- **Command palette.** `Ctrl K` / `Cmd K` searches page titles, page content and, with a search model that runs on your device, pages close in meaning. Pick from four search models in Settings.
+- **Ask AI.** `Ctrl J` / `Cmd J` answers questions about your notes with a model that runs on your device (SmolLM2 in the browser, Gemma 4 through llama.cpp in the desktop app, sized to your computer's memory) or your own (OpenAI-compatible, Anthropic, Ollama or llama.cpp) and cites the pages it used; click a citation to jump to the line. The same model continues, summarizes, rewrites or translates text in a page. Setup in the [docs](https://docs-ground.amajor.ai/docs/ask-ai).
 - **Notion import.** Drop in the zip from Notion's Markdown & CSV export. Pages keep their nesting, databases become editable grids with each row as its own page, and links and images keep working. Steps in the [docs](https://docs-ground.amajor.ai/docs/notion-import).
+- **Markdown import and export.** Import `.md` files, a zip or a folder, and export a page, its subpages or the whole workspace as Markdown.
 - **Voice.** Dictate into a page on your device with Parakeet v3, Whisper or Moonshine.
 - **Desktop, web and Android.** A small Tauri desktop app that opens any folder, the same app in the browser, and an Android app.
 - **For AI agents.** The `ground` command and MCP server let Claude, Cursor or any MCP client list, read, search, create, edit and trash pages in your folder. Setup in the [docs](https://docs-ground.amajor.ai/docs/agents).
-- **iroh sync engine.** `packages/sync` pairs two devices with a short code and syncs pages and attachments peer to peer over iroh, merged with Yjs so offline edits never conflict.
-
-On the roadmap, specified in [docs/plan.md](docs/plan.md): sync in the app, an iPhone app, more database views, and plugins.
 
 ## Tech stack
 
@@ -37,8 +35,9 @@ On the roadmap, specified in [docs/plan.md](docs/plan.md): sync in the app, an i
 |------|------------|
 | App | Next.js 16 (static export), React 19, Plate.js, Tailwind CSS 4, Base UI |
 | Desktop | Tauri 2 |
-| Data | Markdown files, Yjs, Obsidian-compatible format ([docs/format.md](docs/format.md)) |
-| Sync | iroh |
+| Data | Markdown files, Obsidian-compatible format ([docs/format.md](docs/format.md)) |
+| On-device AI | transformers.js and parakeet.js in the browser, llama.cpp in the desktop app |
+| Sync | `packages/sync`, a peer-to-peer engine on iroh and Yjs. The app does not use it. |
 | Tooling | Bun, Turborepo, Biome (Ultracite) |
 | Docs | Fumadocs |
 
@@ -78,9 +77,21 @@ Without `src-tauri/gen/android/keystore.properties` (`storeFile`, `keyAlias`, `p
 ## Release
 
 1. Set the new version in `apps/web/src-tauri/tauri.conf.json`, `apps/web/src-tauri/Cargo.toml` and `apps/web/package.json`, and merge to `main`.
-2. Tag it: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Tag it: `git tag v0.2.1 && git push origin v0.2.1`.
 
-The Release workflow checks that the tag matches the version, runs lint, types and tests, builds the Windows, macOS (universal) and Linux installers and the signed Android APK, and publishes them as a GitHub release. The APK is signed with the key in the `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets; Android only installs an update signed with the same key, so never replace it.
+The Release workflow checks that the tag matches the version, runs lint, types and tests, builds the Windows (`.exe` and `.msi`), macOS (universal `.dmg`) and Linux (`.AppImage`, `.deb`, `.rpm`) installers, the Android APK and the `ground` CLI for Linux, macOS and Windows, and publishes them as a GitHub release once every build has passed. The [Download page](https://docs-ground.amajor.ai/docs/download) links the newest release.
+
+Installed desktop apps update themselves from that release: the workflow signs each installer and writes `latest.json`, which the app reads on start and every few hours.
+
+To try the workflow without a release, run it by hand on a branch and leave the tag empty (`gh workflow run release.yml --ref <branch>`). The installers and the screenshots of the macOS disk image window are kept as artifacts of the run.
+
+| Secret | Used for |
+|--------|----------|
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Signs updates. The app only installs an update signed with this key (its public half is in `tauri.conf.json`). |
+| `MACOS_SIGNING_P12_BASE64`, `MACOS_SIGNING_P12_PASSWORD` | The self-signed certificate "Ground Self-Signed" that signs the macOS app. |
+| `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signs the APK. Android only installs an update signed with the same key. |
+
+Never replace these keys: copies of Ground that are already installed would stop taking updates.
 
 ## Contributing
 

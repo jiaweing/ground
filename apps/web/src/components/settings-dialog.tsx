@@ -18,7 +18,14 @@ import { useCanPickFolder } from "@/components/import-dialog";
 import { SearchModelSection } from "@/components/search-model-section";
 import { SecondaryButton } from "@/components/secondary-button";
 import { VoiceModelSection } from "@/components/voice-model-section";
-import { openSource } from "@/lib/help";
+import {
+	type AppUpdate,
+	checkForUpdate,
+	installUpdate,
+	loadAppUpdate,
+	useAppUpdate,
+} from "@/lib/app-update";
+import { openDownload, openSource } from "@/lib/help";
 import {
 	SIDEBAR_STYLES,
 	type SidebarStyle,
@@ -57,7 +64,7 @@ const SECTIONS: { label: string; value: Section }[] = [
 
 /**
  * Settings (docs/design/app-ui.md, Settings dialog). Only sections that work are
- * listed: General (theme, sidebar style, a link to the code), AI (search and voice models) and
+ * listed: General (theme, sidebar style, a link to the code, the app's version), AI (search and voice models) and
  * Import and export. Changes save as they are made. On phones the sheet opens on
  * the list of sections; tapping one pushes it, with a back button.
  */
@@ -197,6 +204,7 @@ export function SettingsDialog({
 										GitHub
 									</SecondaryButton>
 								</Row>
+								<VersionRow />
 							</>
 						) : null}
 						{section === "ai" ? (
@@ -277,6 +285,59 @@ function Row({
 			</div>
 			{children}
 		</div>
+	);
+}
+
+type Checked = "failed" | "latest" | null;
+
+const versionNote = (
+	update: AppUpdate,
+	checked: Checked
+): string | undefined => {
+	if (update.newer) {
+		return update.mode === "manual"
+			? `Ground ${update.newer} is out`
+			: `Ground ${update.newer} is ready`;
+	}
+	if (update.phase === "checking") {
+		return "Checking for updates";
+	}
+	if (checked === "latest") {
+		return "Ground is up to date";
+	}
+	if (checked === "failed") {
+		return "Could not check for updates";
+	}
+};
+
+/**
+ * The computer app only: the running version, a check for a newer one and the
+ * restart that installs it (lib/app-update.ts). A copy from the Windows .msi
+ * opens the download page instead; a development build shows its version alone.
+ */
+function VersionRow() {
+	const update = useAppUpdate();
+	const [checked, setChecked] = useState<Checked>(null);
+	useEffect(() => {
+		loadAppUpdate().catch(() => undefined);
+	}, []);
+	if (!update.version) {
+		return null;
+	}
+	const check = () => {
+		setChecked(null);
+		checkForUpdate().then(
+			(ready) => setChecked(ready ? null : "latest"),
+			() => setChecked("failed")
+		);
+	};
+	return (
+		<Row
+			label={`Version ${update.version}`}
+			note={versionNote(update, checked)}
+		>
+			<VersionAction check={check} update={update} />
+		</Row>
 	);
 }
 
@@ -397,5 +458,37 @@ function StylePreview({ style }: { style: SidebarStyle }) {
 				</>
 			) : null}
 		</span>
+	);
+}
+
+function VersionAction({
+	check,
+	update,
+}: {
+	check: () => void;
+	update: AppUpdate;
+}) {
+	if (update.mode === "off") {
+		return null;
+	}
+	if (!update.newer) {
+		return (
+			<SecondaryButton disabled={update.phase === "checking"} onClick={check}>
+				Check for updates
+			</SecondaryButton>
+		);
+	}
+	if (update.mode === "manual") {
+		return <SecondaryButton onClick={openDownload}>Download</SecondaryButton>;
+	}
+	return (
+		<SecondaryButton
+			disabled={update.phase === "installing"}
+			onClick={() => {
+				installUpdate().catch(() => undefined);
+			}}
+		>
+			Restart to update
+		</SecondaryButton>
 	);
 }

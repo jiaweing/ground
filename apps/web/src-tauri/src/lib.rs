@@ -1,6 +1,8 @@
 mod folder;
 mod help;
 mod llm;
+#[cfg(desktop)]
+mod update;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -9,6 +11,11 @@ pub fn run() {
   // and Linux the plugin puts the window buttons in the top right corner.
   #[cfg(desktop)]
   let builder = builder.plugin(tauri_plugin_decorum::init());
+  // Updates from the GitHub releases (src/update.rs). Phones update through their store or a new .apk.
+  #[cfg(desktop)]
+  let builder = builder
+    .plugin(tauri_plugin_updater::Builder::new().build())
+    .manage(update::Updates::default());
   builder
     .manage(folder::Folder::default())
     .manage(llm::Llm::default())
@@ -22,6 +29,7 @@ pub fn run() {
       folder::folder_mkdir,
       folder::folder_remove,
       help::open_docs,
+      help::open_download,
       help::open_source,
       llm::llm_machine,
       llm::llm_files,
@@ -30,6 +38,12 @@ pub fn run() {
       llm::llm_cancel,
       llm::llm_start,
       llm::llm_delete,
+      #[cfg(desktop)]
+      update::update_status,
+      #[cfg(desktop)]
+      update::update_fetch,
+      #[cfg(desktop)]
+      update::update_install,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {
