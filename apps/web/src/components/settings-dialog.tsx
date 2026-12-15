@@ -290,7 +290,10 @@ function Row({
 
 type Checked = "failed" | "latest" | null;
 
-const versionNote = (update: AppUpdate, checked: Checked): string | undefined => {
+const versionNote = (
+	update: AppUpdate,
+	checked: Checked
+): string | undefined => {
 	if (update.newer) {
 		return update.mode === "manual"
 			? `Ground ${update.newer} is out`
@@ -305,7 +308,6 @@ const versionNote = (update: AppUpdate, checked: Checked): string | undefined =>
 	if (checked === "failed") {
 		return "Could not check for updates";
 	}
-	return;
 };
 
 /**
@@ -330,7 +332,10 @@ function VersionRow() {
 		);
 	};
 	return (
-		<Row label={`Version ${update.version}`} note={versionNote(update, checked)}>
+		<Row
+			label={`Version ${update.version}`}
+			note={versionNote(update, checked)}
+		>
 			<VersionAction check={check} update={update} />
 		</Row>
 	);

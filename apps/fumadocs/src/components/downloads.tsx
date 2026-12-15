@@ -156,9 +156,7 @@ export function AppDownloads() {
 		<div className="not-prose my-6 flex flex-col gap-2">
 			{yours ? (
 				<Yours
-					detail={
-						version ? `Version ${version} · ${yours.file}` : yours.file
-					}
+					detail={version ? `Version ${version} · ${yours.file}` : yours.file}
 					title={`Ground for ${yours.title}`}
 				>
 					{installerButton(yours, true)}
