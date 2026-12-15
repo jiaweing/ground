@@ -1,8 +1,8 @@
 # Builds the desktop app for Windows, macOS and Linux and the Android app, signs the updates,
 # attaches the installers to a GitHub release and publishes it once every build has passed.
 #
-# Release: set the version in apps/web/src-tauri/tauri.conf.json, Cargo.toml and apps/web/package.json,
-# merge to main, then push tag v<version>.
+# Release: set the version in apps/web/src-tauri/tauri.conf.json, Cargo.toml, apps/web/package.json and
+# apps/cli/package.json, merge to main, then push tag v<version>.
 # Trial: run this workflow by hand on a branch with the tag left empty. It builds everything and keeps
 # the installers as artifacts of the run, with no release.
 #
@@ -57,8 +57,9 @@ jobs:
           version=$(jq -r .version apps/web/src-tauri/tauri.conf.json)
           cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/web/src-tauri/Cargo.toml | head -1)
           web=$(jq -r .version apps/web/package.json)
-          if [ "$cargo" != "$version" ] || [ "$web" != "$version" ]; then
-            echo "::error::Versions differ: tauri.conf.json $version, Cargo.toml $cargo, apps/web/package.json $web"
+          cli=$(jq -r .version apps/cli/package.json)
+          if [ "$cargo" != "$version" ] || [ "$web" != "$version" ] || [ "$cli" != "$version" ]; then
+            echo "::error::Versions differ: tauri.conf.json $version, Cargo.toml $cargo, apps/web/package.json $web, apps/cli/package.json $cli"
             exit 1
           fi
           if [ -n "$TAG" ] && [ "v$version" != "$TAG" ]; then
@@ -161,6 +162,16 @@ jobs:
           # busy runner; one more try costs minutes, the Rust build is cached.
           retryAttempts: 1
 
+      # Properties > Details of the setup and the app: name, publisher,
+      # description, copyright and version.
+      - name: Check the Windows file details
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: pwsh .github/scripts/windows-file-details.ps1 "$env:BUNDLES/nsis/Ground_${env:VERSION}_x64-setup.exe" "$env:BUNDLES/../ground-desktop.exe"
+
       - name: Check the macOS signature
         if: runner.os == 'macOS'
         env:
@@ -245,7 +256,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            targets: linux-x64 linux-arm64 windows-x64
+            targets: linux-x64 linux-arm64
+          # Bun writes the Windows icon and file details only when it builds
+          # on Windows, so this one is not cross-compiled.
+          - os: windows-latest
+            targets: windows-x64
           - os: macos-latest
             targets: darwin-arm64 darwin-x64
     name: CLI (${{ matrix.os }})
@@ -259,17 +274,46 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - name: Build the ground binaries
+        if: runner.os != 'Windows'
         working-directory: apps/cli
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p dist
           for target in ${{ matrix.targets }}; do
             out="dist/ground-${target/darwin/macos}"
-            [ "$target" = windows-x64 ] && out="$out.exe"
             bun build --compile --minify --target="bun-$target" ./src/main.ts --outfile "$out"
             if [ "$RUNNER_OS" = macOS ]; then codesign --force --sign - "$out"; fi
           done
+      # Ground's icon and file details instead of Bun's, taken from the
+      # desktop app's bundle settings so the CLI and the installer match.
+      - name: Build the ground binary (Windows)
+        if: runner.os == 'Windows'
+        working-directory: apps/cli
+        shell: pwsh
+        run: |
+          $conf = Get-Content ../web/src-tauri/tauri.conf.json -Raw -Encoding utf8 | ConvertFrom-Json
+          New-Item -ItemType Directory -Force dist | Out-Null
+          # The same icon with the 256x256 image first (see windows-icon.ts).
+          bun src/windows-icon.ts ../web/src-tauri/icons/icon.ico "$env:RUNNER_TEMP/ground-cli.ico"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bun build --compile --minify --target=bun-windows-x64 `
+            --windows-icon "$env:RUNNER_TEMP/ground-cli.ico" `
+            --windows-title $conf.productName `
+            --windows-publisher $conf.bundle.publisher `
+            --windows-version "$($conf.version).0" `
+            --windows-description "Ground command line" `
+            --windows-copyright $conf.bundle.copyright `
+            ./src/main.ts --outfile dist/ground-windows-x64.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pwsh ../../.github/scripts/windows-file-details.ps1 dist/ground-windows-x64.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $printed = & ./dist/ground-windows-x64.exe --version
+          if ($printed -ne $conf.version) { Write-Output "::error::ground --version prints '$printed', not $($conf.version)"; exit 1 }
+      - name: Attach the binaries
+        working-directory: apps/cli
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
           ls -l dist
           if [ -n "$TAG" ]; then
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
