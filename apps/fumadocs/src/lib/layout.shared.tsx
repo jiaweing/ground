@@ -8,7 +8,8 @@ export function baseOptions(): BaseLayoutProps {
 	return {
 		links: [
 			{
-				external: true,
+				// The app is one of our own sites: same tab, so Back returns here.
+				external: false,
 				icon: <AppWindowIcon />,
 				text: "Open the app",
 				url: appUrl,
