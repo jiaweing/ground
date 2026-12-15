@@ -1,0 +1,33 @@
+# Installs an older Ground release on a macOS runner and checks that it offers and installs the
+# newest release ("Restart to update"). Screenshots are kept as an artifact. Windows runs the same
+# proof on the Azure GUI VMs (.github/scripts/windows-installer-proof.ps1).
+name: Update proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: The release to install first, for example 0.2.1
+        required: true
+  push:
+    branches: [eng/update-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Install, update, screenshot
+        env:
+          FROM: ${{ github.event.inputs.from || '0.2.1' }}
+        run: bash .github/scripts/macos-update-proof.sh "$FROM" "$RUNNER_TEMP/update-proof"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        if: always()
+        with:
+          name: macos-update-proof
+          path: ${{ runner.temp }}/update-proof
+          retention-days: 30
