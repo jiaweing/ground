@@ -12,6 +12,15 @@ export const siteUrl = "https://docs-ground.amajor.ai";
 /** The web app the docs describe. */
 export const appUrl = "https://ground-app.j14.workers.dev";
 
+// Our own sites: the app, these docs and the other A Major sites.
+const OWN_SITE =
+	/^https:\/\/([a-z0-9-]+\.)*(amajor\.ai|j14\.workers\.dev|titan\.tf|jiaweing\.com|ryuhq\.com|updatenight\.com)([/?#:]|$)/i;
+
+/** True for a full URL on one of our own sites: it opens in the same tab. */
+export function isOwnSite(href: unknown): boolean {
+	return typeof href === "string" && OWN_SITE.test(href);
+}
+
 const getImageUrl = createGetUrl(docsImageRoute);
 
 export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {

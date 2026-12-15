@@ -14,26 +14,32 @@ interface TauriWindow extends Window {
 }
 
 /**
- * Opens an address outside the app: a new tab in a browser, the default
- * browser from the desktop app (src-tauri/src/help.rs, which only opens its
- * own fixed addresses), where a link would otherwise take over the app's own
- * window.
+ * Opens an address from the app. The desktop app hands it to the default
+ * browser (src-tauri/src/help.rs, which only opens its own fixed addresses),
+ * where a link would otherwise take over the app's own window. In a browser,
+ * our own sites (the docs) open in the same tab, so Back returns to the app,
+ * and third-party sites (GitHub) open in a new tab.
  */
-const openOutside = (url: string, command: string): void => {
+const openAddress = (url: string, command: string, newTab: boolean): void => {
 	const internals = (window as TauriWindow).__TAURI_INTERNALS__;
 	if (internals) {
 		internals.invoke(command).catch(() => undefined);
 		return;
 	}
-	window.open(url, "_blank", "noopener,noreferrer");
+	if (newTab) {
+		window.open(url, "_blank", "noopener,noreferrer");
+		return;
+	}
+	window.location.assign(url);
 };
 
-/** Opens the docs outside the app. */
-export const openDocs = (): void => openOutside(DOCS_URL, "open_docs");
+/** Opens the docs: the same tab in a browser. */
+export const openDocs = (): void => openAddress(DOCS_URL, "open_docs", false);
 
-/** Opens the code on GitHub outside the app. */
-export const openSource = (): void => openOutside(SOURCE_URL, "open_source");
+/** Opens the code on GitHub: a new tab in a browser. */
+export const openSource = (): void =>
+	openAddress(SOURCE_URL, "open_source", true);
 
-/** Opens the download page outside the app. */
+/** Opens the download page on the docs: the same tab in a browser. */
 export const openDownload = (): void =>
-	openOutside(DOWNLOAD_URL, "open_download");
+	openAddress(DOWNLOAD_URL, "open_download", false);
