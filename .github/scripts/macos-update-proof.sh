@@ -99,9 +99,15 @@ for _ in $(seq 1 60); do
 done
 sleep 12
 echo "after update $(version)"
-osascript -e 'tell application "Ground" to activate'
-osascript -e 'tell application "System Events" to keystroke "k" using command down'; sleep 2
-osascript -e 'tell application "System Events" to keystroke "Settings"'; sleep 2
-osascript -e 'tell application "System Events" to key code 36'; sleep 4
+echo "running: $(pgrep -x ground-desktop | wc -l | tr -d ' ') ground-desktop process(es)"; ps -axo pid,lstart,comm | grep -i ground | grep -v grep
+osascript -e 'tell application "System Events" to set frontmost of process "Ground" to true'; sleep 2
+# Settings: Cmd+, opens it; the palette (Cmd+K, "Settings") is the fallback.
+osascript -e 'tell application "System Events" to keystroke "," using command down'; sleep 3
+if ! button "Check for updates" find 3; then
+	osascript -e 'tell application "System Events" to keystroke "k" using command down'; sleep 2
+	osascript -e 'tell application "System Events" to keystroke "Settings"'; sleep 2
+	osascript -e 'tell application "System Events" to key code 36'; sleep 4
+	button "Check for updates" find 3 || echo "warning: Settings not open"
+fi
 shot updated-version
 [ "$(version)" != "$from" ] && echo "UPDATED $from -> $(version)"
