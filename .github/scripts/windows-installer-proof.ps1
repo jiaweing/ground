@@ -73,6 +73,8 @@ if ($Kind -eq "msi") {
 	Start-Process $local
 	Start-Sleep 6; Shot "nsis-welcome"
 	Press "Next >"; Start-Sleep 2; Shot "nsis-folder"
+	# Next > through the folder pages (install folder, Start menu folder) until the Install button shows.
+	for ($i = 0; $i -lt 4 -and -not (Find "Install" 2); $i++) { Press "Next >"; Start-Sleep 2; Shot "nsis-page" }
 	Press "Install"; Start-Sleep 2; Shot "nsis-installing"
 	$fin = Find "Finish" 120
 	Start-Sleep 1; Shot "nsis-finished"
