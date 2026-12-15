@@ -14,9 +14,9 @@ function DocsLink({ external, ...props }: LinkProps) {
 export function getMDXComponents(components?: MDXComponents) {
 	return {
 		...defaultMdxComponents,
-		a: DocsLink,
 		AppDownloads,
 		CliDownloads,
+		a: DocsLink,
 		...components,
 	} satisfies MDXComponents;
 }
