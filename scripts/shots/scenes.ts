@@ -514,6 +514,7 @@ async function openDatabase(page: Page, view: string): Promise<void> {
 	}, DB_FILES);
 	await page.goto(new URL(dbUrl(view), page.url()).href);
 	await dbArea(page).getByRole("button", { name: "Add a view" }).waitFor();
+	await expectView(page, `${view.charAt(0).toUpperCase()}${view.slice(1)}`);
 	await page.mouse.move(2, 600);
 }
 
@@ -533,6 +534,18 @@ async function expectView(page: Page, name: string): Promise<void> {
 	const inUrl = new URL(page.url()).searchParams.get("view");
 	if (inUrl !== name.toLowerCase()) {
 		throw new Error(`Expected ?view=${name.toLowerCase()}, found ${inUrl}`);
+	}
+	// On a phone the tabs scroll sideways: the open one must be in sight.
+	const hidden = await dbArea(page)
+		.locator('button[aria-current="page"][data-view-tab]')
+		.first()
+		.evaluate((tab) => {
+			const box = tab.parentElement?.getBoundingClientRect();
+			const rect = tab.getBoundingClientRect();
+			return box ? rect.left < box.left - 1 || rect.right > box.right + 1 : true;
+		});
+	if (hidden) {
+		throw new Error(`The ${name} tab is scrolled out of sight`);
 	}
 }
 
@@ -585,19 +598,19 @@ async function expectDrawer(page: Page, variant: Variant): Promise<void> {
 			};
 		});
 	});
-	const panel = found.at(-1);
-	if (!panel) {
+	const last = found.at(-1);
+	if (!last) {
 		throw new Error("No drawer is open");
 	}
 	const problems = [
-		panel.height > panel.screen / 2 + 1 &&
-			`${Math.round(panel.height)}px high on a ${panel.screen}px screen`,
-		panel.screen - panel.bottom > 24 &&
-			`${Math.round(panel.screen - panel.bottom)}px above the bottom edge`,
-		(panel.left > 16 || panel.width - panel.right > 16) &&
+		last.height > last.screen / 2 + 1 &&
+			`${Math.round(last.height)}px high on a ${last.screen}px screen`,
+		last.screen - last.bottom > 24 &&
+			`${Math.round(last.screen - last.bottom)}px above the bottom edge`,
+		(last.left > 16 || last.width - last.right > 16) &&
 			"not the width of the screen",
-		!["auto", "scroll"].includes(panel.overflow) &&
-			`overflow-y is ${panel.overflow}`,
+		!["auto", "scroll"].includes(last.overflow) &&
+			`overflow-y is ${last.overflow}`,
 	].filter(Boolean);
 	if (problems.length > 0) {
 		throw new Error(`The drawer is wrong: ${problems.join(", ")}`);

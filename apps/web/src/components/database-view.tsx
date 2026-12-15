@@ -180,8 +180,29 @@ function ViewTabs({
 	views: View[];
 }) {
 	const canBoard = schema.properties.some(canGroupBy);
+	const strip = useRef<HTMLDivElement>(null);
+	// On a narrow screen the tabs scroll sideways: keep the open view in sight.
+	useEffect(() => {
+		const box = strip.current;
+		const tab = box?.querySelector<HTMLElement>(
+			`[data-view-tab="${CSS.escape(active.id)}"]`
+		);
+		if (!(box && tab)) {
+			return;
+		}
+		const left = tab.offsetLeft;
+		const right = left + tab.offsetWidth;
+		if (left < box.scrollLeft) {
+			box.scrollLeft = left;
+		} else if (right > box.scrollLeft + box.clientWidth) {
+			box.scrollLeft = right - box.clientWidth;
+		}
+	}, [active.id]);
 	return (
-		<div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+		<div
+			className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
+			ref={strip}
+		>
 			{views.map((view) => {
 				const Icon = VIEW_ICON[view.type];
 				const current = view.id === active.id;
@@ -192,6 +213,7 @@ function ViewTabs({
 							"flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted",
 							current && "bg-accent font-medium text-foreground"
 						)}
+						data-view-tab={view.id}
 						key={view.id}
 						onClick={() => onPick(view.id)}
 						type="button"
