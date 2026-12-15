@@ -7,26 +7,69 @@ from=${1:?from version}; out=${2:?out dir}
 mkdir -p "$out"
 n=0
 shot() { n=$((n + 1)); f=$(printf "%s/%02d-%s.png" "$out" "$n" "$1"); screencapture -x "$f" && echo "shot $f"; }
-# button <name> <find|press> [tries]: waits for a button with that name in Ground's window,
-# and clicks it with "press". Returns 0 when it was there.
+# Finds an element in Ground's window whose title, description or value holds the text (web view
+# buttons often carry their label on a child text element). Prints "<role> <x> <y>" for its centre,
+# presses it first when the second argument is "press" and it is a button, or prints "none".
+finder=$(mktemp -t find).js
+cat > "$finder" <<'JS'
+function run(argv) {
+	const [text, mode] = argv;
+	const proc = Application("System Events").processes.byName("Ground");
+	function label(e) {
+		let s = "";
+		for (const f of ["title", "description", "value", "name"]) {
+			try { s += "|" + String(e[f]()); } catch (_) {}
+		}
+		return s;
+	}
+	function walk(e, depth) {
+		if (depth > 30) return null;
+		let kids = [];
+		try { kids = e.uiElements(); } catch (_) { return null; }
+		for (const k of kids) {
+			if (label(k).includes(text)) {
+				const role = k.role();
+				const p = k.position(), s = k.size();
+				if (mode === "press" && role === "AXButton") {
+					try { k.actions.byName("AXPress").perform(); return "pressed " + role; } catch (_) {}
+				}
+				return role + " " + Math.round(p[0] + s[0] / 2) + " " + Math.round(p[1] + s[1] / 2);
+			}
+			const r = walk(k, depth + 1);
+			if (r) return r;
+		}
+		return null;
+	}
+	try { return walk(proc.windows[0], 0) || "none"; } catch (e) { return "none " + e; }
+}
+JS
+clicker=$(mktemp -t click).swift
+cat > "$clicker" <<'SWIFT'
+import CoreGraphics
+import Foundation
+let a = CommandLine.arguments
+let p = CGPoint(x: Double(a[1])!, y: Double(a[2])!)
+for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+	CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+	usleep(120000)
+}
+SWIFT
+# button <text> <find|press> [tries]: waits for that text in Ground's window, and with "press"
+# presses its button (AXPress, else a mouse click on its centre). Returns 0 when it was there.
 button() {
 	for _ in $(seq 1 "${3:-60}"); do
-		r=$(osascript <<EOF 2>&1
-tell application "System Events" to tell process "Ground"
-	repeat with e in (entire contents of window 1)
-		try
-			if (role of e is "AXButton") and ((name of e is "$1") or (description of e is "$1") or (title of e is "$1")) then
-				if "$2" is "press" then click e
-				return "found"
-			end if
-		end try
-	end repeat
-end tell
-return "none"
-EOF
-)
-		[ "$r" = found ] && { echo "$2 $1"; return 0; }
-		sleep 3
+		r=$(osascript -l JavaScript "$finder" "$1" "$2" 2>&1)
+		case "$r" in
+		none*) sleep 3; continue ;;
+		pressed*) echo "$r: $1"; return 0 ;;
+		*)
+			echo "found $1: $r"
+			if [ "$2" = press ]; then
+				set -- "$1" "$2" $r
+				swift "$clicker" "$4" "$5" && echo "clicked $1 at $4,$5"
+			fi
+			return 0 ;;
+		esac
 	done
 	echo "no '$1': $r"; return 1
 }
