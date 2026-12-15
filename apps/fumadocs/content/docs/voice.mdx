@@ -1,0 +1,31 @@
+---
+title: Dictation
+description: Speak into a page and the words are written down on your device.
+---
+
+Dictation turns speech into text with a model that runs on your device. The recording is not uploaded.
+
+## Dictate
+
+1. Put the caret where the words should go.
+2. Press the microphone in the top bar of the page (**Dictate**), or choose **Dictate** in the command palette (`Ctrl K` / `Cmd K`).
+3. Speak, then press **Stop** in the dictation bar, or the microphone again.
+
+The dictation bar shows the recording time. After you stop it shows **Writing it down** until the words are in the page. They go where the caret was when you started, or into a new paragraph at the end of the page when there was no caret. If you have opened another page by then, they are added to the end of the page you dictated into.
+
+The microphone shows only where the browser can record. The **×** in the bar (**Cancel dictation**) drops the recording. If the model could not load, the bar offers **Try again** and **Discard**.
+
+## The voice model
+
+The model downloads the first time you dictate, while you are already recording, and the bar shows its progress. If you stop before it is done, the bar shows **Getting the voice model** until it can write the words down. It then works offline, and leaves memory after 5 minutes without dictation.
+
+Pick a model in **Settings > AI > Voice model**.
+
+| Model | Download | Languages |
+|---|---|---|
+| Parakeet v3 (the default) | 409 MB | 25 European languages, the most accurate |
+| Whisper small | 250 MB | Many languages |
+| Whisper base | 80 MB | Many languages |
+| Moonshine base | 63 MB | English only, the fastest |
+
+Picking a model downloads it if it is not on this device yet, and **Cancel** stops the download. **Delete unused downloads** removes models you no longer use.

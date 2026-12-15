@@ -177,7 +177,7 @@ jobs:
           set -euo pipefail
           # No mapfile: the macOS runners have Bash 3.2.
           files=()
-          while IFS= read -r f; do files+=("$f"); done < <(find "$BUNDLES" -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \))
+          while IFS= read -r f; do files+=("$f"); done < <(find "$BUNDLES" -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" -o -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \) -not -name "linuxdeploy*")
           if [ "${#files[@]}" -eq 0 ]; then
             echo "::error::No installers found in $BUNDLES"
             exit 1

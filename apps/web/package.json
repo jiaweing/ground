@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "scripts": {
     "build": "next build && node -e \"require('node:fs').copyFileSync('public/.assetsignore', 'out/.assetsignore')\"",

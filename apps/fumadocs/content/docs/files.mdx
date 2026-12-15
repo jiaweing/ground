@@ -1,0 +1,60 @@
+---
+title: Your files
+description: Where Ground keeps your pages, how to open a folder of Markdown files, and how to import and export.
+---
+
+Every page is a Markdown file. Ground reads and writes the files directly, so what you see in Ground is what is on disk.
+
+## Where pages are kept
+
+- **Web app:** in this browser's private storage until you open a folder.
+- **Desktop app:** in the app's own storage until you open a folder. After that it opens the same folder each time it starts.
+- **Android:** in the `Ground` folder in the app's own storage.
+
+**Settings > Import and export > Workspace** shows which one is in use.
+
+## Open a Markdown folder
+
+Choose **Open a Markdown folder** in the workspace menu or the command palette and pick a folder on your computer, such as an Obsidian vault. Ground works on the files in it from then on. **Open another folder** switches to a different one.
+
+This works in Chrome, Edge and the desktop app. In the browser, Ground remembers the folder. When the browser wants your permission again, Ground shows a button to open it.
+
+Change a file in another app and Ground picks it up when you switch back to it.
+
+## How the folder looks
+
+```
+My notes/
+├── Plan.md
+├── Plan/
+│   └── Week 1.md
+├── attachments/
+│   └── diagram.png
+└── .trash/
+```
+
+- A page with subpages is a file, `Plan.md`, next to a folder, `Plan/`, that holds them.
+- Images and files you paste or drop into a page go in `attachments`.
+- The page icon and cover are in the page's front matter.
+- Trashed pages go to `.trash`, under the path they had.
+- Folders whose names start with a dot, such as `.obsidian` and `.git`, and `node_modules` are left alone.
+
+The full layout, including databases, is in [Folder format](/docs/format), also on [GitHub](https://github.com/jiaweing/ground/blob/main/docs/format.md).
+
+## Import Markdown
+
+**Import Markdown** in the workspace menu, the command palette or **Settings > Import and export** takes `.md` files or a zip of them. In a desktop browser it also takes a whole folder, with its subfolders, images and files.
+
+Pages keep their nesting and land at the top level of the sidebar. A first heading that repeats the page title is dropped. A file whose name is already in your workspace is skipped and listed at the end. When the import is done, **Open imported pages** opens them.
+
+A Notion export dropped here is imported as in [Import from Notion](/docs/notion-import).
+
+## Export
+
+Choose **Export** in a page's **⋯** menu, or **Export workspace** in the workspace menu, the command palette or Settings. Pick what to export:
+
+- **This page**
+- **This page and subpages**, when it has any
+- **Whole workspace**
+
+**Include images and files** adds the files the pages link to, and is on by default. One file downloads as `.md`; more than one downloads as a zip.
