@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FileBar } from "@/components/file-view/file-bar";
-import { type ViewerProps, zoomStep } from "@/components/file-view/viewer";
+import {
+	barRoom,
+	type ViewerProps,
+	zoomStep,
+} from "@/components/file-view/viewer";
 
 /** The room around a picture that fits the window. */
 const MARGIN = 48;
@@ -60,9 +64,13 @@ export function ImageView({ handle, name, onFail, onReady }: ViewerProps) {
 		if (!element) {
 			return;
 		}
-		// The outer size: a scroll bar must not change what fits.
+		// The outer size: a scroll bar must not change what fits. Less the part
+		// under the desktop title bar.
 		const observer = new ResizeObserver(() =>
-			setRoom({ height: element.offsetHeight, width: element.offsetWidth })
+			setRoom({
+				height: element.offsetHeight - barRoom(element),
+				width: element.offsetWidth,
+			})
 		);
 		observer.observe(element);
 		return () => observer.disconnect();

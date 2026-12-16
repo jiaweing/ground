@@ -16,3 +16,7 @@ export const zoomStep = (zoom: number, direction: -1 | 1): number =>
 	(direction === 1
 		? ZOOMS.find((step) => step > zoom + 0.01)
 		: ZOOMS.findLast((step) => step < zoom - 0.01)) ?? zoom;
+
+/** The height a scroll area keeps free under the desktop title bar (index.css). */
+export const barRoom = (element: Element): number =>
+	Number.parseFloat(getComputedStyle(element).paddingTop) || 0;

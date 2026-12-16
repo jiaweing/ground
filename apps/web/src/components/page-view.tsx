@@ -498,6 +498,7 @@ export function PageView({
 				// The cover reaches a little past the text on each side, so the icon sits inside its corner.
 				<div
 					className={cn("mx-auto w-full px-3 pt-1 md:px-18 md:pt-2", column)}
+					data-slot="page-cover"
 				>
 					<PageCover
 						cover={meta.cover}

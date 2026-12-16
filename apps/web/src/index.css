@@ -101,98 +101,102 @@
 }
 
 /*
- * The page scrolls under the top bar and blurs there: strongest at the top
- * edge, none at the bar's bottom edge, with no line. Five backdrop blurs from
- * 1 to 16 px, each masked to a band that sits higher the stronger it is,
- * over a tint of the background that keeps the bar's buttons readable.
+ * The page scrolls under the top bar and fades into the background there, with
+ * no line: a veil a little taller than the bar, over two backdrop blurs. The
+ * light one reaches further down than the strong one, so the page goes soft
+ * before it is gone.
  */
-[data-slot="bar-blur"] {
+[data-slot="bar-veil"] {
 	display: none;
 }
 
-:root[data-window] [data-slot="bar-blur"] {
+:root[data-window] [data-slot="bar-veil"] {
 	position: absolute;
 	inset: 0 0 auto;
 	/* Above the page's own layers (icon, block handles: 10), below the bar. */
 	z-index: 15;
 	display: block;
-	height: var(--window-bar);
+	height: calc(var(--window-bar) + 1.6rem);
 	pointer-events: none;
 	background: linear-gradient(
 		to bottom,
-		color-mix(in oklab, var(--background) 92%, transparent),
-		color-mix(in oklab, var(--background) 85%, transparent) 50%,
-		color-mix(in oklab, var(--background) 55%, transparent) 75%,
-		transparent
-	);
-}
-
-:root[data-window] [data-slot="bar-blur"] > span {
-	position: absolute;
-	inset: 0;
-	-webkit-backdrop-filter: blur(var(--bar-blur));
-	backdrop-filter: blur(var(--bar-blur));
-	-webkit-mask-image: var(--bar-band);
-	mask-image: var(--bar-band);
-}
-
-:root[data-window] [data-slot="bar-blur"] > span:nth-child(1) {
-	--bar-blur: 1px;
-	--bar-band: linear-gradient(
-		to top,
-		transparent 0%,
-		#000 16.7%,
-		#000 33.3%,
-		transparent 50%
-	);
-}
-
-:root[data-window] [data-slot="bar-blur"] > span:nth-child(2) {
-	--bar-blur: 2px;
-	--bar-band: linear-gradient(
-		to top,
-		transparent 16.7%,
-		#000 33.3%,
-		#000 50%,
-		transparent 66.7%
-	);
-}
-
-:root[data-window] [data-slot="bar-blur"] > span:nth-child(3) {
-	--bar-blur: 4px;
-	--bar-band: linear-gradient(
-		to top,
-		transparent 33.3%,
-		#000 50%,
-		#000 66.7%,
-		transparent 83.3%
-	);
-}
-
-:root[data-window] [data-slot="bar-blur"] > span:nth-child(4) {
-	--bar-blur: 8px;
-	--bar-band: linear-gradient(
-		to top,
-		transparent 50%,
-		#000 66.7%,
-		#000 83.3%,
+		var(--background) 0%,
+		color-mix(in oklch, var(--background) 94%, transparent) 22%,
+		color-mix(in oklch, var(--background) 78%, transparent) 48%,
+		color-mix(in oklch, var(--background) 42%, transparent) 72%,
 		transparent 100%
 	);
 }
 
-:root[data-window] [data-slot="bar-blur"] > span:nth-child(5) {
-	--bar-blur: 16px;
-	--bar-band: linear-gradient(to top, transparent 66.7%, #000 83.3%);
+:root[data-window] [data-slot="bar-veil"]::before,
+:root[data-window] [data-slot="bar-veil"]::after {
+	position: absolute;
+	inset: 0;
+	content: "";
 }
 
-:root[data-window] [data-slot="page-scroll"] {
+:root[data-window] [data-slot="bar-veil"]::before {
+	-webkit-backdrop-filter: blur(3px);
+	backdrop-filter: blur(3px);
+	-webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+	mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+}
+
+:root[data-window] [data-slot="bar-veil"]::after {
+	-webkit-backdrop-filter: blur(14px);
+	backdrop-filter: blur(14px);
+	-webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 72%);
+	mask-image: linear-gradient(to bottom, #000 30%, transparent 72%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	:root[data-window] [data-slot="bar-veil"]::before,
+	:root[data-window] [data-slot="bar-veil"]::after {
+		display: none;
+	}
+}
+
+/*
+ * Whatever scrolls under the bar keeps the bar's height free inside its own
+ * scroll area, so it starts in full view. A file has a scroll area of its own.
+ */
+:root[data-window] [data-slot="page-scroll"],
+:root[data-window] [data-slot="file-scroll"],
+:root[data-window] [data-slot="file-view"][data-state="card"] {
 	padding-top: var(--window-bar);
 	scroll-padding-top: var(--window-bar);
 }
 
+:root[data-window]
+	[data-slot="page-scroll"]:has(> [data-slot="file-view"]:first-child) {
+	padding-top: 0;
+}
+
+/* These sit close to the top of the page: clear of the end of the veil too. */
+:root[data-window] [data-slot="page-cover"],
+:root[data-window] [data-slot="page-notice"] {
+	padding-top: 1.5rem;
+}
+
 /* The scrollbar starts below the bar, clear of the window buttons. */
-:root[data-window] [data-slot="page-scroll"]::-webkit-scrollbar-track {
+:root[data-window] [data-slot="page-scroll"]::-webkit-scrollbar-track,
+:root[data-window] [data-slot="file-scroll"]::-webkit-scrollbar-track {
 	margin-top: var(--window-bar);
+}
+
+/* One particle of the season (components/seasonal-bar.tsx). */
+@keyframes season-fall {
+	from {
+		transform: translateY(-20%);
+	}
+
+	to {
+		transform: translateY(120%) translateX(var(--season-drift)) rotate(360deg);
+	}
+}
+
+.season-particle {
+	animation: season-fall linear infinite;
 }
 
 /* Side drawers open below the window buttons. */

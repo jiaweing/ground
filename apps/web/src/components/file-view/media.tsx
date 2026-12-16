@@ -52,7 +52,7 @@ const useMediaUrl = (
 export function VideoView({ handle, name, onFail, onReady }: ViewerProps) {
 	const url = useMediaUrl(handle, onFail);
 	return url ? (
-		<div className="flex min-h-0 flex-1 items-center justify-center pb-[env(safe-area-inset-bottom)] md:p-6">
+		<div className="flex min-h-0 flex-1 items-center justify-center pt-(--window-bar,0px) pb-[env(safe-area-inset-bottom)] md:p-6 md:pt-[calc(1.5rem+var(--window-bar,0px))]">
 			{/* biome-ignore lint/a11y/useMediaCaption: the user's own file; its captions are inside it */}
 			<video
 				aria-label={name}
@@ -71,7 +71,7 @@ export function VideoView({ handle, name, onFail, onReady }: ViewerProps) {
 export function AudioView({ handle, name, onFail, onReady }: ViewerProps) {
 	const url = useMediaUrl(handle, onFail);
 	return url ? (
-		<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-5 pb-16">
+		<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-5 pt-(--window-bar,0px) pb-16">
 			<p className="max-w-full break-words text-center font-medium text-base">
 				{name}
 			</p>

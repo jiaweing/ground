@@ -4,7 +4,7 @@ import type { PDFDocumentLoadingTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { FileBar } from "@/components/file-view/file-bar";
 import { loadPdfjs } from "@/components/file-view/pdfjs";
-import type { ViewerProps } from "@/components/file-view/viewer";
+import { barRoom, type ViewerProps } from "@/components/file-view/viewer";
 import { SecondaryButton } from "@/components/secondary-button";
 import { openLink } from "@/lib/help";
 import "./pdf.css";
@@ -22,8 +22,8 @@ const WHEEL = 300;
 
 /** What the bar and the wheel use of PDF.js's page viewer. */
 interface PdfPages {
-	currentPageNumber: number;
 	currentScaleValue: string;
+	scrollPageIntoView: (target: { pageNumber: number }) => void;
 	update: () => void;
 	updateScale: (options: {
 		origin?: number[];
@@ -79,6 +79,15 @@ export function PdfView({ handle, name, onFail, onReady }: ViewerProps) {
 				linkService,
 				viewer: element.firstElementChild as HTMLDivElement,
 			});
+			const goTo = shown.scrollPageIntoView.bind(shown);
+			shown.scrollPageIntoView = (target) => {
+				goTo(target);
+				// A page or a place in it stops below the desktop title bar. A new zoom
+				// comes through here as well, and keeps its place by itself.
+				if (!target.allowNegativeOffset) {
+					element.scrollTop -= barRoom(element);
+				}
+			};
 			linkService.setViewer(shown);
 			eventBus.on("pagesinit", () => {
 				shown.currentScaleValue = FIT;
@@ -189,9 +198,7 @@ export function PdfView({ handle, name, onFail, onReady }: ViewerProps) {
 						}
 					}}
 					onPage={(next) => {
-						if (pagesRef.current) {
-							pagesRef.current.currentPageNumber = next;
-						}
+						pagesRef.current?.scrollPageIntoView({ pageNumber: next });
 					}}
 					onZoom={(steps) => pagesRef.current?.updateScale({ steps })}
 					page={page}

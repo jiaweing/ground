@@ -14,12 +14,13 @@ const FRAME = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv
 
 /** Over docx-preview's grey room around the pages: the app's own shows instead. */
 const FRAME_STYLE = `
-html { color-scheme: light; }
+html { color-scheme: light; scroll-padding-top: var(--window-bar, 0px); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-track { margin-top: var(--window-bar, 0px); }
 ::-webkit-scrollbar-thumb { background: transparent content-box; border: 3px solid transparent; border-radius: 9999px; }
 :hover::-webkit-scrollbar-thumb { background-color: rgb(128 128 128 / 0.5); }
-body { margin: 0; font-family: Arial, Helvetica, sans-serif; -webkit-text-size-adjust: none; text-size-adjust: none; }
+body { margin: 0; padding-top: var(--window-bar, 0px); font-family: Arial, Helvetica, sans-serif; -webkit-text-size-adjust: none; text-size-adjust: none; }
 .docx-wrapper { box-sizing: border-box; width: max-content !important; min-width: 100%; padding: 20px 20px 80px !important; background: none !important; }
 .docx-wrapper > section.docx { margin: 0 0 16px !important; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12) !important; }
 `;
@@ -47,6 +48,11 @@ const draw = async (inner: Document, file: File): Promise<number> => {
 		renderAltChunks: false,
 		useBase64URL: true,
 	});
+	// The room under the desktop title bar; the frame does not inherit it.
+	inner.documentElement.style.setProperty(
+		"--window-bar",
+		getComputedStyle(document.documentElement).getPropertyValue("--window-bar")
+	);
 	const own = inner.createElement("style");
 	own.textContent = FRAME_STYLE;
 	inner.head.append(own);

@@ -207,22 +207,6 @@ const pageLink = (
 		: { title: node.title };
 };
 
-/**
- * Desktop window only (index.css): the page blurs under the top bar, strongest
- * at the top edge. Each layer is one blur strength masked to its own band.
- */
-function BarBlur() {
-	return (
-		<div aria-hidden="true" data-slot="bar-blur">
-			<span />
-			<span />
-			<span />
-			<span />
-			<span />
-		</div>
-	);
-}
-
 /** A right-click or a long press on a page in the breadcrumb opens its menu. */
 const crumbMenuHandlers = (
 	node: TreeNode,
@@ -1103,7 +1087,8 @@ export function WorkspaceView({
 					className={pageColumnClass(sidebarStyle, sidebarHidden)}
 					data-slot="page-column"
 				>
-					<BarBlur />
+					{/* Desktop window only (index.css): the page blurs under the top bar. */}
+					<div aria-hidden="true" data-slot="bar-veil" />
 					<header
 						className="flex h-11 pointer-coarse:h-12 shrink-0 items-center gap-1 px-2 md:px-3"
 						data-tauri-drag-region
@@ -1538,7 +1523,10 @@ function BlockedNotice({
 		return null;
 	}
 	return (
-		<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
+		<div
+			className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24"
+			data-slot="page-notice"
+		>
 			<span className="text-muted-foreground">
 				{entry.name} needs your permission again.
 			</span>

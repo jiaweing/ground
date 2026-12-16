@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { sampleFiles } from "./samples";
 
 export interface Variant {
@@ -238,6 +238,86 @@ const LONG_MD = [
 
 const BAR_HEIGHT = 44;
 
+const SUMMER = "2027-07-15T12:00:00";
+const CHRISTMAS = "2027-12-18T12:00:00";
+
+/**
+ * Makes the page the desktop window, on a fixed day so the season in the title
+ * bar does not depend on when the shots are taken. Holds after a reload.
+ */
+async function desktopWindow(page: Page, date: string): Promise<void> {
+	await page.clock.setFixedTime(new Date(date));
+	await page.addInitScript(() => {
+		document.addEventListener("DOMContentLoaded", () => {
+			document.documentElement.dataset.window = "controls";
+		});
+	});
+	await page.reload();
+}
+
+/** What the season draws: its name, and how many particles are in sight. */
+const seasonShown = (page: Page) =>
+	page.evaluate(() => {
+		const layer = document.querySelector<HTMLElement>(
+			'[data-slot="seasonal-bar"]'
+		);
+		return layer
+			? `${layer.dataset.season} ${layer.childElementCount} ${getComputedStyle(layer).display}`
+			: "none";
+	});
+
+async function expectSeason(page: Page, wanted: string): Promise<void> {
+	// The layer is a file of its own.
+	await page.waitForTimeout(800);
+	const found = await seasonShown(page);
+	if (found !== wanted) {
+		throw new Error(`The season is "${found}", not "${wanted}"`);
+	}
+}
+
+/**
+ * Christmas in the desktop title bar. It must not take clicks from the bar, be
+ * gone with reduced motion, and stay away from the browser version.
+ */
+const christmasBar: Scene["act"] = async (page, { variant }) => {
+	await writePages(page, variant);
+	await page.clock.setFixedTime(new Date(CHRISTMAS));
+	await page.reload();
+	await page.getByLabel("Page content").getByText("What changed").waitFor();
+	await expectSeason(page, "none");
+	await desktopWindow(page, CHRISTMAS);
+	await page.getByLabel("Page content").getByText("What changed").waitFor();
+	await expectSeason(page, "christmas 30 block");
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await expectSeason(page, "christmas 30 none");
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.getByRole("button", { name: "Page actions" }).click();
+	await page.getByRole("menuitem", { name: "Export" }).waitFor();
+	await page.keyboard.press("Escape");
+	await page.mouse.move(900, 600);
+};
+
+/** The switch turns the season off and on; Preview shows another for a while. */
+const seasonSettings: Scene["act"] = async (page, { variant }) => {
+	await writePages(page, variant);
+	await desktopWindow(page, CHRISTMAS);
+	await page.getByLabel("Page content").getByText("What changed").waitFor();
+	await openSettingsSection(page, variant, "General");
+	const toggle = page.getByRole("switch", { name: "Seasonal effects" });
+	await toggle.click();
+	await expectSeason(page, "none");
+	await page.getByRole("combobox", { name: "Season to preview" }).click();
+	await page.getByRole("option", { name: "Halloween" }).click();
+	await page.getByRole("button", { name: "Preview" }).click();
+	await expectSeason(page, "halloween 30 block");
+	await page.getByRole("button", { exact: true, name: "Preview" }).waitFor();
+	await expectSeason(page, "none");
+	await toggle.click();
+	await expectSeason(page, "christmas 30 block");
+	await page.getByRole("button", { name: "Preview" }).click();
+	await page.getByRole("button", { name: "Previewing" }).waitFor();
+};
+
 /**
  * The desktop window in a browser: the page scrolls under the top bar. Fails
  * when the page does not reach the window's top edge or covers the bar's buttons.
@@ -253,10 +333,9 @@ const titleBar =
 		await page.evaluate((value) => {
 			localStorage.setItem("ground:sidebar-style", value);
 		}, style);
-		await page.reload();
+		await desktopWindow(page, SUMMER);
 		await page.getByLabel("Page content").getByText("Day 12").waitFor();
 		const problem = await page.evaluate((height) => {
-			document.documentElement.dataset.window = "controls";
 			const column = document.querySelector('[data-slot="page-column"]');
 			const scroller = document.querySelector('[data-slot="page-scroll"]');
 			const bar = column?.querySelector(":scope > header");
@@ -1303,6 +1382,53 @@ const file = (
 
 const bar = (page: Page) => page.getByRole("toolbar", { name: "View" });
 
+/**
+ * A file in the desktop window, scrolled a little. Its own scroll area reaches
+ * the window's top edge, and what is in it starts below the bar.
+ */
+const fileUnderBar = (
+	name: string,
+	path: string,
+	after?: (page: Page) => Promise<void>
+): Scene => ({
+	act: async (page, { variant }) => {
+		await openTrip(page, variant);
+		await desktopWindow(page, SUMMER);
+		await expectPage(page, PLAN);
+		await openFile(page, variant, path);
+		const problem = await page.evaluate((height) => {
+			const column = document.querySelector('[data-slot="page-column"]');
+			const area = document.querySelector<HTMLElement>(
+				'[data-slot="file-scroll"]'
+			);
+			if (!(column && area)) {
+				return "no page column or scroll area";
+			}
+			const { top } = column.getBoundingClientRect();
+			if (area.getBoundingClientRect().top !== top) {
+				return "the file does not reach the top edge";
+			}
+			const inner =
+				area instanceof HTMLIFrameElement ? area.contentDocument?.body : area;
+			const room = inner ? getComputedStyle(inner).paddingTop : "none";
+			return room === `${height}px` ? null : `the room on top is ${room}`;
+		}, BAR_HEIGHT);
+		if (problem) {
+			throw new Error(problem);
+		}
+		if (after) {
+			await after(page);
+			return;
+		}
+		await page.mouse.move(800, 600);
+		await page.mouse.wheel(0, 160);
+		await page.waitForTimeout(400);
+	},
+	fresh: true,
+	name,
+	only: "desktop",
+});
+
 const expectText = async (
 	page: Page,
 	what: string,
@@ -1315,6 +1441,17 @@ const expectText = async (
 	}
 	await page.waitForTimeout(0);
 };
+
+/** Nothing between the bar and what should sit right under it. */
+async function startsAtBar(target: Locator): Promise<void> {
+	const bottom = (edge: Element) => edge.getBoundingClientRect().bottom;
+	const header = target.page().locator('[data-slot="page-column"] > header');
+	const top = (await target.boundingBox())?.y ?? Number.NaN;
+	const gap = Math.round(top - (await header.evaluate(bottom)));
+	if (!(Math.abs(gap) <= 1)) {
+		throw new Error(`It starts ${gap} px from the bar`);
+	}
+}
 
 const FILE_SCENES: Scene[] = [
 	{
@@ -1410,6 +1547,25 @@ const FILE_SCENES: Scene[] = [
 	file("file-video", "Crossing.webm"),
 	file("file-audio", "Tide bell.wav"),
 	file("file-text", "Read me.txt"),
+	fileUnderBar("title-bar-pdf", "Coast guide.pdf"),
+	fileUnderBar("title-bar-pdf-page", "Coast guide.pdf", async (page) => {
+		const input = bar(page).getByRole("textbox");
+		await input.fill("2");
+		await input.press("Enter");
+		await page.waitForTimeout(800);
+		await startsAtBar(page.locator(".pdf-pages .page").nth(1));
+	}),
+	fileUnderBar("title-bar-word", "Walking weekend.docx"),
+	fileUnderBar("title-bar-excel", "Budget.xlsx", async (page) => {
+		await page.getByRole("tab", { name: "Steps" }).click();
+		await page.mouse.move(800, 600);
+		await page.mouse.wheel(0, 410);
+		await page.waitForTimeout(400);
+		await startsAtBar(page.getByRole("columnheader").first());
+	}),
+	fileUnderBar("title-bar-slides", "Coast talk.pptx"),
+	fileUnderBar("title-bar-image", "Harbour.png"),
+	fileUnderBar("title-bar-text", "Read me.txt"),
 	file("file-other", "Old letter.doc", undefined, CARD),
 	file("file-torn", "Torn.pdf", undefined, CARD),
 ];
@@ -1481,6 +1637,18 @@ export const SCENES: Scene[] = [
 		act: titleBar("inset"),
 		fresh: true,
 		name: "title-bar-inset",
+		only: "desktop",
+	},
+	{
+		act: christmasBar,
+		fresh: true,
+		name: "title-bar-christmas",
+		only: "desktop",
+	},
+	{
+		act: seasonSettings,
+		fresh: true,
+		name: "settings-seasonal",
 		only: "desktop",
 	},
 	{

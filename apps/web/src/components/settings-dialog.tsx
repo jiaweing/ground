@@ -1,6 +1,14 @@
 "use client";
 
 import { Dialog, DialogClose } from "@ground/ui/components/dialog";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@ground/ui/components/select";
+import { Switch } from "@ground/ui/components/switch";
 import { cn } from "@ground/ui/lib/utils";
 import {
 	CheckIcon,
@@ -28,7 +36,15 @@ import {
 	useAppUpdate,
 } from "@/lib/app-update";
 import { isDesktop } from "@/lib/desktop-folder";
+import { useDesktopWindow } from "@/lib/desktop-window";
 import { openDownload, openSource } from "@/lib/help";
+import {
+	previewSeason,
+	setSeasonalEffects,
+	useSeasonalEffects,
+	useSeasonPreview,
+} from "@/lib/seasonal-effects";
+import { SEASONS, type SeasonId, seasonName } from "@/lib/seasons";
 import {
 	SIDEBAR_STYLES,
 	type SidebarStyle,
@@ -63,8 +79,8 @@ const SECTIONS: { label: string; value: Section }[] = [
 
 /**
  * Settings (docs/design/app-ui.md, Settings dialog). Only sections that work are
- * listed: General (theme, sidebar style, a link to the code, the app's version),
- * Workspaces (where folders can be opened), AI (search and voice models) and
+ * listed: General (theme, sidebar style, the season in the desktop title bar, a
+ * link to the code, the app's version), Workspaces (where folders can be opened), AI (search and voice models) and
  * Import and export. Changes save as they are made. On phones the sheet opens on
  * the list of sections; tapping one pushes it, with a back button.
  */
@@ -209,6 +225,7 @@ export function SettingsDialog({
 							<>
 								<ThemeRow />
 								<SidebarRow />
+								<SeasonRow />
 								<Row
 									label="Source code"
 									note="Ground is open source, MIT license"
@@ -304,7 +321,7 @@ function Row({
 	children: ReactNode;
 	className?: string;
 	label: string;
-	note?: string;
+	note?: ReactNode;
 }) {
 	return (
 		<div
@@ -489,6 +506,71 @@ function SidebarRow() {
 						</span>
 					</button>
 				))}
+			</div>
+		</Row>
+	);
+}
+
+const SEASON_ITEMS = SEASONS.map((season) => ({
+	label: seasonName(season),
+	value: season.id,
+}));
+
+/** The desktop app only: the season in the title bar, and a look at each one. */
+function SeasonRow() {
+	const desktop = useDesktopWindow();
+	const on = useSeasonalEffects();
+	const previewing = useSeasonPreview() !== null;
+	const [picked, setPicked] = useState<SeasonId>("christmas");
+	if (!desktop) {
+		return null;
+	}
+	return (
+		<Row
+			label="Seasonal effects"
+			note={
+				<>
+					<span className="motion-reduce:hidden">
+						Festive effects in the title bar on special dates
+					</span>
+					<span className="hidden motion-reduce:inline">
+						Hidden while this computer is set to reduce motion
+					</span>
+				</>
+			}
+		>
+			<Switch
+				aria-label="Seasonal effects"
+				checked={on}
+				onCheckedChange={setSeasonalEffects}
+			/>
+			<div className="flex w-full items-center gap-2 motion-reduce:hidden">
+				<Select
+					items={SEASON_ITEMS}
+					onValueChange={(id) => {
+						if (id) {
+							setPicked(id);
+						}
+					}}
+					value={picked}
+				>
+					<SelectTrigger aria-label="Season to preview" className="h-8 flex-1">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{SEASON_ITEMS.map(({ label, value }) => (
+							<SelectItem key={value} value={value}>
+								{label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<SecondaryButton
+					disabled={previewing}
+					onClick={() => previewSeason(picked)}
+				>
+					{previewing ? "Previewing" : "Preview"}
+				</SecondaryButton>
 			</div>
 		</Row>
 	);

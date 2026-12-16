@@ -34,7 +34,10 @@ export function TextView({ handle, onFail, onReady }: ViewerProps) {
 	}, [handle, onFail, onReady]);
 
 	return text === null ? null : (
-		<div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+		<div
+			className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]"
+			data-slot="file-scroll"
+		>
 			<div className="mx-auto max-w-[912px] px-5 pt-6 pb-16 md:px-24">
 				<pre className="whitespace-pre-wrap break-words font-sans text-base leading-7">
 					{text}
