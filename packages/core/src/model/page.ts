@@ -1,4 +1,4 @@
-import { z } from "zod";
+/** What a page is. It has no schemas (page-schema.ts), so the app starts without zod. */
 
 /** Colours shared by covers, select options and callouts (see app-ui.md). */
 export const PAGE_COLORS = [
@@ -12,64 +12,66 @@ export const PAGE_COLORS = [
 	"pink",
 	"brand",
 ] as const;
-export const pageColorSchema = z.enum(PAGE_COLORS);
-export type PageColor = z.infer<typeof pageColorSchema>;
+export type PageColor = (typeof PAGE_COLORS)[number];
 
 /**
  * `page` is a Markdown note, `database` is a note whose rows are the notes in
  * its folder, `folder` is a plain folder with no note of the same name.
  */
-export const pageKindSchema = z.enum(["page", "database", "folder"]);
-export type PageKind = z.infer<typeof pageKindSchema>;
+export const PAGE_KINDS = ["page", "database", "folder"] as const;
+export type PageKind = (typeof PAGE_KINDS)[number];
 
-export const coverSchema = z.discriminatedUnion("kind", [
-	z.object({ color: pageColorSchema, kind: z.literal("color") }),
-	z.object({
-		kind: z.literal("image"),
-		/** Vertical focus point from 0 (top) to 1 (bottom). */
-		offsetY: z.number().min(0).max(1),
-		/** Workspace-relative path, for example `attachments/cover.png`. */
-		src: z.string().min(1),
-	}),
-]);
-export type Cover = z.infer<typeof coverSchema>;
+export type Cover =
+	| { color: PageColor; kind: "color" }
+	| {
+			kind: "image";
+			/** Vertical focus point from 0 (top) to 1 (bottom). */
+			offsetY: number;
+			/** Workspace-relative path, for example `attachments/cover.png`. */
+			src: string;
+	  };
 
-export const isoDateTimeSchema = z.iso.datetime({ offset: true });
-
-export const pageMetaSchema = z.object({
-	cover: coverSchema.nullable(),
-	created: isoDateTimeSchema,
-	favorite: z.boolean(),
-	icon: z.string().nullable(),
-	id: z.string().min(1),
-	kind: pageKindSchema,
+export interface PageMeta {
+	cover: Cover | null;
+	/** ISO 8601 date time with offset, as are `trashedAt` and `updated`. */
+	created: string;
+	favorite: boolean;
+	icon: string | null;
+	id: string;
+	kind: PageKind;
 	/** Fractional index among siblings; null sorts after ordered siblings by title. */
-	order: z.string().nullable(),
-	parentId: z.string().nullable(),
-	template: z.boolean(),
-	title: z.string(),
-	trashedAt: isoDateTimeSchema.nullable(),
-	updated: isoDateTimeSchema,
-});
-export type PageMeta = z.infer<typeof pageMetaSchema>;
+	order: string | null;
+	parentId: string | null;
+	template: boolean;
+	title: string;
+	trashedAt: string | null;
+	updated: string;
+}
 
 /** Fields a client may change directly; title, parent and order have their own operations. */
-export const pageMetaPatchSchema = z
-	.object({
-		cover: coverSchema.nullable(),
-		favorite: z.boolean(),
-		icon: z.string().nullable(),
-		template: z.boolean(),
-	})
-	.partial();
-export type PageMetaPatch = z.infer<typeof pageMetaPatchSchema>;
+export type PageMetaPatch = Partial<
+	Pick<PageMeta, "cover" | "favorite" | "icon" | "template">
+>;
 
 /** A page in the tree index, with its workspace-relative file path. */
-export const pageEntrySchema = pageMetaSchema.extend({
+export interface PageEntry extends PageMeta {
 	/** `Projects/Launch plan.md`, a folder path for folders, under `.trash/` when trashed. */
-	path: z.string(),
-});
-export type PageEntry = z.infer<typeof pageEntrySchema>;
+	path: string;
+}
+
+const ISO_DATE_TIME =
+	/^(\d{4})-(0[1-9]|1[0-2])-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
+/** Whether `text` is an ISO 8601 date time with an offset, on a day that exists. */
+export const isIsoDateTime = (text: string): boolean => {
+	const [, year, month, day] = (ISO_DATE_TIME.exec(text) ?? []).map(Number);
+	if (year === undefined || month === undefined || day === undefined) {
+		return false;
+	}
+	const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+	const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+	return day >= 1 && day <= (days[month - 1] ?? 0);
+};
 
 export const UNTITLED = "Untitled";
 

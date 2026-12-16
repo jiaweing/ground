@@ -7,7 +7,8 @@ import { cn } from "@ground/ui/lib/utils";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { buildExport, download } from "@/lib/transfer";
+import { download } from "@/lib/download";
+import { buildExport } from "@/lib/transfer";
 import type { TreeNode, Workspace } from "@/lib/workspace";
 
 type What = "page" | "subpages" | "workspace";

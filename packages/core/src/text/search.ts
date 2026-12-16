@@ -1,4 +1,4 @@
-import { splitFrontMatter } from "../files/front-matter";
+import { splitFrontMatter } from "../files/note-text";
 
 /** A page as the quick search sees it: its title, where it sits, and its text one line per block. */
 export interface SearchDoc {

@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { noteHeader } from "../src/files/note-header";
+import { quickHeader } from "../src/files/quick-header";
 import {
 	buildTree,
 	noteHead,
-	noteHeader,
 	sameNotes,
 	type TreeNode,
 } from "../src/files/tree";
@@ -41,6 +42,91 @@ describe("noteHeader", () => {
 	test("a note without closed front matter has none", () => {
 		expect(noteHeader("").icon).toBeNull();
 		expect(noteHeader("---\nicon: 🌱\n").icon).toBeNull();
+	});
+});
+
+describe("quickHeader", () => {
+	const quick = [
+		"icon: 🌱\norder: a1\ntitle: What next?",
+		"id: 0123abcd\ncreated: 2026-12-16T09:30:00+08:00\norder: 010",
+		"title: \"A: b # c\"\nicon: '🇸🇬'",
+		"title: null\norder:\nicon: ",
+		"title: true\norder: 1e3",
+		"icon: attachments/a b.png",
+		"icon: 👩‍🚀",
+		"tags:\n  - one\n  - two words\ntitle: Late",
+		"tags:\n- one\n- two\n\ntitle: Late",
+		"tags: [one, two]\ntitle: [a]",
+		"title: 你好, world  \nfavorite: true",
+		"cover: blue\ncover-position: 0.3",
+		"",
+	];
+	const parsed = [
+		"icon: ../out.png",
+		"title: a: b",
+		"title: a #b",
+		"title: 'it''s'",
+		'title: "a\\tb"',
+		"title: a\n  b",
+		"title: >\n  folded",
+		"title: a\ntitle: b",
+		"# note\ntitle: a",
+		"title: *ref",
+		"title: a\u00a0\norder: ~",
+		"tags:\n  - one\n    - two",
+		"tags:\n  - one\n- two",
+		"tags:\n  - a: 1",
+		"meta:\n  title: inner\ntitle: outer",
+		"database:\n  schema: []",
+		"database: null",
+		"title:a",
+		"just text",
+		"title: a\r\n\torder: b",
+	];
+	const inHead = (yaml: string) => `---\n${yaml}\n---\n`;
+
+	test("reads plain front matter by itself", () => {
+		for (const yaml of quick) {
+			const header = quickHeader(inHead(yaml));
+			expect(header, yaml).not.toBeNull();
+			expect(header, yaml).toEqual(noteHeader(inHead(yaml)));
+		}
+	});
+
+	test("never differs from the parser", () => {
+		for (const yaml of parsed) {
+			const header = quickHeader(inHead(yaml));
+			expect(header ?? noteHeader(inHead(yaml)), yaml).toEqual(
+				noteHeader(inHead(yaml))
+			);
+		}
+	});
+
+	test("never differs from the parser on mixed lines", () => {
+		const pieces = [...quick, ...parsed].flatMap((yaml) => yaml.split("\n"));
+		let seed = 7;
+		const pick = (count: number) => {
+			seed = (seed * 48_271) % 2_147_483_647;
+			return seed % count;
+		};
+		let read = 0;
+		for (let run = 0; run < 4000; run += 1) {
+			const yaml = Array.from(
+				{ length: 1 + pick(4) },
+				() => pieces[pick(pieces.length)]
+			).join("\n");
+			const header = quickHeader(inHead(yaml));
+			if (header) {
+				read += 1;
+				expect(header, yaml).toEqual(noteHeader(inHead(yaml)));
+			}
+		}
+		expect(read).toBeGreaterThan(200);
+	});
+
+	test("a note without front matter has none", () => {
+		expect(quickHeader("")?.title).toBeNull();
+		expect(quickHeader("---\ntitle: a\n")?.title).toBeNull();
 	});
 });
 

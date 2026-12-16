@@ -3,7 +3,9 @@ import { ATTACHMENTS_DIR } from "@ground/core/files/paths";
 import { fileNode } from "@ground/core/files/tree";
 import type { ScanOptions } from "@/lib/desktop-folder";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
+import { rememberedPages } from "@/lib/remembered-pages";
 import {
+	hasFile,
 	scanTrash,
 	scanWorkspace,
 	type TreeNode,
@@ -127,10 +129,19 @@ export interface Pages {
 	/** The rows that were open in the tree. */
 	expanded: string[];
 	nodes: TreeNode[];
+	/** The list is from last time, so the folder still has to be read. */
+	remembered: boolean;
 	/** The page or file to show, or null when there is none. */
 	start: string | null;
 	trash: TreeNode[];
 }
+
+const readExpanded = (workspace: Workspace): string[] =>
+	JSON.parse(localStorage.getItem(storageKey(EXPANDED_KEY, workspace)) ?? "[]");
+
+/** The trashed pages to list; none when the trash cannot be read. */
+export const readTrash = (workspace: Workspace): Promise<TreeNode[]> =>
+	scanTrash(workspace).then(trashedPages, () => []);
 
 /**
  * Reads a workspace: the tree, the trash and the page to show. That is the
@@ -144,7 +155,7 @@ export const readPages = async (
 ): Promise<Pages> => {
 	const [scanned, trash] = await Promise.all([
 		scanWorkspace(workspace, options),
-		scanTrash(workspace).then(trashedPages, () => []),
+		readTrash(workspace),
 	]);
 	const { guide, nodes } = await withGuide(workspace, scanned);
 	const wanted = [
@@ -158,11 +169,54 @@ export const readPages = async (
 			.map((path) => (path ? nodeAt(nodes, path)?.at(-1) : undefined))
 			.find(Boolean) || firstPage(nodes);
 	return {
-		expanded: JSON.parse(
-			localStorage.getItem(storageKey(EXPANDED_KEY, workspace)) ?? "[]"
-		),
+		expanded: readExpanded(workspace),
 		nodes,
+		remembered: false,
 		start: start && start.kind !== "folder" ? start.path : null,
 		trash,
 	};
 };
+
+/**
+ * The pages of a workspace opened before, from the list of last time. Null
+ * when the folder has to be read first: the page to show is not on the list,
+ * or its file is gone, which is also how a folder that moved is noticed.
+ */
+const fromMemory = async (
+	workspace: Workspace,
+	urlPage: string | null | undefined
+): Promise<Pages | null> => {
+	if (!localStorage.getItem(storageKey(GUIDE_KEY, workspace))) {
+		return null;
+	}
+	const list = await rememberedPages(workspace.id);
+	if (!list) {
+		return null;
+	}
+	const path = urlPage
+		? pathNow(workspace.id, urlPage)
+		: localStorage.getItem(storageKey(LAST_PAGE_KEY, workspace));
+	const start = path ? nodeAt(list.nodes, path)?.at(-1) : firstPage(list.nodes);
+	if (
+		!start ||
+		start.kind === "folder" ||
+		!(await hasFile(workspace, start.path))
+	) {
+		return null;
+	}
+	return {
+		...list,
+		expanded: readExpanded(workspace),
+		remembered: true,
+		start: start.path,
+	};
+};
+
+/** What a workspace opens with: the list of last time, else what its folder holds. */
+export const openPages = async (
+	workspace: Workspace,
+	urlPage: string | null | undefined,
+	options: ScanOptions
+): Promise<Pages> =>
+	(await fromMemory(workspace, urlPage)) ??
+	readPages(workspace, { urlPage }, options);

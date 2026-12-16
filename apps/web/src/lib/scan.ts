@@ -6,11 +6,14 @@ import {
 	joinPath,
 } from "@ground/core/files/paths";
 import {
+	type NoteHeader,
+	PLAIN_HEADER,
+	quickHeader,
+} from "@ground/core/files/quick-header";
+import {
 	buildTree,
 	type NoteFile,
-	type NoteHeader,
 	noteHead,
-	noteHeader,
 	sameNotes,
 	type TreeNode,
 } from "@ground/core/files/tree";
@@ -141,6 +144,12 @@ export const scanNotes = async (
 
 const nextTurn = () => new Promise((resolve) => setTimeout(resolve));
 
+/** The header of front matter that needs a YAML parser, which few notes do. */
+const parseHeader = async (head: string): Promise<NoteHeader> => {
+	const { noteHeader } = await import("@ground/core/files/note-header");
+	return noteHeader(head);
+};
+
 /** The header of each front matter, a few at a time so the window keeps up. */
 const readHeaders = async (
 	notes: readonly NoteFile[],
@@ -151,10 +160,14 @@ const readHeaders = async (
 	let since = performance.now();
 	for (const { head } of notes) {
 		if (!headers.has(head)) {
-			headers.set(head, known?.get(head) ?? noteHeader(head));
+			let header = known?.get(head) ?? quickHeader(head);
+			if (!header) {
+				// biome-ignore lint/performance/noAwaitInLoops: this waits once for the parser, and below to let the window draw
+				header = await parseHeader(head);
+			}
+			headers.set(head, header);
 		}
 		if (performance.now() - since > SLICE_MS) {
-			// biome-ignore lint/performance/noAwaitInLoops: the wait is the point, it lets the window draw
 			await nextTurn();
 			signal?.throwIfAborted();
 			since = performance.now();
@@ -183,7 +196,7 @@ export const scanTree = async (
 	const headers = await readHeaders(notes, before?.headers, options.signal);
 	const tree = buildTree(
 		notes.map(({ head, path }) => ({
-			header: headers.get(head) ?? noteHeader(head),
+			header: headers.get(head) ?? PLAIN_HEADER,
 			path,
 		}))
 	);

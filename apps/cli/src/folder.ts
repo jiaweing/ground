@@ -11,7 +11,6 @@ import {
 	emptyNoteMeta,
 	joinFrontMatter,
 	parseFrontMatter,
-	splitFrontMatter,
 } from "@ground/core/files/front-matter";
 import { writeFrontMatter } from "@ground/core/files/front-matter-write";
 import {
@@ -22,6 +21,7 @@ import {
 	titleKeyFor,
 	uniqueStem,
 } from "@ground/core/files/names";
+import { splitFrontMatter } from "@ground/core/files/note-text";
 import {
 	ATTACHMENTS_DIR,
 	childrenDirOf,

@@ -2,7 +2,6 @@
 
 import type { JsonValue, NoteMeta } from "@ground/core/files/front-matter";
 import type { PageValue } from "@ground/core/model/content";
-import { type View, viewsOf, viewToFrontMatter } from "@ground/core/model/view";
 import type { DictationHandle } from "@ground/editor/lib/dictation";
 import {
 	type AddedFile,
@@ -21,22 +20,26 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { DatabaseView, databaseSchemaOf } from "@/components/database-view";
+import { databaseView } from "@/components/app-parts";
 import { PageCover, PageHeading } from "@/components/page-header";
+import { pageShown } from "@/lib/after-start";
 import { chatReady, useChatModel } from "@/lib/chat-model";
-import { registerDictationTarget } from "@/lib/voice";
 import {
 	createPage,
-	fileUrl,
 	type OpenedPage,
 	openPage,
 	pageText,
 	pageWithMeta,
-	readText,
 	renamePage,
+	setNoteMeta,
+} from "@/lib/pages";
+import { usePart } from "@/lib/parts";
+import { registerDictationTarget } from "@/lib/voice";
+import {
+	fileUrl,
+	readText,
 	saveAttachment,
 	saveImage,
-	setNoteMeta,
 	type Workspace,
 	writeText,
 } from "@/lib/workspace";
@@ -379,14 +382,22 @@ export function PageView({
 			};
 		}, [workspace, save, onOpenNew]);
 
+	const rows = page?.file.frontMatter.meta.database ?? null;
+	const { failed: noTable, part: database } = usePart(
+		databaseView,
+		rows !== null
+	);
 	const schema = useMemo(
-		() => databaseSchemaOf(page?.file.frontMatter.meta.database ?? null),
-		[page]
+		() => database?.databaseSchemaOf(rows) ?? null,
+		[database, rows]
 	);
-	const views = useMemo(
-		() => viewsOf(page?.file.frontMatter.meta.database ?? null),
-		[page]
-	);
+	const views = useMemo(() => database?.viewsOf(rows) ?? [], [database, rows]);
+
+	useEffect(() => {
+		if (page || error) {
+			pageShown();
+		}
+	}, [page, error]);
 
 	// The rename waits behind pending writes and later ones wait for it, so a
 	// page opened right after reads the renamed files.
@@ -454,16 +465,12 @@ export function PageView({
 	// A database's views live next to its properties in the `database` key.
 	// `forPath` is the database they belong to: edits still waiting when that
 	// page is left are written to its file, not to the page opened next.
-	const changeViews = (next: View[], forPath: string) => {
+	const changeViews = (next: unknown, forPath: string) => {
 		const edit = (before: NoteMeta): NoteMeta => {
-			const { database } = before;
+			const old = before.database;
 			const kept =
-				database && typeof database === "object" && !Array.isArray(database)
-					? database
-					: {};
-			const saved = JSON.parse(
-				JSON.stringify(next.map(viewToFrontMatter))
-			) as JsonValue;
+				old && typeof old === "object" && !Array.isArray(old) ? old : {};
+			const saved = JSON.parse(JSON.stringify(next)) as JsonValue;
 			return { ...before, database: { ...kept, views: saved } };
 		};
 		if (pageRef.current?.path === forPath) {
@@ -483,7 +490,8 @@ export function PageView({
 	}
 	const { meta } = page.file.frontMatter;
 	// A database page takes the full width, so its columns fit.
-	const column = schema ? "max-w-[1440px]" : "max-w-[912px]";
+	const waiting = rows !== null && !database;
+	const column = schema || waiting ? "max-w-[1440px]" : "max-w-[912px]";
 	return (
 		<>
 			{meta.cover ? (
@@ -513,12 +521,20 @@ export function PageView({
 						title={page.title}
 					/>
 				</PageHeading>
-				{schema ? (
-					<DatabaseView
+				{noTable ? (
+					<p className="pb-4 text-muted-foreground text-sm">
+						The table did not load. Check your connection and open the page
+						again.
+					</p>
+				) : null}
+				{database && schema ? (
+					<database.DatabaseView
 						key={page.path}
 						onChanged={onTreeChange}
 						onOpenRow={onOpenPath}
-						onViewsChange={(next) => changeViews(next, page.path)}
+						onViewsChange={(next) =>
+							changeViews(next.map(database.viewToFrontMatter), page.path)
+						}
 						path={page.path}
 						schema={schema}
 						views={views}

@@ -37,19 +37,18 @@ import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toggleDictation } from "@/components/dictation";
 import { PageIconGlyph } from "@/components/page-icon";
-import { settingsShortcut } from "@/components/settings-dialog";
 import { WorkspaceIcon } from "@/components/workspace-name";
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { openDocs } from "@/lib/help";
 import { limited } from "@/lib/limit";
+import { readRecent } from "@/lib/recent";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
+import { askShortcut, createShortcut, settingsShortcut } from "@/lib/shortcuts";
 import { useVoice } from "@/lib/voice";
 import { readText, type TreeNode, type Workspace } from "@/lib/workspace";
 import { placeOf, type WorkspaceEntry } from "@/lib/workspaces";
 
-const RECENT_KEY = "ground:recent";
 const RECENT_SHOWN = 8;
-const RECENT_KEPT = 20;
 /** Shortest query that searches by meaning; shorter ones match too loosely. */
 const MEANING_MIN = 3;
 const MEANING_DELAY = 120;
@@ -95,37 +94,12 @@ const filesNamed = (files: PageEntry[], query: string): PageEntry[] => {
 	return found.sort((a, b) => starts(a) - starts(b)).slice(0, FILES_SHOWN);
 };
 
-const recentKey = (workspace: Workspace) => `${RECENT_KEY}:${workspace.id}`;
-
-const readRecent = (workspace: Workspace): string[] => {
-	try {
-		const list: unknown = JSON.parse(
-			localStorage.getItem(recentKey(workspace)) ?? "[]"
-		);
-		return Array.isArray(list)
-			? list.filter((item) => typeof item === "string")
-			: [];
-	} catch {
-		return [];
-	}
-};
-
-const onMac = (): boolean =>
-	typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
-
-/** `Ctrl K`, or `⌘K` on a Mac. */
-export const paletteShortcut = (): string => (onMac() ? "⌘K" : "Ctrl K");
-
-/** `Ctrl J`, or `⌘J` on a Mac: Ask AI. */
-export const askShortcut = (): string => (onMac() ? "⌘J" : "Ctrl J");
-
 /**
  * Search and commands (docs/design/app-ui.md, Command palette): recent pages and files with no
  * query; page titles, file names, page text, pages close in meaning (once a search model is in use) and
  * actions with one. Enter opens, Ctrl Enter makes a page named after the query.
  */
 export function CommandPalette({
-	currentPath,
 	dictate,
 	entries,
 	entry,
@@ -145,7 +119,6 @@ export function CommandPalette({
 	tree,
 	workspace,
 }: {
-	currentPath: string | null;
 	/** Opens Ask AI, offered once a chat model answers. */
 	onAsk: () => void;
 	/** Offer Dictate: a page is open and the browser can record. */
@@ -181,35 +154,6 @@ export function CommandPalette({
 	const askReady = chatReady(useChatModel());
 	const pages = useMemo(() => pagesOf(tree), [tree]);
 	const files = useMemo(() => filesOf(tree), [tree]);
-
-	// Ctrl K (Cmd K) from anywhere, before the editor sees it.
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (
-				(event.ctrlKey || event.metaKey) &&
-				!event.altKey &&
-				event.key.toLowerCase() === "k"
-			) {
-				event.preventDefault();
-				event.stopPropagation();
-				onOpenChange(!open);
-			}
-		};
-		window.addEventListener("keydown", onKey, true);
-		return () => window.removeEventListener("keydown", onKey, true);
-	}, [open, onOpenChange]);
-
-	// Remember the pages opened, newest first.
-	useEffect(() => {
-		if (!currentPath) {
-			return;
-		}
-		const next = [
-			currentPath,
-			...readRecent(workspace).filter((path) => path !== currentPath),
-		].slice(0, RECENT_KEPT);
-		localStorage.setItem(recentKey(workspace), JSON.stringify(next));
-	}, [workspace, currentPath]);
 
 	// Read every page when the palette opens, so the text search sees the latest saves.
 	useEffect(() => {
@@ -592,7 +536,7 @@ function NewPageAction({
 			</span>
 			{query ? (
 				<CommandShortcut className="hidden md:inline">
-					{onMac() ? "⌘ Enter" : "Ctrl Enter"}
+					{createShortcut()}
 				</CommandShortcut>
 			) : null}
 		</CommandItem>

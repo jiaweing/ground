@@ -2,9 +2,9 @@
 
 import { fileKindOf } from "@ground/core/files/kinds";
 import { dirname, relativePath, resolvePath } from "@ground/core/files/paths";
+import type { DraggedBlocks } from "@ground/editor/lib/page-drag";
 import { FileIcon } from "@ground/editor/react/file-icon";
 import type { PageLink } from "@ground/editor/react/ground-editor";
-import type { DraggedBlocks } from "@ground/editor/react/page-drag";
 import {
 	decodeLocalPath,
 	encodeLocalPath,
@@ -44,9 +44,11 @@ import {
 } from "lucide-react";
 import {
 	type CSSProperties,
+	type Dispatch,
 	type MouseEvent,
 	type ReactNode,
 	type RefObject,
+	type SetStateAction,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -54,20 +56,27 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
-import { AskButton, AskPanel } from "@/components/ask-panel";
-import { CommandPalette, paletteShortcut } from "@/components/command-palette";
+import {
+	AskPanel,
+	CommandPalette,
+	changes,
+	ExportDialog,
+	ImportDialog,
+	NotionImportDialog,
+	SettingsDialog,
+	TrashDialog,
+} from "@/components/app-parts";
+import { AskButton } from "@/components/ask-button";
 import {
 	DictateButton,
 	DictationBar,
 	useCanDictate,
 } from "@/components/dictation";
-import { ExportDialog } from "@/components/export-dialog";
 import { fileActions } from "@/components/file-menu";
 import { FileView } from "@/components/file-view";
 import { GithubMark } from "@/components/github-mark";
 import { GroundMark } from "@/components/ground-mark";
-import { ImportDialog } from "@/components/import-dialog";
-import { NotionImportDialog } from "@/components/notion-import-dialog";
+import { PageArea } from "@/components/page-area";
 import { PageIconGlyph, PageIconProvider } from "@/components/page-icon";
 import {
 	type MenuAnchor,
@@ -75,12 +84,10 @@ import {
 	PageTree,
 	pointAnchor,
 } from "@/components/page-tree";
-import { PageView, type SaveState } from "@/components/page-view";
-import { SettingsDialog, settingsShortcut } from "@/components/settings-dialog";
-import { TrashDialog } from "@/components/trash-dialog";
+import type { SaveState } from "@/components/page-view";
 import { WorkspaceIcon, WorkspaceName } from "@/components/workspace-name";
 import { entryInUrl, pageInUrl, showInUrl } from "@/lib/address";
-import { appendBlocks } from "@/lib/block-moves";
+import { afterStart, pageShown } from "@/lib/after-start";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openLink, openSource } from "@/lib/help";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
@@ -95,10 +102,18 @@ import {
 	type Pages,
 	pathNow,
 	readPages,
+	readTrash,
 	storageKey,
 } from "@/lib/open-pages";
-import { canDrop, type DropPlace, dropPage } from "@/lib/page-moves";
+import type { DropPlace } from "@/lib/page-moves";
+import { rememberRecent } from "@/lib/recent";
+import { rememberPages } from "@/lib/remembered-pages";
 import { autoStartModel, indexPage, syncIndex } from "@/lib/semantic";
+import {
+	paletteShortcut,
+	settingsShortcut,
+	sidebarShortcut,
+} from "@/lib/shortcuts";
 import {
 	asideClass,
 	pageColumnClass,
@@ -106,27 +121,16 @@ import {
 } from "@/lib/sidebar-layout";
 import { useSidebarStyle } from "@/lib/sidebar-style";
 import {
-	createPage,
-	deleteForever,
-	duplicatePage,
 	findFile,
 	openFileOf,
-	restorePage,
 	scanTrash,
 	scanWorkspace,
 	subpageTitles,
 	type TreeNode,
 	trashedPages,
-	trashPage,
 	type Workspace,
 } from "@/lib/workspace";
 import type { WorkspaceEntry } from "@/lib/workspaces";
-
-/** `Ctrl \`, or `⌘\` on a Mac. */
-const sidebarShortcut = (): string =>
-	typeof navigator !== "undefined" && navigator.userAgent.includes("Mac")
-		? "⌘\\"
-		: "Ctrl \\";
 
 const findTitle = (nodes: TreeNode[], title: string): TreeNode | null => {
 	const key = title.toLowerCase();
@@ -183,41 +187,6 @@ const leavingPage = (
 };
 
 /**
- * Moves pages one at a time: all inside `target`, or each below the one
- * moved before it. Says whether any moved; `onMove` hears each move.
- */
-const dropAll = async (
-	workspace: Workspace,
-	start: TreeNode[],
-	paths: string[],
-	target: string,
-	place: DropPlace,
-	onMove: (from: string, to: string, into?: string) => void
-): Promise<boolean> => {
-	let scanned = start;
-	let onto = target;
-	let at = place;
-	let moved = false;
-	for (const path of paths) {
-		const moving = findPath(scanned, path)?.at(-1);
-		const ontoNode = findPath(scanned, onto)?.at(-1);
-		if (!(moving && ontoNode && canDrop(moving, ontoNode, at))) {
-			continue;
-		}
-		// biome-ignore lint/performance/noAwaitInLoops: each page's place depends on the one moved before it
-		const to = await dropPage(workspace, scanned, moving, ontoNode, at);
-		onMove(moving.path, to, at === "inside" ? ontoNode.path : undefined);
-		moved = true;
-		if (at !== "inside") {
-			onto = to;
-			at = "after";
-		}
-		scanned = await scanWorkspace(workspace);
-	}
-	return moved;
-};
-
-/**
  * The link a page dropped into the open page becomes: by title, with its
  * path when another page has the same title. Null for a folder.
  */
@@ -236,19 +205,6 @@ const pageLink = (
 				url: encodeLocalPath(relativePath(dirname(from), path)),
 			}
 		: { title: node.title };
-};
-
-/** Puts trashed pages back, one at a time, and gives where the first went. */
-const restoreAll = async (
-	workspace: Workspace,
-	trashed: string[]
-): Promise<string> => {
-	const restored: string[] = [];
-	for (const path of trashed) {
-		// biome-ignore lint/performance/noAwaitInLoops: one at a time, so two pages never take the same name
-		restored.push(await restorePage(workspace, path));
-	}
-	return restored[0] ?? "";
 };
 
 /**
@@ -316,6 +272,90 @@ function CrumbMenu({
 		/>
 	);
 }
+
+/**
+ * Ctrl K opens and closes search from anywhere, before the editor sees it,
+ * and Ctrl , opens Settings. Cmd on a Mac.
+ */
+const useWindowKeys = (
+	setPalette: Dispatch<SetStateAction<boolean>>,
+	setSettings: Dispatch<SetStateAction<boolean>>
+) => {
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (!(event.metaKey || event.ctrlKey)) {
+				return;
+			}
+			const search = event.key.toLowerCase() === "k" && !event.altKey;
+			if (!search && event.key !== ",") {
+				return;
+			}
+			event.preventDefault();
+			event.stopPropagation();
+			if (search) {
+				setPalette((shown) => !shown);
+			} else {
+				setPalette(false);
+				setSettings(true);
+			}
+		};
+		window.addEventListener("keydown", onKey, true);
+		return () => window.removeEventListener("keydown", onKey, true);
+	}, [setPalette, setSettings]);
+};
+
+/**
+ * Picks up pages added, renamed or removed in another app when the window is
+ * back in front, and right after the start when the list is from last time.
+ * `loads` counts newer reads, which win. Says whether the folder was read.
+ */
+const useRescan = (
+	workspace: Workspace,
+	loads: RefObject<number>,
+	remembered: boolean,
+	setTree: (nodes: TreeNode[]) => void
+): boolean => {
+	const [read, setRead] = useState(!remembered);
+	useEffect(() => {
+		let scanning = false;
+		let closed = false;
+		const rescan = () => {
+			if (scanning || document.visibilityState !== "visible") {
+				return;
+			}
+			scanning = true;
+			const turn = loads.current;
+			scanWorkspace(workspace)
+				.then(
+					(nodes) => {
+						if (turn === loads.current) {
+							setTree(nodes);
+						}
+					},
+					() => undefined
+				)
+				.finally(() => {
+					scanning = false;
+					setRead(true);
+				});
+		};
+		if (remembered) {
+			afterStart(() => {
+				if (!closed) {
+					rescan();
+				}
+			});
+		}
+		window.addEventListener("focus", rescan);
+		document.addEventListener("visibilitychange", rescan);
+		return () => {
+			closed = true;
+			window.removeEventListener("focus", rescan);
+			document.removeEventListener("visibilitychange", rescan);
+		};
+	}, [workspace, loads, remembered, setTree]);
+	return read;
+};
 
 /**
  * One open workspace: a folder of Markdown pages, the page tree and the
@@ -417,60 +457,46 @@ export function WorkspaceView({
 		[workspace]
 	);
 
-	// Pick up pages added, renamed or removed in another app.
+	const read = useRescan(workspace, loads, pages.remembered, setTree);
 	useEffect(() => {
-		let scanning = false;
-		const rescan = () => {
-			if (scanning || document.visibilityState !== "visible") {
-				return;
-			}
-			scanning = true;
-			const turn = loads.current;
-			scanWorkspace(workspace)
-				.then(
-					(nodes) => {
-						if (turn === loads.current) {
-							setTree(nodes);
-						}
-					},
-					() => undefined
-				)
-				.finally(() => {
-					scanning = false;
-				});
-		};
-		window.addEventListener("focus", rescan);
-		document.addEventListener("visibilitychange", rescan);
-		return () => {
-			window.removeEventListener("focus", rescan);
-			document.removeEventListener("visibilitychange", rescan);
-		};
-	}, [workspace]);
+		if (!pages.remembered) {
+			return;
+		}
+		afterStart(() => {
+			readTrash(workspace).then((found) =>
+				setTrash((old) => (old === pages.trash ? found : old))
+			);
+		});
+	}, [workspace, pages]);
 
-	// Ctrl , (Cmd , on a Mac) opens Settings.
+	// For the next time this workspace opens.
 	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "," && (event.metaKey || event.ctrlKey)) {
-				event.preventDefault();
-				event.stopPropagation();
-				setPalette(false);
-				setSettings(true);
+		let current = true;
+		afterStart(() => {
+			if (current) {
+				rememberPages(workspace.id, { nodes: tree, trash }).catch(
+					() => undefined
+				);
 			}
+		});
+		return () => {
+			current = false;
 		};
-		window.addEventListener("keydown", onKey, true);
-		return () => window.removeEventListener("keydown", onKey, true);
-	}, []);
+	}, [workspace, tree, trash]);
+	useWindowKeys(setPalette, setSettings);
 
 	// Keep search by meaning in step with pages added, renamed or removed.
 	useEffect(() => {
-		if (tree) {
-			syncIndex(workspace);
+		if (tree && read) {
+			afterStart(() => syncIndex(workspace));
 		}
-	}, [workspace, tree]);
+	}, [workspace, tree, read]);
 
 	// First start: the Default search model downloads and indexes by itself.
 	useEffect(() => {
-		autoStartModel(workspace).catch(() => undefined);
+		afterStart(() => {
+			autoStartModel(workspace).catch(() => undefined);
+		});
 	}, [workspace]);
 
 	const onSaved = useCallback(
@@ -483,6 +509,7 @@ export function WorkspaceView({
 	useEffect(() => {
 		if (currentPath) {
 			localStorage.setItem(storageKey(LAST_PAGE_KEY, workspace), currentPath);
+			rememberRecent(workspace, currentPath);
 		}
 	}, [workspace, currentPath]);
 
@@ -499,6 +526,13 @@ export function WorkspaceView({
 	);
 	const current = trail.at(-1) ?? null;
 	const file = openFileOf(current);
+
+	// A page says so itself, once it has been read.
+	useEffect(() => {
+		if (file || !current) {
+			pageShown();
+		}
+	}, [file, current]);
 	const childTitles = useMemo(() => subpageTitles(current), [current]);
 
 	// Keep the open page visible in the tree.
@@ -584,6 +618,7 @@ export function WorkspaceView({
 	const newPage = async (parent: TreeNode | null, title?: string) => {
 		// Saves the open page first: a subpage is added to its parent's body.
 		await flushPage.current?.();
+		const { createPage } = await changes.load();
 		const { path } = await createPage(workspace, parent, title);
 		if (parent) {
 			setExpanded((old) => new Set([...old, parent.path]));
@@ -649,6 +684,7 @@ export function WorkspaceView({
 		const targets = paths.map(settled.at);
 		const opened = currentPath ? settled.at(currentPath) : "";
 		const { above, holding } = leavingPage(settled.nodes, targets, opened);
+		const { restoreAll, trashPage } = await changes.load();
 		const trashed: string[] = [];
 		for (const target of targets) {
 			// biome-ignore lint/performance/noAwaitInLoops: one at a time, so two pages never take the same name in the trash
@@ -716,6 +752,7 @@ export function WorkspaceView({
 			return;
 		}
 		try {
+			const { duplicatePage } = await changes.load();
 			const copies: string[] = [];
 			for (const node of nodes) {
 				// biome-ignore lint/performance/noAwaitInLoops: one at a time, so two copies never take the same name
@@ -747,6 +784,7 @@ export function WorkspaceView({
 		const settled = await settle();
 		let opened = currentPath ? settled.at(currentPath) : undefined;
 		try {
+			const { dropAll } = await changes.load();
 			const moved = await dropAll(
 				workspace,
 				settled.nodes,
@@ -782,6 +820,7 @@ export function WorkspaceView({
 		}
 		const to = findPath(tree, target.path)?.at(-1) ?? target;
 		try {
+			const { appendBlocks } = await changes.load();
 			const text = await appendBlocks(workspace, currentPath, to, blocks.nodes);
 			blocks.remove();
 			indexPage(workspace, to.path, text);
@@ -809,12 +848,14 @@ export function WorkspaceView({
 	);
 
 	const restoreFromTrash = async (page: TreeNode) => {
+		const { restorePage } = await changes.load();
 		const path = await restorePage(workspace, page.path);
 		await load(path);
 		setTrashOpen(false);
 	};
 
 	const deleteFromTrash = async (page: TreeNode) => {
+		const { deleteForever } = await changes.load();
 		await deleteForever(workspace, page.path);
 		const left = await scanTrash(workspace).then(trashedPages);
 		setTrash(left);
@@ -1134,7 +1175,7 @@ export function WorkspaceView({
 						/>
 						<AskButton
 							className={BAR_BUTTON}
-							onClick={() => setAsking((old) => !old)}
+							onOpenChange={setAsking}
 							open={asking}
 						/>
 						{current ? (
@@ -1163,7 +1204,7 @@ export function WorkspaceView({
 							/>
 						) : null}
 						{current && currentPath && !file ? (
-							<PageView
+							<PageArea
 								childTitles={childTitles}
 								flushRef={flushPage}
 								focusTitle={newPath === currentPath}
@@ -1204,7 +1245,6 @@ export function WorkspaceView({
 					workspace={workspace}
 				/>
 				<CommandPalette
-					currentPath={currentPath}
 					dictate={current?.kind === "page" && dictation}
 					entries={entries}
 					entry={entry}

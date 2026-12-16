@@ -7,7 +7,7 @@ import { FileText, Plus } from "lucide-react";
 import { shownProperties } from "@/components/database-board";
 import { PropertyValueView } from "@/components/database-value";
 import { isEmptyValue, rowValue } from "@/lib/database-values";
-import type { DatabaseRow } from "@/lib/workspace";
+import type { DatabaseRow } from "@/lib/pages";
 
 /**
  * A list view (docs/design/app-ui.md, List): one 36 px line per row with

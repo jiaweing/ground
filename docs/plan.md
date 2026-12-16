@@ -132,7 +132,7 @@ Speed is a feature: Ground has to feel instant where Notion's Electron app feels
 | Core reads | Tree and page reads from SQLite in under 10 ms | `bun run bench` in `apps/core` |
 | Search | Full text under 30 ms, hybrid under 150 ms on 10,000 pages | `bun run bench` in `packages/search` |
 | Memory | Under 200 MB for app plus core, idle with a 1,000-page workspace | Process RSS on the Windows VM |
-| Web bundle | First load JS under 300 kB gzip | Next.js build output, checked by script |
+| Web bundle | First load JS under 300 kB gzip | `bun scripts/checks/first-load.ts` after the web build, in CI |
 | Installer | Windows installer under 60 MB, without embedding models | Size of the NSIS file |
 
 How the design gets there:

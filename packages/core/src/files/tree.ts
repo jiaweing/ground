@@ -1,7 +1,8 @@
-import { parseFrontMatter, splitFrontMatter } from "./front-matter";
 import { compareTitles, nameKey, titleFromFile } from "./names";
+import { splitFrontMatter } from "./note-text";
 import { compareOrder } from "./order";
 import { isNotePath, NOTE_EXT } from "./paths";
+import type { NoteHeader } from "./quick-header";
 
 /**
  * The page tree, from a flat list of the notes and files in a folder. Readers
@@ -35,21 +36,6 @@ export interface NoteFile {
 	stamp: string;
 }
 
-/** What the tree shows of a note, read from its front matter. */
-export interface NoteHeader {
-	database: boolean;
-	icon: string | null;
-	order: string | null;
-	title: string | null;
-}
-
-const PLAIN: NoteHeader = {
-	database: false,
-	icon: null,
-	order: null,
-	title: null,
-};
-
 /**
  * The front matter at the start of a note, with its `---` lines; "" without
  * any. `whole` says `text` is all of the note; null when it is not and the
@@ -63,24 +49,6 @@ export const noteHead = (text: string, whole: boolean): string | null => {
 	}
 	// The closing line may go on past the cut, and then it does not close.
 	return whole || body !== "" ? note.slice(0, note.length - body.length) : null;
-};
-
-/** The header in a note's front matter, given with its `---` lines. */
-export const noteHeader = (head: string): NoteHeader => {
-	if (head === "") {
-		return PLAIN;
-	}
-	const { yaml } = splitFrontMatter(head.replaceAll("\r\n", "\n"));
-	if (yaml === null) {
-		return PLAIN;
-	}
-	const { meta } = parseFrontMatter(yaml);
-	return {
-		database: meta.database !== null,
-		icon: meta.icon,
-		order: meta.order,
-		title: meta.title,
-	};
 };
 
 /** The notes, files and folders directly in one folder. */

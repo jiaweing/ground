@@ -4,11 +4,11 @@ import {
 	type NoteMeta,
 	type Props,
 	parseFrontMatter,
-	splitFrontMatter,
 	tagsOf,
 } from "@ground/core/files/front-matter";
 import { writeFrontMatter } from "@ground/core/files/front-matter-write";
 import { titleFromFile, titleKeyFor } from "@ground/core/files/names";
+import { splitFrontMatter } from "@ground/core/files/note-text";
 import type { PageValue } from "@ground/core/model/content";
 import {
 	markdownToValue,

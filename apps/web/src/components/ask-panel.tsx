@@ -16,7 +16,6 @@ import {
 	FileTextIcon,
 	HistoryIcon,
 	RotateCcwIcon,
-	SparklesIcon,
 	SquareIcon,
 	SquarePenIcon,
 	XIcon,
@@ -29,7 +28,6 @@ import {
 	useState,
 } from "react";
 import { AnswerText, CITE_CHIP } from "@/components/answer-text";
-import { askShortcut } from "@/components/command-palette";
 import { ProgressBar } from "@/components/progress-bar";
 import {
 	type AskScope,
@@ -44,6 +42,7 @@ import {
 } from "@/lib/ask";
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { useLocalChat } from "@/lib/local-chat";
+import { askShortcut } from "@/lib/shortcuts";
 import type { TreeNode, Workspace } from "@/lib/workspace";
 
 const HIGHLIGHT_MS = 1000;
@@ -58,7 +57,7 @@ const squash = (text: string) => text.replace(SPACES, " ").trim().toLowerCase();
 /**
  * Scrolls the open page to the block holding `line` and holds the selection
  * colour on it for a second. The page may still be loading, so it looks a few
- * times before giving up.
+ * times before giving up, and for as long as a long page is still coming in.
  */
 const showLine = (line: string) => {
 	const want = squash(line).slice(0, MATCH_CHARS);
@@ -80,7 +79,9 @@ const showLine = (line: string) => {
 			}, HIGHLIGHT_MS);
 			return;
 		}
-		tries += 1;
+		if (!document.querySelector('[data-slot="page-rest"]')) {
+			tries += 1;
+		}
 		if (tries < FIND_TRIES) {
 			setTimeout(look, FIND_EVERY_MS);
 		}
@@ -133,27 +134,6 @@ export function AskPanel({
 			requestAnimationFrame(() => inputRef.current?.focus());
 		}
 	}, [open, workspace]);
-
-	// Ctrl J (Cmd J on a Mac) opens and closes it once a chat model answers.
-	useEffect(() => {
-		if (!ready) {
-			return;
-		}
-		const onKey = (event: globalThis.KeyboardEvent) => {
-			if (
-				event.key.toLowerCase() === "j" &&
-				(event.metaKey || event.ctrlKey) &&
-				!event.shiftKey &&
-				!event.altKey
-			) {
-				event.preventDefault();
-				event.stopPropagation();
-				onOpenChange(!open);
-			}
-		};
-		window.addEventListener("keydown", onKey, true);
-		return () => window.removeEventListener("keydown", onKey, true);
-	}, [ready, open, onOpenChange]);
 
 	// A new workspace starts a new chat.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reset on workspace change only
@@ -471,34 +451,6 @@ export function AskPanel({
 			</div>
 			{composer}
 		</aside>
-	);
-}
-
-/** The top bar button for Ask AI, shown once a chat model answers. */
-export function AskButton({
-	className,
-	onClick,
-	open,
-}: {
-	className: string;
-	onClick: () => void;
-	open: boolean;
-}) {
-	const ready = chatReady(useChatModel());
-	if (!ready) {
-		return null;
-	}
-	return (
-		<button
-			aria-label="Ask AI"
-			aria-pressed={open}
-			className={cn(className, open && "bg-accent text-foreground")}
-			onClick={onClick}
-			title={`Ask AI (${askShortcut()})`}
-			type="button"
-		>
-			<SparklesIcon className="size-4" />
-		</button>
 	);
 }
 

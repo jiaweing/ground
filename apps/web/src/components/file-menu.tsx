@@ -19,7 +19,7 @@ import {
 	openInApp,
 	showInFolder,
 } from "@/lib/desktop-folder";
-import { download } from "@/lib/transfer";
+import { download } from "@/lib/download";
 import { fileHandle, type Workspace } from "@/lib/workspace";
 
 /** Something to do with a file that is not a page. */

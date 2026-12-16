@@ -29,12 +29,13 @@ import {
 	type PlateEditor,
 	type PlateElementProps,
 	type RenderNodeWrapper,
-	useEditorSelector,
 	usePluginOption,
 } from "platejs/react";
-import { useRef, useState } from "react";
+import { type RefObject, use, useRef, useState } from "react";
 import { BLOCK_ITEMS, type BlockKind } from "../lib/blocks";
 import { duplicateBlock, focusEditor, setBlockKind } from "./block-transforms";
+import { useCaretHere } from "./caret-block";
+import { NearContext } from "./page-chunks";
 import { BLOCK_ICONS, openSlashMenu } from "./slash-menu";
 
 /** Height of a block's first line, so the gutter centres on it (docs/design/app-ui.md, Editor blocks). */
@@ -128,12 +129,36 @@ export const BlockDraggable: RenderNodeWrapper = ({ editor, path }) => {
 	if (editor.dom.readOnly || path.length !== 1) {
 		return;
 	}
-	return (props) => <Draggable {...props} />;
+	return (props) => <Block {...props} />;
 };
 
-function Draggable(props: PlateElementProps) {
-	const { children, editor, element } = props;
-	const { handleRef, isDragging, nodeRef } = useDraggable({ element });
+/** The block's box. What you can do with it is there only near the window. */
+function Block({ children, editor, element }: PlateElementProps) {
+	const near = use(NearContext);
+	const body = useRef<HTMLDivElement>(null);
+	return (
+		<div
+			className="group/block relative has-[>[data-dragging]]:opacity-40"
+			data-block-id={element.id as string}
+		>
+			<div data-block-body="" ref={body}>
+				{children}
+			</div>
+			{near ? <Gutter body={body} editor={editor} element={element} /> : null}
+		</div>
+	);
+}
+
+function Gutter({
+	body,
+	editor,
+	element,
+}: {
+	body: RefObject<HTMLDivElement | null>;
+	editor: PlateEditor;
+	element: TElement;
+}) {
+	const { handleRef, isDragging } = useDraggable({ element, nodeRef: body });
 	const selected = usePluginOption(
 		BlockSelectionPlugin,
 		"isSelected",
@@ -144,13 +169,7 @@ function Draggable(props: PlateElementProps) {
 	/** A phone or tablet has no hover: the block with the caret shows one handle instead. */
 	const touchHandle = useRef<HTMLButtonElement | null>(null);
 	const [menuFrom, setMenuFrom] = useState<"gutter" | "touch">("gutter");
-	const caretHere = useEditorSelector(
-		(current) => {
-			const at = current.selection?.focus.path[0];
-			return at === undefined ? false : current.children[at]?.id === element.id;
-		},
-		[element.id]
-	);
+	const caretHere = useCaretHere(editor, element.id as string);
 	const openMenu = (from: "gutter" | "touch") => {
 		setMenuFrom(from);
 		setMenuOpen(true);
@@ -164,16 +183,14 @@ function Draggable(props: PlateElementProps) {
 	};
 
 	return (
-		<div
-			className={cn("group/block relative", isDragging && "opacity-40")}
-			data-block-id={element.id as string}
-		>
+		<>
 			<div
 				className={cn(
 					"absolute top-0 -left-12 hidden w-12 items-center justify-end opacity-0 transition-opacity duration-100 group-hover/block:opacity-100 has-[[data-popup-open]]:opacity-100 md:pointer-fine:flex",
 					FIRST_LINE[element.type] ?? "h-8"
 				)}
 				contentEditable={false}
+				data-dragging={isDragging ? "" : undefined}
 			>
 				<GutterButton label="Add a block below" onClick={addBelow}>
 					<PlusIcon />
@@ -228,16 +245,13 @@ function Draggable(props: PlateElementProps) {
 					</GutterButton>
 				</div>
 			) : null}
-			<div data-block-body="" ref={nodeRef}>
-				{children}
-				{selected ? (
-					<div
-						className="pointer-events-none absolute inset-0 rounded-sm bg-selection"
-						contentEditable={false}
-					/>
-				) : null}
-				<DropLine />
-			</div>
+			{selected ? (
+				<div
+					className="pointer-events-none absolute inset-0 rounded-sm bg-selection"
+					contentEditable={false}
+				/>
+			) : null}
+			<DropLine />
 			{menuOpen ? (
 				<BlockMenu
 					anchor={menuFrom === "touch" ? touchHandle : handle}
@@ -246,7 +260,7 @@ function Draggable(props: PlateElementProps) {
 					onOpenChange={setMenuOpen}
 				/>
 			) : null}
-		</div>
+		</>
 	);
 }
 

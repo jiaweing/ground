@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { GROUND_KEYS, isGroundKey, pageColorSchema } from "./page";
+import { GROUND_KEYS, isGroundKey } from "./page";
+import { pageColorSchema } from "./page-schema";
 
 export const PROPERTY_TYPES = [
 	"title",

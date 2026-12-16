@@ -5,7 +5,7 @@ import type {
 	SelectOption,
 } from "@ground/core/model/database";
 import type { PageColor } from "@ground/core/model/page";
-import type { DatabaseRow } from "@/lib/workspace";
+import type { DatabaseRow } from "@/lib/pages";
 
 /**
  * Database values as views read and show them: a row's value for a property,

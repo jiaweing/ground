@@ -38,12 +38,6 @@ import {
 import type { Workspace } from "@/lib/workspace";
 import { OWN_PAGES, type WorkspaceEntry } from "@/lib/workspaces";
 
-const onMac = (): boolean =>
-	typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
-
-/** `Ctrl ,`, or `⌘,` on a Mac. */
-export const settingsShortcut = (): string => (onMac() ? "⌘," : "Ctrl ,");
-
 const THEMES = [
 	{ icon: <SunIcon />, label: "Light", value: "light" },
 	{ icon: <MoonIcon />, label: "Dark", value: "dark" },

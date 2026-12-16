@@ -1,11 +1,11 @@
 "use client";
 
-import { FileIcon } from "@ground/editor/react/file-icon";
 import {
 	type DraggedBlocks,
 	draggedBlocks,
 	PAGE_DRAG_TYPE,
-} from "@ground/editor/react/page-drag";
+} from "@ground/editor/lib/page-drag";
+import { FileIcon } from "@ground/editor/react/file-icon";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -38,8 +38,8 @@ import {
 	useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { MovePicker } from "@/components/app-parts";
 import { FileMenu, fileActions } from "@/components/file-menu";
-import { MovePicker } from "@/components/move-picker";
 import { PageIconGlyph } from "@/components/page-icon";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
 import { canDropAll, type DropPlace, outermost } from "@/lib/page-moves";

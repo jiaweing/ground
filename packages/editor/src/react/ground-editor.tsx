@@ -60,7 +60,6 @@ import {
 import { TogglePlugin } from "@platejs/toggle/react";
 import { KEYS, type TElement, type Value } from "platejs";
 import {
-	BlockPlaceholderPlugin,
 	createPlatePlugin,
 	Plate,
 	PlateContainer,
@@ -87,6 +86,7 @@ import {
 	pointAnchor,
 } from "./block-gutter";
 import { insertBlockKind, insertSubpage } from "./block-transforms";
+import { CaretBlockPlugin } from "./caret-block";
 import {
 	BlockList,
 	BlockquoteElement,
@@ -123,6 +123,7 @@ import {
 import { type AddFile, dropFiles, FilesPlugin, pickFiles } from "./files";
 import { KeyboardBar } from "./keyboard-bar";
 import { LeaveBlockPlugin } from "./leave-block";
+import { CHUNK_SIZE, PageChunksPlugin, usePageChunks } from "./page-chunks";
 import { type LinkPage, PageDropPlugin, watchBlockDrags } from "./page-drag";
 import {
 	SlashInputElement,
@@ -395,19 +396,7 @@ export const plugins = [
 			};
 		}
 	),
-	BlockPlaceholderPlugin.configure({
-		options: {
-			className:
-				"before:pointer-events-none before:absolute before:text-muted-foreground/60 before:content-[attr(placeholder)]",
-			placeholders: {
-				[KEYS.p]: "Type / for commands",
-				[KEYS.h1]: "Heading 1",
-				[KEYS.h2]: "Heading 2",
-				[KEYS.h3]: "Heading 3",
-			},
-			query: ({ path }) => path.length === 1,
-		},
-	}),
+	CaretBlockPlugin,
 	ListPlugin.configure({
 		inject: { targetPlugins: INDENTABLE },
 		inputRules: [
@@ -420,6 +409,7 @@ export const plugins = [
 		render: { belowNodes: BlockList },
 	}),
 	KeepOneBlockPlugin,
+	PageChunksPlugin,
 	// Last, so it sees Enter, Backspace and typing before the plugins above.
 	LeaveBlockPlugin,
 ];
@@ -461,10 +451,12 @@ export function GroundEditor({
 	value,
 }: GroundEditorProps) {
 	const editor = usePlateEditor({
+		chunking: { chunkSize: CHUNK_SIZE },
 		components: { [KEYS.p]: ParagraphElement },
 		plugins,
 		value,
 	});
+	const renderChunk = usePageChunks(editor);
 	const links = useMemo(
 		() => ({ openPage, openUrl, resolveFile }),
 		[openPage, openUrl, resolveFile]
@@ -549,6 +541,7 @@ export function GroundEditor({
 						<PlateContent
 							aria-label="Page content"
 							className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none [&_strong]:font-medium"
+							renderChunk={renderChunk}
 						/>
 					</PlateContainer>
 					{menu ? (

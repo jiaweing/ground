@@ -2,12 +2,14 @@
 
 import { Activity, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { loadParts, pageView } from "@/components/app-parts";
 import { OpeningWorkspace } from "@/components/opening-workspace";
 import { WorkspaceView } from "@/components/workspace-view";
 import { entryInUrl, pageInUrl, workspaceInUrl } from "@/lib/address";
+import { afterStart } from "@/lib/after-start";
 import { useUpdateWatch } from "@/lib/app-update";
 import type { ScanOptions } from "@/lib/desktop-folder";
-import { type Pages, readPages } from "@/lib/open-pages";
+import { openPages, type Pages } from "@/lib/open-pages";
 import { startSearchModel } from "@/lib/semantic";
 import { useSidebarLayout } from "@/lib/sidebar-layout";
 import type { Workspace } from "@/lib/workspace";
@@ -80,7 +82,7 @@ const readWorkspace = async (
 	await save();
 	signal.throwIfAborted();
 	const pages = await orStop(
-		readPages(workspace, { urlPage }, { onCount, signal }),
+		openPages(workspace, urlPage, { onCount, signal }),
 		signal
 	);
 	// Written while the folder was being read.
@@ -232,7 +234,12 @@ export function GroundApp() {
 
 	useEffect(() => {
 		setFolderSupport(canOpenFolder());
-		startSearchModel().catch(() => undefined);
+		// Next to reading the folder, so neither waits for the other.
+		pageView.load().catch(() => undefined);
+		afterStart(() => {
+			startSearchModel().catch(() => undefined);
+			loadParts().catch(() => undefined);
+		});
 		start().catch(() =>
 			setProblem("This browser does not let Ground keep files.")
 		);

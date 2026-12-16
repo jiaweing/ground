@@ -5,8 +5,8 @@ import {
 	type PropertyDef,
 } from "../src/model/database";
 import { isValidId, newId } from "../src/model/ids";
-import type { PageEntry } from "../src/model/page";
-import { pageMetaSchema } from "../src/model/page";
+import { isIsoDateTime, type PageEntry } from "../src/model/page";
+import { isoDateTimeSchema, pageMetaSchema } from "../src/model/page-schema";
 import { applyView, type DatabaseRow, queryRows } from "../src/model/query";
 import { buildTree, flattenTree } from "../src/model/tree";
 import {
@@ -264,5 +264,34 @@ describe("views in front matter", () => {
 			sorts: [{ direction: "asc", property: "title" }],
 			type: "board",
 		});
+	});
+});
+
+describe("isIsoDateTime", () => {
+	test("accepts the same dates as the schema", () => {
+		const texts = [
+			NOW,
+			"2024-02-29T00:00:00Z",
+			"2023-02-29T00:00:00Z",
+			"1900-02-29T00:00:00Z",
+			"2000-02-29T23:59:59.999+08:00",
+			"2026-04-31T10:00:00Z",
+			"2026-13-01T10:00:00Z",
+			"2026-00-10T10:00:00Z",
+			"2026-12-00T10:00:00Z",
+			"2026-12-10T24:00:00Z",
+			"2026-12-10T10:60:00Z",
+			"2026-12-10T10:00:00-05:30",
+			"2026-12-10T10:00:00",
+			"2026-12-10T10:00Z",
+			"2026-12-10",
+			"2026-12-10 10:00:00Z",
+			"26-12-10T10:00:00Z",
+			"yesterday",
+			"",
+		];
+		expect(texts.filter(isIsoDateTime)).toEqual(
+			texts.filter((text) => isoDateTimeSchema.safeParse(text).success)
+		);
 	});
 });

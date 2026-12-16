@@ -15,7 +15,7 @@ import { getDataGridActionsColumn } from "@/components/data-grid/data-grid-actio
 import { useDataGrid } from "@/hooks/use-data-grid";
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { DataGridColumnMeta } from "@/lib/data-grid-types";
-import type { DatabaseRow } from "@/lib/workspace";
+import type { DatabaseRow } from "@/lib/pages";
 
 /**
  * A table view: the rows as a grid (docs/design/app-ui.md, Table). Editing a

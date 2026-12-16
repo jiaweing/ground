@@ -6,10 +6,9 @@ import {
 	isExternalUrl,
 	isNoteLink,
 } from "@ground/markdown/urls";
+import { openPage, pageText } from "@/lib/pages";
 import {
 	hasFile,
-	openPage,
-	pageText,
 	subpageTitles,
 	type TreeNode,
 	type Workspace,

@@ -33,3 +33,5 @@ jobs:
       - name: Build web app
         run: bun run build
         working-directory: apps/web
+      - name: First load size
+        run: bun scripts/checks/first-load.ts

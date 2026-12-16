@@ -8,10 +8,12 @@ import {
 	type TText,
 } from "platejs";
 import { createTPlatePlugin, type PlateEditor } from "platejs/react";
+import {
+	type DraggedBlocks,
+	PAGE_DRAG_TYPE,
+	watchDrags,
+} from "../lib/page-drag";
 import { focusEditor } from "./block-transforms";
-
-/** Pages dragged from the sidebar carry their workspace paths, one a line, as this type. */
-export const PAGE_DRAG_TYPE = "application/x-ground-page";
 
 /** How the open page links to another one: its title, and its path when the title is shared. */
 export interface PageLink {
@@ -114,36 +116,15 @@ export const PageDropPlugin = createTPlatePlugin<PageDropConfig>({
 	options: { link: null },
 });
 
-/** Blocks being dragged by their handle, for the sidebar to take in. */
-export interface DraggedBlocks {
-	/** Copies of the blocks, in page order. */
-	nodes: TElement[];
-	/** Takes the blocks out of the page they came from. */
-	remove: () => void;
-}
-
-let watched: PlateEditor | null = null;
-
-/** Lets the sidebar see block drags in `editor`; returns the cleanup. */
-export const watchBlockDrags = (editor: PlateEditor): (() => void) => {
-	watched = editor;
-	return () => {
-		if (watched === editor) {
-			watched = null;
-		}
-	};
-};
-
 const entryOf = (editor: PlateEditor, id: string) =>
 	editor.api.node<TElement>({ at: [], match: { id } });
 
 /**
- * The blocks dragged by their handle right now, or null when none are, or
+ * The blocks of `editor` dragged by their handle right now, or null when none are, or
  * when one is a subpage, which cannot leave its page's folder this way.
  */
-export const draggedBlocks = (): DraggedBlocks | null => {
-	const editor = watched;
-	if (!editor?.getOption(DndPlugin, "isDragging")) {
+const blocksDraggedIn = (editor: PlateEditor): DraggedBlocks | null => {
+	if (!editor.getOption(DndPlugin, "isDragging")) {
 		return null;
 	}
 	const dragging = editor.getOption(DndPlugin, "draggingId");
@@ -183,3 +164,7 @@ export const draggedBlocks = (): DraggedBlocks | null => {
 		},
 	};
 };
+
+/** Lets the sidebar see block drags in `editor`; returns the cleanup. */
+export const watchBlockDrags = (editor: PlateEditor): (() => void) =>
+	watchDrags(() => blocksDraggedIn(editor));

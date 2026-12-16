@@ -7,6 +7,7 @@ import {
 	pickDiskFolder,
 	rememberDiskFolder,
 } from "@/lib/desktop-folder";
+import { forgetPages } from "@/lib/remembered-pages";
 import type { Workspace } from "@/lib/workspace";
 
 /**
@@ -264,6 +265,7 @@ export const rememberWorkspace = async (id: string): Promise<void> => {
 
 /** Takes a folder off the list. Its files stay where they are. */
 export const forgetWorkspace = async (id: string): Promise<void> => {
+	await forgetPages(id).catch(() => undefined);
 	if (isDesktop()) {
 		await forgetDiskFolder(id);
 		return;

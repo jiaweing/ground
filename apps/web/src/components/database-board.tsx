@@ -22,7 +22,7 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { OptionChip, PropertyValueView } from "@/components/database-value";
 import { isEmptyValue, optionsOf, rowValue } from "@/lib/database-values";
-import type { DatabaseRow } from "@/lib/workspace";
+import type { DatabaseRow } from "@/lib/pages";
 
 /**
  * A board view (docs/design/app-ui.md, Board): one column per option of a

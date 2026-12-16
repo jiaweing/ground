@@ -55,8 +55,8 @@ import {
 	restorePage,
 	setRowValues,
 	trashPage,
-	type Workspace,
-} from "@/lib/workspace";
+} from "@/lib/pages";
+import type { Workspace } from "@/lib/workspace";
 
 /**
  * A database note's rows and views (docs/format.md, Databases; docs/design/

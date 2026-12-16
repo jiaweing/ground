@@ -1,7 +1,8 @@
 import { Doc, XmlText, type Map as YMap } from "yjs";
 import type { RowValues } from "../model/database";
 import type { Origin } from "../model/events";
-import { type PageMeta, pageMetaSchema } from "../model/page";
+import type { PageMeta } from "../model/page";
+import { pageMetaSchema } from "../model/page-schema";
 
 /**
  * Yjs layout of one page (see docs/format.md). Every page, database and

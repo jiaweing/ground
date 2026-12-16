@@ -4,10 +4,10 @@ import {
 	joinFrontMatter,
 	type NoteMeta,
 	parseFrontMatter,
-	splitFrontMatter,
 	tagsOf,
 } from "../src/files/front-matter";
 import { writeFrontMatter } from "../src/files/front-matter-write";
+import { splitFrontMatter } from "../src/files/note-text";
 
 const meta = (patch: Partial<NoteMeta>): NoteMeta => ({
 	...emptyNoteMeta(),
@@ -124,6 +124,13 @@ describe("parseFrontMatter", () => {
 			valid: false,
 		});
 		expect(parseFrontMatter("a: [unclosed\n").valid).toBe(false);
+	});
+
+	test("marks a reference to nothing as invalid and keeps it", () => {
+		expect(parseFrontMatter("title: *text\n")).toMatchObject({
+			source: "title: *text\n",
+			valid: false,
+		});
 	});
 
 	test("reads empty YAML as no keys", () => {

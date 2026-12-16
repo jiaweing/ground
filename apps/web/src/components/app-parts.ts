@@ -1,0 +1,81 @@
+import { later } from "@/components/later";
+import { loadAll, part } from "@/lib/parts";
+
+/**
+ * What the window does not need to show a page, each in a file of its own.
+ * `loadParts` fetches them once the page is there, so they open at once and
+ * also work without a connection.
+ */
+
+const askPanel = part(() =>
+	import("@/components/ask-panel").then((file) => file.AskPanel)
+);
+const commandPalette = part(() =>
+	import("@/components/command-palette").then((file) => file.CommandPalette)
+);
+const exportDialog = part(() =>
+	import("@/components/export-dialog").then((file) => file.ExportDialog)
+);
+const importDialog = part(() =>
+	import("@/components/import-dialog").then((file) => file.ImportDialog)
+);
+const movePicker = part(() =>
+	import("@/components/move-picker").then((file) => file.MovePicker)
+);
+const notionImportDialog = part(() =>
+	import("@/components/notion-import-dialog").then(
+		(file) => file.NotionImportDialog
+	)
+);
+const settingsDialog = part(() =>
+	import("@/components/settings-dialog").then((file) => file.SettingsDialog)
+);
+const trashDialog = part(() =>
+	import("@/components/trash-dialog").then((file) => file.TrashDialog)
+);
+/** A page with its editor. Fetched at the start, next to the folder being read. */
+export const pageView = part(() =>
+	import("@/components/page-view").then((file) => file.PageView)
+);
+/** The rows and views of a database page. */
+export const databaseView = part(async () => {
+	const [{ DatabaseView, databaseSchemaOf }, { viewsOf, viewToFrontMatter }] =
+		await Promise.all([
+			import("@/components/database-view"),
+			import("@ground/core/model/view"),
+		]);
+	return { DatabaseView, databaseSchemaOf, viewsOf, viewToFrontMatter };
+});
+
+/** What makes, moves, copies and trashes pages. */
+export const changes = part(async () => {
+	const [pages, dropPages, blockMoves] = await Promise.all([
+		import("@/lib/pages"),
+		import("@/lib/drop-pages"),
+		import("@/lib/block-moves"),
+	]);
+	return { ...pages, ...dropPages, ...blockMoves };
+});
+
+export const AskPanel = later(askPanel);
+export const CommandPalette = later(commandPalette);
+export const ExportDialog = later(exportDialog);
+export const ImportDialog = later(importDialog);
+export const MovePicker = later(movePicker);
+export const NotionImportDialog = later(notionImportDialog);
+export const SettingsDialog = later(settingsDialog);
+export const TrashDialog = later(trashDialog);
+
+export const loadParts = (): Promise<void> =>
+	loadAll([
+		changes,
+		commandPalette,
+		settingsDialog,
+		databaseView,
+		askPanel,
+		movePicker,
+		trashDialog,
+		importDialog,
+		exportDialog,
+		notionImportDialog,
+	]);

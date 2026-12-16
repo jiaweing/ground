@@ -3,10 +3,11 @@ import { isValidId } from "../model/ids";
 import {
 	type Cover,
 	isGroundKey,
-	isoDateTimeSchema,
+	isIsoDateTime,
 	PAGE_COLORS,
 	type PageColor,
 } from "../model/page";
+import { nonEmpty, OPEN, readIcon } from "./note-text";
 import { workspacePath } from "./paths";
 
 /**
@@ -51,18 +52,9 @@ export interface FrontMatter {
 	valid: boolean;
 }
 
-export interface SplitNote {
-	body: string;
-	/** The YAML between the `---` lines, null when there is no front matter. */
-	yaml: string | null;
-}
-
 export const DEFAULT_COVER_POSITION = 0.5;
 
-const OPEN = "---\n";
-const CLOSE_LINE = /^---[ \t]*$/;
 const COLORS: ReadonlySet<string> = new Set(PAGE_COLORS);
-const PATH_SEPARATOR = /[/\\]/;
 const TAG_SEPARATORS = /[,\s]+/;
 const LEADING_HASH = /^#/;
 
@@ -77,33 +69,6 @@ export const emptyNoteMeta = (): NoteMeta => ({
 	template: false,
 	title: null,
 });
-
-/**
- * Splits a note (with `\n` line endings) into its front matter YAML and its
- * body. Front matter opens with `---` on the first line and closes with the
- * next `---` line; without a closing line the whole note is body.
- */
-export const splitFrontMatter = (text: string): SplitNote => {
-	if (!text.startsWith(OPEN)) {
-		return { body: text, yaml: null };
-	}
-	let at = OPEN.length;
-	while (at <= text.length) {
-		const end = text.indexOf("\n", at);
-		const lineEnd = end === -1 ? text.length : end;
-		if (CLOSE_LINE.test(text.slice(at, lineEnd))) {
-			return {
-				body: end === -1 ? "" : text.slice(end + 1),
-				yaml: text.slice(OPEN.length, at),
-			};
-		}
-		if (end === -1) {
-			break;
-		}
-		at = end + 1;
-	}
-	return { body: text, yaml: null };
-};
 
 /** A note from its front matter YAML (or null for none) and body. */
 export const joinFrontMatter = (yaml: string | null, body: string): string => {
@@ -125,25 +90,6 @@ const scalarText = (node: unknown): string | null => {
 	return node.type === "PLAIN" && node.source !== undefined
 		? node.source
 		: String(node.value);
-};
-
-const nonEmpty = (value: string | null): string | null =>
-	value === null || value.trim() === "" ? null : value;
-
-/**
- * Notes for the editor renderer, which will show these values and Plate content:
- * - An icon without a path separator is text only (an emoji or an icon name), never a `src` or
- *   `href`; only a value that `workspacePath` accepts is an image.
- * - Link and media URLs in Plate values must be limited to `http:`, `https:`, `mailto:` and
- *   workspace paths.
- * - If math is rendered, KaTeX must be 0.18.2 or later.
- */
-const readIcon = (value: string | null): string | null => {
-	const icon = nonEmpty(value);
-	if (icon === null || !PATH_SEPARATOR.test(icon)) {
-		return icon;
-	}
-	return workspacePath(icon);
 };
 
 /**
@@ -170,7 +116,7 @@ const readCover = (value: string | null, position: unknown): Cover | null => {
 };
 
 const readCreated = (value: string | null): string | null =>
-	value !== null && isoDateTimeSchema.safeParse(value).success ? value : null;
+	value !== null && isIsoDateTime(value) ? value : null;
 
 /** The Ground keys from a parsed map, by their exact lowercase names. */
 const readMeta = (
@@ -224,7 +170,13 @@ export const parseFrontMatter = (yaml: string | null): FrontMatter => {
 			nodes.set(key, pair.value as Node | null);
 		}
 	}
-	const values = (doc.toJS() ?? {}) as Record<string, unknown>;
+	let values: Record<string, unknown>;
+	try {
+		values = (doc.toJS() ?? {}) as Record<string, unknown>;
+	} catch {
+		// `title: *text` is a YAML reference to nothing, which only shows up here.
+		return invalid(yaml);
+	}
 	const props: Props = {};
 	for (const [key, value] of Object.entries(values)) {
 		if (!isGroundKey(key)) {
