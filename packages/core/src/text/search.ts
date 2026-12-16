@@ -41,17 +41,29 @@ const TABLE_PIPES = /\s*\|\s*/g;
 const SPACES = /\s+/g;
 const WORDS = /\s+/;
 
+/** Removes HTML tags until none is left, so a tag split by another (`<<b>i>`) goes too. */
+const stripTags = (line: string): string => {
+	let previous = line;
+	let next = line.replace(HTML_TAG, "");
+	while (next !== previous) {
+		previous = next;
+		next = next.replace(HTML_TAG, "");
+	}
+	return next;
+};
+
 /** One line of Markdown as the reader sees it: no block markers, link syntax or emphasis marks. */
 const plainLine = (line: string): string =>
-	line
-		.replace(BLOCK_PREFIX, "")
-		.replace(IMAGE, "$1")
-		.replace(
-			WIKI_LINK,
-			(_all, target: string, label?: string) => label ?? target
-		)
-		.replace(LINK, "$1")
-		.replace(HTML_TAG, "")
+	stripTags(
+		line
+			.replace(BLOCK_PREFIX, "")
+			.replace(IMAGE, "$1")
+			.replace(
+				WIKI_LINK,
+				(_all, target: string, label?: string) => label ?? target
+			)
+			.replace(LINK, "$1")
+	)
 		.replace(MARKS, "")
 		.replace(TABLE_PIPES, " ")
 		.replace(SPACES, " ")

@@ -14,6 +14,8 @@ import { PAIR_ALPN } from "./constants";
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /** 10 characters, 50 bits: far beyond guessing in the code's lifetime, short enough to type. */
 const CODE_CHARS = 10;
+/** The low 5 bits of a byte: one of the 32 characters, each equally likely. */
+const FIVE_BITS = 0b1_1111;
 const GROUP_CHARS = 5;
 const QR_PREFIX = "ground-pair:";
 const SAS_MODULUS = 1_000_000;
@@ -30,8 +32,8 @@ const group = (chars: string) =>
 export const newPairingCode = (): string => {
 	let chars = "";
 	for (const byte of randomBytes(CODE_CHARS)) {
-		// 256 is a multiple of 32, so every character is equally likely: 5 bits each.
-		chars += ALPHABET[byte % ALPHABET.length];
+		// biome-ignore lint/suspicious/noBitwiseOperators: a mask keeps every character equally likely
+		chars += ALPHABET[byte & FIVE_BITS];
 	}
 	return group(chars);
 };

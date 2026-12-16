@@ -18,11 +18,15 @@ export default {
 		// Only the workers.dev copy stays out of search results.
 		response.headers.delete("x-robots-tag");
 		const location = response.headers.get("location");
-		if (location?.startsWith(ORIGIN)) {
-			response.headers.set(
-				"location",
-				url.origin + location.slice(ORIGIN.length)
-			);
+		if (location) {
+			// Compare whole origins: a prefix check would also match ORIGIN + ".other.host".
+			const target = new URL(location, url);
+			if (target.origin === ORIGIN) {
+				response.headers.set(
+					"location",
+					url.origin + target.pathname + target.search + target.hash
+				);
+			}
 		}
 		return response;
 	},

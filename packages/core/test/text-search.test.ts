@@ -42,6 +42,10 @@ describe("plainLines", () => {
 			"Ask Ana first",
 		]);
 	});
+
+	test("drops a tag split by another tag", () => {
+		expect(plainLines("a <<b>i>bold<</b>/i> word")).toEqual(["a bold word"]);
+	});
 });
 
 const doc = (

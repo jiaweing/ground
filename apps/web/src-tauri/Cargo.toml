@@ -27,7 +27,7 @@ tauri-plugin-dialog = "2"
 # The chat model on this computer (src/llm.rs): downloads, unpacking, memory size.
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 sha2 = "0.10"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 flate2 = "1"
 tar = "0.4"
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
