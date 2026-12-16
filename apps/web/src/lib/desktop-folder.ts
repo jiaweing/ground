@@ -1,9 +1,12 @@
 import { joinPath } from "@ground/core/files/paths";
+import type { NoteFile } from "@ground/core/files/tree";
 
 /**
  * A folder on disk in the desktop app. The Tauri shell (src-tauri/src/folder.rs)
- * reads and writes inside the folder the user picked; these handles give the
+ * reads and writes inside the folders the user picked; these handles give the
  * rest of the app the same shape as the browser's File System Access handles.
+ * Each one keeps the id of its folder, so a save that ends after another
+ * folder was opened still goes to its own.
  */
 
 interface TauriWindow extends Window {
@@ -15,8 +18,6 @@ interface TauriWindow extends Window {
 		) => Promise<T>;
 	};
 }
-
-const PATH_SEPARATOR = /[\\/]/;
 
 const IMAGE_TYPES: Record<string, string> = {
 	gif: "image/gif",
@@ -60,8 +61,37 @@ const notFound = (name: string) =>
 const mismatch = (name: string) =>
 	new DOMException(`${name} is not the expected kind`, "TypeMismatchError");
 
-const stat = (path: string) =>
-	invoke<"dir" | "file" | null>("folder_stat", { path });
+/** What went wrong in the shell, under the name the browser gives it. */
+const diskError = (error: unknown): Error => {
+	const message = String(error);
+	if (message.startsWith("NotFound:")) {
+		return new DOMException(message, "NotFoundError");
+	}
+	return message.startsWith("Denied:")
+		? new DOMException(message, "NotAllowedError")
+		: new Error(message);
+};
+
+const stat = (folder: string, path: string) =>
+	invoke<"dir" | "file" | null>("folder_stat", { folder, path });
+
+const write = (folder: string, path: string, bytes: Uint8Array) =>
+	invoke("folder_write", bytes, {
+		headers: {
+			"x-folder": encodeURIComponent(folder),
+			"x-path": encodeURIComponent(path),
+		},
+	});
+
+/** How to follow a scan of a folder, and end it early. */
+export interface ScanOptions {
+	/** Hears how many notes were found so far. */
+	onCount?: (count: number) => void;
+	signal?: AbortSignal;
+}
+
+/** Scans are told apart by a number; a random start keeps them apart after a reload. */
+let lastScan = Math.floor(Math.random() * 2 ** 31);
 
 const typeOf = (name: string): string =>
 	IMAGE_TYPES[name.split(".").at(-1)?.toLowerCase() ?? ""] ?? "";
@@ -69,15 +99,18 @@ const typeOf = (name: string): string =>
 class DiskFile {
 	readonly kind = "file";
 	readonly name: string;
+	readonly #folder: string;
 	readonly #path: string;
 
-	constructor(path: string, name: string) {
+	constructor(folder: string, path: string, name: string) {
+		this.#folder = folder;
 		this.#path = path;
 		this.name = name;
 	}
 
 	async getFile(): Promise<File> {
 		const bytes = await invoke<ArrayBuffer>("folder_read", {
+			folder: this.#folder,
 			path: this.#path,
 		});
 		return new File([bytes], this.name, { type: typeOf(this.name) });
@@ -85,13 +118,12 @@ class DiskFile {
 
 	createWritable() {
 		const parts: BlobPart[] = [];
+		const folder = this.#folder;
 		const path = this.#path;
 		return Promise.resolve({
 			close: async () => {
 				const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
-				await invoke("folder_write", bytes, {
-					headers: { "x-path": encodeURIComponent(path) },
-				});
+				await write(folder, path, bytes);
 			},
 			write: (data: BlobPart) => {
 				parts.push(data);
@@ -104,9 +136,11 @@ class DiskFile {
 class DiskDir {
 	readonly kind = "directory";
 	readonly name: string;
+	readonly #folder: string;
 	readonly #path: string;
 
-	constructor(path: string, name: string) {
+	constructor(folder: string, path: string, name: string) {
+		this.#folder = folder;
 		this.#path = path;
 		this.name = name;
 	}
@@ -115,8 +149,9 @@ class DiskDir {
 		name: string,
 		options?: { create?: boolean }
 	): Promise<DiskDir> {
+		const folder = this.#folder;
 		const path = joinPath(this.#path, name);
-		const kind = await stat(path);
+		const kind = await stat(folder, path);
 		if (kind === "file") {
 			throw mismatch(name);
 		}
@@ -124,17 +159,18 @@ class DiskDir {
 			if (!options?.create) {
 				throw notFound(name);
 			}
-			await invoke("folder_mkdir", { path });
+			await invoke("folder_mkdir", { folder, path });
 		}
-		return new DiskDir(path, name);
+		return new DiskDir(folder, path, name);
 	}
 
 	async getFileHandle(
 		name: string,
 		options?: { create?: boolean }
 	): Promise<DiskFile> {
+		const folder = this.#folder;
 		const path = joinPath(this.#path, name);
-		const kind = await stat(path);
+		const kind = await stat(folder, path);
 		if (kind === "dir") {
 			throw mismatch(name);
 		}
@@ -142,20 +178,25 @@ class DiskDir {
 			if (!options?.create) {
 				throw notFound(name);
 			}
-			await invoke("folder_write", new Uint8Array(), {
-				headers: { "x-path": encodeURIComponent(path) },
-			});
+			await write(folder, path, new Uint8Array());
 		}
-		return new DiskFile(path, name);
+		return new DiskFile(folder, path, name);
 	}
 
 	async *entries(): AsyncGenerator<[string, DiskDir | DiskFile]> {
+		const folder = this.#folder;
 		const list = await invoke<{ dir: boolean; name: string }[]>("folder_list", {
+			folder,
 			path: this.#path,
 		});
 		for (const { dir, name } of list) {
 			const path = joinPath(this.#path, name);
-			yield [name, dir ? new DiskDir(path, name) : new DiskFile(path, name)];
+			yield [
+				name,
+				dir
+					? new DiskDir(folder, path, name)
+					: new DiskFile(folder, path, name),
+			];
 		}
 	}
 
@@ -164,28 +205,76 @@ class DiskDir {
 		options?: { recursive?: boolean }
 	): Promise<void> {
 		await invoke("folder_remove", {
+			folder: this.#folder,
 			path: joinPath(this.#path, name),
 			recursive: options?.recursive ?? false,
 		});
 	}
+
+	/** Every note in the folder, read by the shell in one go. */
+	async scan({ onCount, signal }: ScanOptions): Promise<NoteFile[]> {
+		signal?.throwIfAborted();
+		lastScan += 1;
+		const scan = lastScan;
+		const stop = () => {
+			invoke("folder_scan_stop", { scan }).catch(() => undefined);
+		};
+		const count = () => {
+			invoke<number>("folder_scanned", { scan }).then(
+				(found) => found > 0 && onCount?.(found),
+				() => undefined
+			);
+		};
+		signal?.addEventListener("abort", stop, { once: true });
+		const timer = onCount ? setInterval(count, 100) : undefined;
+		try {
+			return await invoke<NoteFile[]>("folder_scan", {
+				folder: this.#folder,
+				path: this.#path,
+				scan,
+			});
+		} catch (error) {
+			signal?.throwIfAborted();
+			throw diskError(error);
+		} finally {
+			clearInterval(timer);
+			signal?.removeEventListener("abort", stop);
+		}
+	}
 }
 
-const rootOf = (fullPath: string): FileSystemDirectoryHandle =>
-	new DiskDir(
-		"",
-		fullPath.split(PATH_SEPARATOR).filter(Boolean).at(-1) ?? fullPath
-	) as unknown as FileSystemDirectoryHandle;
+/** The notes in a folder on disk, or null for a folder the browser reads. */
+export const scanDisk = (
+	dir: FileSystemDirectoryHandle,
+	options: ScanOptions
+): Promise<NoteFile[]> | null => {
+	const disk: unknown = dir;
+	return disk instanceof DiskDir ? disk.scan(options) : null;
+};
 
-/** The folder open last time, if it is still there. */
-export const desktopFolder =
-	async (): Promise<FileSystemDirectoryHandle | null> => {
-		const path = await invoke<string | null>("folder_current");
-		return path ? rootOf(path) : null;
-	};
+/** A folder the user opened in the desktop app. */
+export interface DiskFolder {
+	id: string;
+	name: string;
+	/** Where it is on disk. */
+	path: string;
+}
+
+export const diskRoot = ({ id, name }: DiskFolder): FileSystemDirectoryHandle =>
+	new DiskDir(id, "", name) as unknown as FileSystemDirectoryHandle;
+
+/** The folders on the list, and the id of the one open last (null for Ground's own pages). */
+export const diskFolders = () =>
+	invoke<{ current: string | null; folders: DiskFolder[] }>("folder_all");
 
 /** Shows the system folder picker; null when the user cancels. */
-export const pickDesktopFolder =
-	async (): Promise<FileSystemDirectoryHandle | null> => {
-		const path = await invoke<string | null>("folder_pick");
-		return path ? rootOf(path) : null;
-	};
+export const pickDiskFolder = () =>
+	invoke<{ added: boolean; folder: DiskFolder } | null>("folder_pick");
+
+/** The folder to open at the next start; null for Ground's own pages. */
+export const rememberDiskFolder = (folder: string | null) =>
+	invoke("folder_use", { folder });
+
+/** Takes a folder off the list; its files stay. */
+export const forgetDiskFolder = (folder: string) =>
+	invoke("folder_forget", { folder });

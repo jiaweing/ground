@@ -1,25 +1,34 @@
 ---
 title: Your files
-description: Where Ground keeps your pages, how to open a folder of Markdown files, and how to import and export.
+description: Where Ground keeps your pages, how to open folders of Markdown files and switch between them, and how to import and export.
 ---
 
 Every page is a Markdown file. Ground reads and writes the files directly, so what you see in Ground is what is on disk.
 
 ## Where pages are kept
 
-- **Web app:** in this browser's private storage until you open a folder.
-- **Desktop app:** in the app's own storage until you open a folder. After that it opens the same folder each time it starts.
+- **Web app:** in this browser's private storage, or in a folder you open.
+- **Desktop app:** in the app's own storage, or in a folder you open.
 - **Android:** in the `Ground` folder in the app's own storage.
 
 **Settings > Import and export > Workspace** shows which one is in use.
 
 ## Open a Markdown folder
 
-Choose **Open a Markdown folder** in the workspace menu or the command palette and pick a folder on your computer, such as an Obsidian vault. Ground works on the files in it from then on. **Open another folder** switches to a different one.
+Choose **Open a Markdown folder** in the workspace menu or the command palette and pick a folder on your computer, such as an Obsidian vault. Ground works on the files in it from then on.
 
-This works in Chrome, Edge and the desktop app. In the browser, Ground remembers the folder. When the browser wants your permission again, Ground shows a button to open it.
+This works in Chrome, Edge and the desktop app. When the browser wants your permission to a folder again, Ground shows a button to open it.
 
 Change a file in another app and Ground picks it up when you switch back to it.
+
+## Several folders
+
+Each folder you open is a workspace of its own, with its own pages, search and trash. The pages Ground keeps itself are in the workspace named **Ground**.
+
+- **Switch:** choose a workspace at the top of the workspace menu, or type its name in the command palette. Ground opens the page you had open there last.
+- **Start:** Ground starts in the workspace you used last.
+- **Side by side:** in the browser, open a second tab and switch it to another workspace.
+- **Remove:** **Settings > Workspaces > Remove from list** takes a folder off the list. Its files stay where they are.
 
 ## How the folder looks
 

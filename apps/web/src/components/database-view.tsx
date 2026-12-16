@@ -677,7 +677,7 @@ export function DatabaseView({
 					onTrash={trash}
 					rows={shown}
 					schema={schema}
-					storageKey={`ground:grid-view:${workspace.local ? workspace.label : ""}:${path}:${view.id}`}
+					storageKey={`ground:grid-view:${workspace.id}:${path}:${view.id}`}
 					view={view}
 				/>
 			) : null}

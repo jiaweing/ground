@@ -63,9 +63,6 @@ interface Unsaved {
 	workspace: string;
 }
 
-const workspaceKey = (workspace: Workspace): string =>
-	workspace.local ? workspace.label : "";
-
 const readUnsaved = (): Unsaved | null => {
 	try {
 		return JSON.parse(localStorage.getItem(UNSAVED_KEY) ?? "null");
@@ -88,7 +85,7 @@ const keepUnsaved = (entry: Unsaved | null) => {
 
 const unsavedFor = (workspace: Workspace, path: string): Unsaved | null => {
 	const entry = readUnsaved();
-	return entry?.workspace === workspaceKey(workspace) && entry.path === path
+	return entry?.workspace === workspace.id && entry.path === path
 		? entry
 		: null;
 };
@@ -297,7 +294,7 @@ export function PageView({
 					bases: [written.current, lastText.current],
 					path: current.path,
 					text,
-					workspace: workspaceKey(workspace),
+					workspace: workspace.id,
 				});
 			}
 			save();

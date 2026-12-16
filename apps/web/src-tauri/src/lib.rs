@@ -17,11 +17,16 @@ pub fn run() {
     .plugin(tauri_plugin_updater::Builder::new().build())
     .manage(update::Updates::default());
   builder
-    .manage(folder::Folder::default())
+    .manage(folder::Folders::default())
     .manage(llm::Llm::default())
     .invoke_handler(tauri::generate_handler![
-      folder::folder_current,
+      folder::folder_all,
       folder::folder_pick,
+      folder::folder_use,
+      folder::folder_forget,
+      folder::folder_scan,
+      folder::folder_scanned,
+      folder::folder_scan_stop,
       folder::folder_stat,
       folder::folder_list,
       folder::folder_read,

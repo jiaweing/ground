@@ -1,4 +1,4 @@
-import { isNotePath, stemOf } from "@ground/core/files/paths";
+import { stemOf } from "@ground/core/files/paths";
 import {
 	type IndexedPage,
 	type MeaningHit,
@@ -9,6 +9,7 @@ import {
 } from "@ground/core/text/chunks";
 import { useSyncExternalStore } from "react";
 import type { WorkerReply, WorkerRequest } from "@/lib/embed-worker";
+import { scanNotes } from "@/lib/scan";
 import {
 	fileUrl,
 	MODEL_CACHE,
@@ -17,7 +18,7 @@ import {
 	presetById,
 	type SearchPreset,
 } from "@/lib/search-models";
-import { listFiles, readText, type Workspace } from "@/lib/workspace";
+import { readText, type Workspace } from "@/lib/workspace";
 
 /**
  * Search by meaning (docs/design/app-ui.md, AI settings > Search model): a
@@ -48,6 +49,8 @@ const BATCH = 8;
 interface StoredPage {
 	chunks: { text: string; vector: Float32Array }[];
 	hash: string;
+	/** The file's stamp when it was read: while it is the same, the page is not read again. */
+	stamp?: string;
 }
 
 let state: SearchModelState = {
@@ -249,7 +252,7 @@ const dropModel = async (model: PresetId, keepSpace?: string) => {
 
 /** Which index a workspace uses: its folder, or pages kept in this browser. */
 const spaceOf = (workspace: Workspace): string =>
-	workspace.local ? `folder:${workspace.label}` : "browser";
+	workspace.id ? `folder:${workspace.id}` : "browser";
 
 // The model search uses, its loaded index, and the jobs that keep it fresh.
 
@@ -260,6 +263,12 @@ let job: EmbedWorker | null = null;
 let syncing: Promise<void> = Promise.resolve();
 let started: Promise<void> = Promise.resolve();
 let autoTried = false;
+/** The workspace open now. */
+let latest: Workspace | null = null;
+/** Whether an update of the index waits for its turn. */
+let queued = false;
+/** Ends the update that runs, when it is for another workspace. */
+let pass: { id: string; stop: AbortController } | null = null;
 
 const activeSearcher = (): {
 	ready: Promise<unknown>;
@@ -322,40 +331,72 @@ const embedPage = async (
 	return { chunks, hash: textHash(text) };
 };
 
+/** A page's record for its file as it is now, or null when the one stored is up to date. */
+const refreshPage = async (
+	workspace: Workspace,
+	worker: EmbedWorker,
+	{ path, stamp }: { path: string; stamp: string },
+	stored: StoredPage | undefined
+): Promise<StoredPage | null> => {
+	if (stored && stamp !== "" && stored.stamp === stamp) {
+		return null;
+	}
+	const text = await readText(workspace.root, path).catch(() => null);
+	if (text === null) {
+		return null;
+	}
+	const page =
+		stored?.hash === textHash(text)
+			? stored
+			: await embedPage(worker, path, text);
+	return { ...page, stamp };
+};
+
 /**
  * Brings `model`'s index of the workspace up to date: new and changed pages
- * are embedded, removed pages dropped. Reports each page read.
+ * are embedded, removed pages dropped. Reports each page done. A `signal` ends
+ * it early, with what was done so far kept.
  */
 const indexWorkspace = async (
 	workspace: Workspace,
 	worker: EmbedWorker,
-	onProgress?: (done: number, total: number) => void
+	{
+		onProgress,
+		signal,
+	}: {
+		onProgress?: (done: number, total: number) => void;
+		signal?: AbortSignal;
+	}
 ): Promise<Map<string, StoredPage>> => {
 	const space = spaceOf(workspace);
 	const model = worker.preset.id;
 	const stored = await readAll(space, model);
-	const paths = (await listFiles(workspace.root)).filter(isNotePath);
-	const live = new Set(paths);
+	const notes = await scanNotes(workspace.root, { signal });
+	const live = new Set(notes.map(({ path }) => path));
 	const removed = [...stored.keys()].filter((path) => !live.has(path));
 	let count = 0;
-	onProgress?.(count, paths.length);
+	onProgress?.(count, notes.length);
 	let changed = new Map<string, StoredPage>();
-	for (const path of paths) {
+	for (const note of notes) {
+		if (signal?.aborted) {
+			break;
+		}
+		const { path } = note;
 		// biome-ignore lint/performance/noAwaitInLoops: one page at a time so progress counts up and memory stays flat
-		const text = await readText(workspace.root, path).catch(() => null);
-		if (text !== null && stored.get(path)?.hash !== textHash(text)) {
-			const page = await embedPage(worker, path, text);
+		const page = await refreshPage(workspace, worker, note, stored.get(path));
+		if (page) {
 			stored.set(path, page);
 			changed.set(path, page);
 		}
 		count += 1;
-		onProgress?.(count, paths.length);
+		onProgress?.(count, notes.length);
 		if (changed.size >= 50) {
 			await writePages(space, model, changed, []);
 			changed = new Map();
 		}
 	}
 	await writePages(space, model, changed, removed);
+	signal?.throwIfAborted();
 	for (const path of removed) {
 		stored.delete(path);
 	}
@@ -484,10 +525,12 @@ export const switchModel = async (
 	setState({ error: null, indexing: { done: 0, id, total: 0 } });
 	try {
 		await worker.load();
-		const pages = await indexWorkspace(workspace, worker, (count, total) => {
-			if (job === worker) {
-				setState({ indexing: { done: count, id, total } });
-			}
+		const pages = await indexWorkspace(workspace, worker, {
+			onProgress: (count, total) => {
+				if (job === worker) {
+					setState({ indexing: { done: count, id, total } });
+				}
+			},
 		});
 		if (job !== worker) {
 			return;
@@ -500,6 +543,10 @@ export const switchModel = async (
 		loadedIndex = { key: `${spaceOf(workspace)}\u0000${id}`, pages };
 		localStorage.setItem(ACTIVE_KEY, id);
 		setState({ active: id, indexing: null });
+		// Another workspace was opened while this one was indexed.
+		if (latest && latest.id !== workspace.id) {
+			syncIndex(latest);
+		}
 		if (previous && previous !== id) {
 			await dropModel(previous);
 		}
@@ -570,27 +617,45 @@ export const rebuildIndex = async (workspace: Workspace): Promise<void> => {
 	await switchModel(id, workspace);
 };
 
+const syncLatest = async (): Promise<void> => {
+	queued = false;
+	const workspace = latest;
+	const search = activeSearcher();
+	if (!(workspace && search) || job) {
+		return;
+	}
+	const stop = new AbortController();
+	pass = { id: workspace.id, stop };
+	try {
+		await search.ready;
+		const pages = await indexWorkspace(workspace, search.worker, {
+			signal: stop.signal,
+		});
+		loadedIndex = {
+			key: `${spaceOf(workspace)}\u0000${search.worker.preset.id}`,
+			pages,
+		};
+	} catch {
+		// The next save or focus tries again.
+	} finally {
+		pass = null;
+	}
+};
+
 /**
- * Keeps the index of the model in use up to date with the workspace, in the
- * background. Calls queue, so only one update runs at a time.
+ * Keeps the index of the model in use up to date with the open workspace, in
+ * the background. One update runs at a time, and one more waits at most; an
+ * update of a workspace that is no longer open ends.
  */
 export const syncIndex = (workspace: Workspace): Promise<void> => {
-	syncing = syncing.then(async () => {
-		const running = activeSearcher();
-		if (!running || job) {
-			return;
-		}
-		try {
-			await running.ready;
-			const pages = await indexWorkspace(workspace, running.worker);
-			loadedIndex = {
-				key: `${spaceOf(workspace)}\u0000${running.worker.preset.id}`,
-				pages,
-			};
-		} catch {
-			// The next save or focus tries again.
-		}
-	});
+	latest = workspace;
+	if (pass && pass.id !== workspace.id) {
+		pass.stop.abort();
+	}
+	if (!queued) {
+		queued = true;
+		syncing = syncing.then(syncLatest);
+	}
 	return syncing;
 };
 

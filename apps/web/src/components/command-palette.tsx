@@ -20,7 +20,7 @@ import {
 	DownloadIcon,
 	FileArchiveIcon,
 	FileTextIcon,
-	FolderOpenIcon,
+	FolderPlusIcon,
 	MicIcon,
 	MoonIcon,
 	PlusIcon,
@@ -36,11 +36,14 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toggleDictation } from "@/components/dictation";
 import { PageIconGlyph } from "@/components/page-icon";
 import { settingsShortcut } from "@/components/settings-dialog";
+import { WorkspaceIcon } from "@/components/workspace-name";
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { openDocs } from "@/lib/help";
+import { limited } from "@/lib/limit";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
 import { useVoice } from "@/lib/voice";
 import { readText, type TreeNode, type Workspace } from "@/lib/workspace";
+import { placeOf, type WorkspaceEntry } from "@/lib/workspaces";
 
 const RECENT_KEY = "ground:recent";
 const RECENT_SHOWN = 8;
@@ -48,6 +51,8 @@ const RECENT_KEPT = 20;
 /** Shortest query that searches by meaning; shorter ones match too loosely. */
 const MEANING_MIN = 3;
 const MEANING_DELAY = 120;
+/** Pages read at once for the text search. */
+const READS = 32;
 
 interface PageEntry {
 	icon: string | null;
@@ -64,8 +69,7 @@ const pagesOf = (nodes: TreeNode[], parents: string[] = []): PageEntry[] =>
 		...pagesOf(node.children, [...parents, node.title]),
 	]);
 
-const recentKey = (workspace: Workspace) =>
-	`${RECENT_KEY}:${workspace.local ? workspace.label : ""}`;
+const recentKey = (workspace: Workspace) => `${RECENT_KEY}:${workspace.id}`;
 
 const readRecent = (workspace: Workspace): string[] => {
 	try {
@@ -97,6 +101,8 @@ export const askShortcut = (): string => (onMac() ? "⌘J" : "Ctrl J");
 export function CommandPalette({
 	currentPath,
 	dictate,
+	entries,
+	entry,
 	onAsk,
 	onExport,
 	onGuide,
@@ -107,6 +113,7 @@ export function CommandPalette({
 	onOpenChange,
 	onOpenFolder,
 	onOpenSettings,
+	onSwitchWorkspace,
 	onTrash,
 	open,
 	tree,
@@ -117,6 +124,9 @@ export function CommandPalette({
 	onAsk: () => void;
 	/** Offer Dictate: a page is open and the browser can record. */
 	dictate: boolean;
+	entries: WorkspaceEntry[];
+	/** The open workspace. */
+	entry: WorkspaceEntry;
 	onExport: () => void;
 	/** Opens the Getting started page, adding it back when it is gone. */
 	onGuide: () => void;
@@ -128,6 +138,7 @@ export function CommandPalette({
 	/** Opens a folder as the workspace; null where the browser cannot. */
 	onOpenFolder: (() => void) | null;
 	onOpenSettings: () => void;
+	onSwitchWorkspace: (entry: WorkspaceEntry) => void;
 	/** Opens Trash; null while it is empty. */
 	onTrash: (() => void) | null;
 	open: boolean;
@@ -181,14 +192,19 @@ export function CommandPalette({
 		}
 		setRecent(readRecent(workspace));
 		let live = true;
+		const limit = limited(READS);
 		Promise.all(
-			pages.map(async (page) => {
-				const text = await readText(workspace.root, page.path).catch(() => "");
-				return [page.path, plainLines(text)] as const;
-			})
-		).then((entries) => {
+			pages.map((page) =>
+				limit(async () => {
+					const text = live
+						? await readText(workspace.root, page.path).catch(() => "")
+						: "";
+					return [page.path, plainLines(text)] as const;
+				})
+			)
+		).then((read) => {
 			if (live) {
-				setTexts(new Map(entries));
+				setTexts(new Map(read));
 			}
 		});
 		return () => {
@@ -270,6 +286,16 @@ export function CommandPalette({
 	const showHelp = offered("Help and docs");
 	const showGuide = offered("Getting started");
 
+	const switches = entries
+		.filter(({ id }) => id !== entry.id)
+		.map((other) => {
+			const place = placeOf(other, entries);
+			return {
+				label: `Switch to ${other.name}${place ? ` (${place})` : ""}`,
+				other,
+			};
+		});
+
 	// A typed action name runs that action on Enter: New page then goes last
 	// and keeps its own shortcut.
 	const actionNamed = namesAction(trimmed, [
@@ -277,7 +303,8 @@ export function CommandPalette({
 		[themeLabel, true],
 		["Open settings", true],
 		[dictateLabel, dictate],
-		[folderLabel(workspace), onOpenFolder],
+		...switches.map(({ label }): [string, boolean] => [label, true]),
+		[OPEN_FOLDER, onOpenFolder],
 		["Import Markdown", true],
 		["Import from Notion", true],
 		["Export workspace", true],
@@ -416,10 +443,21 @@ export function CommandPalette({
 								{dictateLabel}
 							</CommandItem>
 						) : null}
+						{switches.map(({ label, other }) => (
+							<WorkspaceAction
+								action={() => onSwitchWorkspace(other)}
+								icon={<WorkspaceIcon entry={other} />}
+								key={other.id}
+								label={label}
+								query={trimmed}
+								run={run}
+								value={`action:switch:${other.id}`}
+							/>
+						))}
 						<WorkspaceAction
 							action={onOpenFolder}
-							icon={<FolderOpenIcon />}
-							label={folderLabel(workspace)}
+							icon={<FolderPlusIcon />}
+							label={OPEN_FOLDER}
 							query={trimmed}
 							run={run}
 							value="action:open-folder"
@@ -525,10 +563,8 @@ function NewPageAction({
 	);
 }
 
-/** The same wording as the workspace menu in ground-app.tsx. */
-function folderLabel(workspace: Workspace): string {
-	return workspace.local ? "Open another folder" : "Open a Markdown folder";
-}
+/** The same wording as the workspace menu in workspace-view.tsx. */
+const OPEN_FOLDER = "Open a Markdown folder";
 
 /**
  * A workspace menu action in the palette. It shows when there is something
@@ -556,7 +592,7 @@ function WorkspaceAction({
 	return (
 		<CommandItem onSelect={() => run(action)} value={value}>
 			{icon}
-			{label}
+			<span className="truncate">{label}</span>
 		</CommandItem>
 	);
 }

@@ -48,7 +48,7 @@ const HISTORY_TURNS = 6;
 const CITATIONS = /\s*\[\d{1,2}\]/g;
 
 const storeKey = (workspace: Workspace) =>
-	`ground:chats:${workspace.local ? workspace.label : "browser"}`;
+	`ground:chats:${workspace.id || "browser"}`;
 
 export const loadChats = (workspace: Workspace): Chat[] => {
 	try {

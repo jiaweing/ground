@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 /**
  * Shown for any address other than `/`. Ground is one page, so the only way
- * on is back to it. Laid out like the first run screen in ground-app.tsx.
+ * on is back to it. Laid out like the first run screen in workspace-view.tsx.
  */
 export default function NotFound() {
 	return (

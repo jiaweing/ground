@@ -3,6 +3,7 @@
 import { Dialog, DialogClose } from "@ground/ui/components/dialog";
 import { cn } from "@ground/ui/lib/utils";
 import {
+	CheckIcon,
 	ChevronLeftIcon,
 	ChevronRightIcon,
 	MonitorIcon,
@@ -18,6 +19,7 @@ import { useCanPickFolder } from "@/components/import-dialog";
 import { SearchModelSection } from "@/components/search-model-section";
 import { SecondaryButton } from "@/components/secondary-button";
 import { VoiceModelSection } from "@/components/voice-model-section";
+import { WorkspaceIcon } from "@/components/workspace-name";
 import {
 	type AppUpdate,
 	checkForUpdate,
@@ -25,6 +27,7 @@ import {
 	loadAppUpdate,
 	useAppUpdate,
 } from "@/lib/app-update";
+import { isDesktop } from "@/lib/desktop-folder";
 import { openDownload, openSource } from "@/lib/help";
 import {
 	SIDEBAR_STYLES,
@@ -33,6 +36,7 @@ import {
 	useSidebarStyle,
 } from "@/lib/sidebar-style";
 import type { Workspace } from "@/lib/workspace";
+import { OWN_PAGES, type WorkspaceEntry } from "@/lib/workspaces";
 
 const onMac = (): boolean =>
 	typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
@@ -52,47 +56,66 @@ const STYLE_LABEL: Record<SidebarStyle, string> = {
 	standard: "Standard",
 };
 
-type Section = "ai" | "general" | "transfer";
+type Section = "ai" | "general" | "transfer" | "workspaces";
 
 const SECTION_KEY = "ground:settings-section";
 
 const SECTIONS: { label: string; value: Section }[] = [
 	{ label: "General", value: "general" },
+	{ label: "Workspaces", value: "workspaces" },
 	{ label: "AI", value: "ai" },
 	{ label: "Import and export", value: "transfer" },
 ];
 
 /**
  * Settings (docs/design/app-ui.md, Settings dialog). Only sections that work are
- * listed: General (theme, sidebar style, a link to the code, the app's version), AI (search and voice models) and
+ * listed: General (theme, sidebar style, a link to the code, the app's version),
+ * Workspaces (where folders can be opened), AI (search and voice models) and
  * Import and export. Changes save as they are made. On phones the sheet opens on
  * the list of sections; tapping one pushes it, with a back button.
  */
 export function SettingsDialog({
+	entries,
+	entry,
 	onExport,
 	onImport,
 	onImportNotion,
 	onOpenChange,
+	onOpenFolder,
+	onRemoveWorkspace,
+	onSwitchWorkspace,
 	open,
 	workspace,
 }: {
+	entries: WorkspaceEntry[];
+	/** The open workspace. */
+	entry: WorkspaceEntry;
 	onExport: () => void;
 	onImport: () => void;
 	onImportNotion: () => void;
 	onOpenChange: (open: boolean) => void;
+	/** Null where the browser cannot open a folder. */
+	onOpenFolder: (() => void) | null;
+	onRemoveWorkspace: (entry: WorkspaceEntry) => void;
+	onSwitchWorkspace: (entry: WorkspaceEntry) => void;
 	open: boolean;
 	workspace: Workspace;
 }) {
 	const [section, setSection] = useState<Section>("general");
+	const folders = onOpenFolder !== null;
+	const sections = folders
+		? SECTIONS
+		: SECTIONS.filter(({ value }) => value !== "workspaces");
 	// Settings opens on the section it showed last, also after a reload.
 	useEffect(() => {
 		if (open) {
 			const saved = localStorage.getItem(SECTION_KEY);
-			if (SECTIONS.some((item) => item.value === saved)) {
+			const known = SECTIONS.some(({ value }) => value === saved);
+			if (known && (folders || saved !== "workspaces")) {
 				setSection(saved as Section);
 			}
 		}
-	}, [open]);
+	}, [folders, open]);
 	const showSection = (next: Section) => {
 		setSection(next);
 		localStorage.setItem(SECTION_KEY, next);
@@ -104,7 +127,7 @@ export function SettingsDialog({
 	return (
 		<Dialog
 			className="h-(--bottom-drawer-max-height) md:h-[640px] md:w-[960px] md:flex-row md:bg-sidebar"
-			description="Theme, sidebar style, search and voice models, import and export"
+			description="Theme, sidebar style, workspaces, search and voice models, import and export"
 			onOpenChange={(next) => {
 				if (!next) {
 					setPushed(false);
@@ -121,7 +144,7 @@ export function SettingsDialog({
 				<p className="m-0 flex h-7 items-center px-2 font-medium text-muted-foreground text-xs">
 					Settings
 				</p>
-				{SECTIONS.map((item) => (
+				{sections.map((item) => (
 					<button
 						aria-current={section === item.value ? "page" : undefined}
 						className={cn(
@@ -166,7 +189,7 @@ export function SettingsDialog({
 						pushed && "hidden"
 					)}
 				>
-					{SECTIONS.map((item) => (
+					{sections.map((item) => (
 						<button
 							className="flex h-11 shrink-0 items-center justify-between gap-3 rounded-2xl px-3 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
 							key={item.value}
@@ -207,6 +230,25 @@ export function SettingsDialog({
 								<VersionRow />
 							</>
 						) : null}
+						{section === "workspaces" && onOpenFolder ? (
+							<>
+								{entries.map((other) => (
+									<WorkspaceRow
+										entry={other}
+										key={other.id}
+										onOpen={
+											other.id === entry.id
+												? null
+												: () => onSwitchWorkspace(other)
+										}
+										onRemove={() => onRemoveWorkspace(other)}
+									/>
+								))}
+								<SecondaryButton className="self-start" onClick={onOpenFolder}>
+									Open a Markdown folder
+								</SecondaryButton>
+							</>
+						) : null}
 						{section === "ai" ? (
 							<>
 								<ChatModelSection />
@@ -221,7 +263,7 @@ export function SettingsDialog({
 									note={
 										workspace.local
 											? `The folder ${workspace.label}`
-											: "Kept in this browser"
+											: `Saved in ${workspace.label}`
 									}
 								>
 									{null}
@@ -284,6 +326,52 @@ function Row({
 				) : null}
 			</div>
 			{children}
+		</div>
+	);
+}
+
+/** One workspace: where it is, Open unless it is the open one, and a way off the list for a folder. */
+function WorkspaceRow({
+	entry,
+	onOpen,
+	onRemove,
+}: {
+	entry: WorkspaceEntry;
+	/** Null for the open workspace. */
+	onOpen: (() => void) | null;
+	onRemove: () => void;
+}) {
+	const own = entry.id === OWN_PAGES.id;
+	const place = own
+		? `Saved in ${isDesktop() ? "this app" : "this browser"}`
+		: (entry.path ?? "A folder on this device");
+	return (
+		<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+			<div className="flex min-w-0 flex-1 basis-48 items-center gap-3 [&_svg]:size-4 [&_svg]:shrink-0">
+				<WorkspaceIcon entry={entry} />
+				<div className="flex min-w-0 flex-col gap-0.5">
+					<span className="truncate font-medium text-sm">{entry.name}</span>
+					<span
+						className="truncate text-[13px] text-muted-foreground"
+						title={entry.path ?? undefined}
+					>
+						{place}
+					</span>
+				</div>
+			</div>
+			<div className="flex shrink-0 items-center gap-2 max-md:pl-7">
+				{onOpen ? (
+					<SecondaryButton onClick={onOpen}>Open</SecondaryButton>
+				) : (
+					<span className="flex items-center gap-1.5 pr-2 text-[13px] text-muted-foreground">
+						<CheckIcon className="size-4" />
+						Open now
+					</span>
+				)}
+				{own ? null : (
+					<SecondaryButton onClick={onRemove}>Remove from list</SecondaryButton>
+				)}
+			</div>
 		</div>
 	);
 }

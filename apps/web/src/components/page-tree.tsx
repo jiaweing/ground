@@ -31,10 +31,12 @@ import {
 	type RefObject,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { MovePicker } from "@/components/move-picker";
 import { PageIconGlyph } from "@/components/page-icon";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
@@ -64,6 +66,20 @@ const visibleRows = (
 	}
 	return rows;
 };
+
+/** A row, or with `empty` the line that says a row has nothing inside. */
+interface Line extends Row {
+	empty?: boolean;
+}
+
+/** The rows with those lines between them. */
+const linesOf = (rows: Row[], expanded: ReadonlySet<string>): Line[] =>
+	rows.flatMap((row) =>
+		isEmptyOpen(row.node, expanded) ? [row, { ...row, empty: true }] : [row]
+	);
+
+const isEmptyOpen = (node: TreeNode, expanded: ReadonlySet<string>): boolean =>
+	!node.database && node.children.length === 0 && expanded.has(node.path);
 
 /** Every page and folder, in tree order, open or not. */
 const allNodes = (nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] => {
@@ -202,6 +218,11 @@ const useTree = (): TreeContextValue => {
 /** A collapsed page opens after a dragged page rests on it this long (docs/design/app-ui.md). */
 const EXPAND_DELAY = 600;
 
+/** A longer list only draws the rows in view, so it opens and scrolls at once. */
+const LONG_LIST = 300;
+/** Rows drawn above and below the ones in view. */
+const ROWS_AROUND = 12;
+
 const NO_SELECTION: ReadonlySet<string> = new Set();
 
 /**
@@ -255,6 +276,8 @@ export function PageTree({
 		anchor: null,
 		paths: NO_SELECTION,
 	});
+	/** A row a long list keeps while it is out of view: the focused or dragged one. */
+	const [kept, setKept] = useState<string | null>(null);
 	const rootRef = useRef<HTMLDivElement | null>(null);
 	const expandTimer = useRef<{
 		path: string;
@@ -384,6 +407,7 @@ export function PageTree({
 						: next
 				),
 			startDrag: (node) => {
+				setKept(node.path);
 				if (!selected.has(node.path)) {
 					setSelection({ anchor: node.path, paths: NO_SELECTION });
 				}
@@ -413,6 +437,8 @@ export function PageTree({
 	]);
 
 	const focusRow = (path: string) => {
+		// In a long list the row may be out of view, and not there to focus.
+		flushSync(() => setKept(path));
 		const row = rootRef.current?.querySelector<HTMLElement>(
 			`[data-tree-path="${CSS.escape(path)}"] [data-row-main]`
 		);
@@ -540,14 +566,24 @@ export function PageTree({
 						setEndOver(false);
 					}
 				}}
+				onFocus={(event) => {
+					const row = event.target.closest<HTMLElement>("[data-tree-path]");
+					if (row?.dataset.treePath) {
+						setKept(row.dataset.treePath);
+					}
+				}}
 				onKeyDown={onKeyDown}
 				ref={rootRef}
 			>
-				<ul className="m-0 list-none p-0">
-					{nodes.map((node) => (
-						<TreeRow depth={0} key={node.path} node={node} />
-					))}
-				</ul>
+				{rows.length > LONG_LIST ? (
+					<LongList kept={kept} rows={rows} />
+				) : (
+					<ul className="m-0 list-none p-0">
+						{nodes.map((node) => (
+							<TreeRow depth={0} key={node.path} node={node} />
+						))}
+					</ul>
+				)}
 				{/* biome-ignore lint/a11y: the space below the rows: a drop there goes last, a right-click offers a new page; "New page" above does the same by keyboard */}
 				<div
 					{...endHold}
@@ -599,6 +635,81 @@ export function PageTree({
 				/>
 			</div>
 		</TreeContext.Provider>
+	);
+}
+
+const SCROLLS = /auto|scroll/;
+
+const scrollerOf = (element: HTMLElement): HTMLElement => {
+	let at = element.parentElement;
+	while (at && !SCROLLS.test(getComputedStyle(at).overflowY)) {
+		at = at.parentElement;
+	}
+	return at ?? document.documentElement;
+};
+
+/** The rows of a long list: flat, each at its place, and only those in view. */
+function LongList({ kept, rows }: { kept: string | null; rows: Row[] }) {
+	const { expanded } = useTree();
+	const listRef = useRef<HTMLUListElement>(null);
+	const [view, setView] = useState({ from: 0, height: 28, to: 60 });
+	const lines = useMemo(() => linesOf(rows, expanded), [rows, expanded]);
+
+	useLayoutEffect(() => {
+		const list = listRef.current;
+		if (!list) {
+			return;
+		}
+		const scroller = scrollerOf(list);
+		const look = () => {
+			// All rows have one height; which one depends on the screen.
+			const height = list.querySelector("li")?.offsetHeight || 28;
+			const above =
+				scroller.getBoundingClientRect().top - list.getBoundingClientRect().top;
+			const from = Math.max(0, Math.floor(above / height) - ROWS_AROUND);
+			const to =
+				Math.ceil((above + scroller.clientHeight) / height) + ROWS_AROUND;
+			setView((old) =>
+				old.from === from && old.to === to && old.height === height
+					? old
+					: { from, height, to }
+			);
+		};
+		look();
+		scroller.addEventListener("scroll", look, { passive: true });
+		const observer = new ResizeObserver(look);
+		observer.observe(scroller);
+		return () => {
+			scroller.removeEventListener("scroll", look);
+			observer.disconnect();
+		};
+	}, []);
+
+	return (
+		<ul
+			className="relative m-0 shrink-0 list-none p-0"
+			ref={listRef}
+			style={{ height: lines.length * view.height }}
+		>
+			{lines.map((line, index) => {
+				const { depth, empty, node } = line;
+				if (!(index >= view.from && index < view.to) && node.path !== kept) {
+					return null;
+				}
+				const top = index * view.height;
+				return empty ? (
+					<li
+						className="absolute inset-x-0"
+						key={`${node.path}:empty`}
+						style={{ top }}
+					>
+						<NothingInside depth={depth} />
+					</li>
+				) : (
+					<TreeRow depth={depth} key={node.path} node={node} top={top} />
+				);
+			})}
+		</ul>
 	);
 }
 
@@ -712,7 +823,16 @@ const countImage = (event: DragEvent<HTMLElement>, count: number) => {
 	setTimeout(() => image.remove(), 0);
 };
 
-function TreeRow({ depth, node }: { depth: number; node: TreeNode }) {
+function TreeRow({
+	depth,
+	node,
+	top,
+}: {
+	depth: number;
+	node: TreeNode;
+	/** Its place in a long list, which draws what is inside as rows of its own. */
+	top?: number;
+}) {
 	const tree = useTree();
 	const { dragging, expanded, over, touch } = tree;
 	const [menu, setMenu] = useState<{
@@ -795,7 +915,11 @@ function TreeRow({ depth, node }: { depth: number; node: TreeNode }) {
 	const hold = longPress((x, y) => openMenuAt(pointAnchor(x, y)));
 
 	return (
-		<li data-tree-path={node.path}>
+		<li
+			className={top === undefined ? undefined : "absolute inset-x-0"}
+			data-tree-path={node.path}
+			style={{ top }}
+		>
 			{/* biome-ignore lint/a11y: the row's buttons are the keyboard path; drag, right-click and a long press add to them */}
 			<div
 				{...hold}
@@ -914,7 +1038,9 @@ function TreeRow({ depth, node }: { depth: number; node: TreeNode }) {
 					onClose={() => setMenu(null)}
 				/>
 			) : null}
-			{open ? <RowChildren depth={depth} node={node} /> : null}
+			{open && top === undefined ? (
+				<RowChildren depth={depth} node={node} />
+			) : null}
 		</li>
 	);
 }
@@ -943,22 +1069,11 @@ function DropLine({
 
 /** An open row's subpages, or a line saying it has none. */
 function RowChildren({ depth, node }: { depth: number; node: TreeNode }) {
-	const { touch } = useTree();
 	if (node.database) {
 		return null;
 	}
 	if (node.children.length === 0) {
-		return (
-			<p
-				className={cn(
-					"m-0 flex items-center text-muted-foreground text-xs",
-					touch ? "h-9" : "h-7"
-				)}
-				style={{ paddingLeft: 4 + (depth + 1) * 12 + 28 }}
-			>
-				No pages inside
-			</p>
-		);
+		return <NothingInside depth={depth} />;
 	}
 	return (
 		<ul className="m-0 list-none p-0">
@@ -966,6 +1081,21 @@ function RowChildren({ depth, node }: { depth: number; node: TreeNode }) {
 				<TreeRow depth={depth + 1} key={child.path} node={child} />
 			))}
 		</ul>
+	);
+}
+
+function NothingInside({ depth }: { depth: number }) {
+	const { touch } = useTree();
+	return (
+		<p
+			className={cn(
+				"m-0 flex pointer-coarse:h-11 items-center text-muted-foreground text-xs",
+				touch ? "h-9" : "h-7"
+			)}
+			style={{ paddingLeft: 4 + (depth + 1) * 12 + 28 }}
+		>
+			No pages inside
+		</p>
 	);
 }
 

@@ -141,12 +141,16 @@ async function writePages(page: Page, variant: Variant): Promise<void> {
 const sidebar = (page: Page, variant: Variant) =>
 	variant.mobile ? page.getByRole("dialog") : page.locator("aside");
 
-async function openWorkspaceMenu(page: Page, variant: Variant): Promise<void> {
+async function openWorkspaceMenu(
+	page: Page,
+	variant: Variant,
+	workspace = "Ground"
+): Promise<void> {
 	if (variant.mobile) {
 		await page.getByRole("button", { name: "Open pages" }).click();
 	}
 	await sidebar(page, variant)
-		.getByRole("button", { exact: true, name: "Ground" })
+		.getByRole("button", { exact: true, name: workspace })
 		.click();
 	await page.getByRole("menuitem", { name: "Settings" }).waitFor();
 }
@@ -299,9 +303,10 @@ const titleBar =
 async function openSettingsSection(
 	page: Page,
 	variant: Variant,
-	name: string
+	name: string,
+	workspace?: string
 ): Promise<void> {
-	await openWorkspaceMenu(page, variant);
+	await openWorkspaceMenu(page, variant, workspace);
 	await page.getByRole("menuitem", { name: "Settings" }).click();
 	await page.locator(':text("General"):visible').first().waitFor();
 	await page
@@ -885,7 +890,330 @@ const DATABASE_SCENES: Scene[] = [
 	},
 ];
 
+/** Folders of notes to open as workspaces: the folder, then each note with its text. */
+const FOLDERS: Record<string, [string, string][]> = {
+	"Field notes": [
+		[
+			"River path.md",
+			"The path follows the river for the first hour, then climbs through the pines.\n\n- Water and a map\n- A dry pair of socks\n",
+		],
+		["Ridge.md", "Lunch on the flat rocks, then down the far side.\n"],
+	],
+	Recipes: [
+		[
+			"Bread.md",
+			"---\nicon: 🍞\n---\n## Ingredients\n\n- 500 g strong flour\n- 350 g water\n- 10 g salt\n- 5 g dry yeast\n\n## Method\n\n1. Mix, then leave for 30 minutes.\n2. Fold four times over two hours.\n3. Bake at 230 °C for 40 minutes.\n",
+		],
+		["Bread/Sourdough.md", "Feed the starter the night before.\n"],
+		["Lemon cake.md", "---\nicon: 🍋\n---\nTwo lemons, zest and juice.\n"],
+		["Tomato soup.md", "Roast the tomatoes first.\n"],
+	],
+};
+
+interface PickWindow extends Window {
+	showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle>;
+}
+
+/**
+ * Stands in for the system folder dialog, which a test cannot click: it
+ * answers with the folder named in `shots:pick`, kept beside Ground's own
+ * pages in the browser's storage. `shots:slow` makes each note in an opened
+ * folder take that many milliseconds to read.
+ */
+async function fakePicker(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const slow = Number(localStorage.getItem("shots:slow"));
+		if (slow > 0) {
+			const read = FileSystemFileHandle.prototype.getFile;
+			FileSystemFileHandle.prototype.getFile = async function getFile() {
+				await new Promise((resolve) => setTimeout(resolve, slow));
+				return read.call(this);
+			};
+		}
+		(window as PickWindow).showDirectoryPicker = async () => {
+			const origin = await navigator.storage.getDirectory();
+			const disk = await origin.getDirectoryHandle("disk");
+			return disk.getDirectoryHandle(localStorage.getItem("shots:pick") ?? "");
+		};
+	});
+}
+
+async function writeFolder(
+	page: Page,
+	folder: string,
+	notes: [string, string][]
+): Promise<void> {
+	await page.evaluate(
+		async ([name, files]) => {
+			const origin = await navigator.storage.getDirectory();
+			const disk = await origin.getDirectoryHandle("disk", { create: true });
+			const root = await disk.getDirectoryHandle(name, { create: true });
+			const write = async ([path, text]: [string, string]) => {
+				const parts = path.split("/");
+				const file = parts.pop() as string;
+				let dir = root;
+				for (const part of parts) {
+					// biome-ignore lint/performance/noAwaitInLoops: each folder holds the next
+					dir = await dir.getDirectoryHandle(part, { create: true });
+				}
+				const handle = await dir.getFileHandle(file, { create: true });
+				const writable = await handle.createWritable();
+				await writable.write(text);
+				await writable.close();
+			};
+			for (let start = 0; start < files.length; start += 100) {
+				// biome-ignore lint/performance/noAwaitInLoops: a hundred files open at a time
+				await Promise.all(files.slice(start, start + 100).map(write));
+			}
+		},
+		[folder, notes] as const
+	);
+}
+
+const pickNext = (page: Page, folder: string): Promise<void> =>
+	page.evaluate((name) => localStorage.setItem("shots:pick", name), folder);
+
+/** A fresh Ground with the folders written, and the stand-in folder dialog. */
+async function withFolders(page: Page): Promise<void> {
+	await fakePicker(page);
+	await page.reload();
+	await guideOpen(page);
+	for (const [folder, notes] of Object.entries(FOLDERS)) {
+		// biome-ignore lint/performance/noAwaitInLoops: one folder at a time
+		await writeFolder(page, folder, notes);
+	}
+}
+
+/** Opens a folder from the workspace menu of the open workspace. */
+async function openFolder(
+	page: Page,
+	variant: Variant,
+	folder: string,
+	from?: string
+): Promise<void> {
+	await pickNext(page, folder);
+	await openWorkspaceMenu(page, variant, from);
+	await page.getByRole("menuitem", { name: "Open a Markdown folder" }).click();
+}
+
+/** Waits until a page of a workspace is open, with both in the address. */
+async function expectPage(
+	page: Page,
+	{ path, text, workspace }: { path: string; text: string; workspace: string }
+): Promise<void> {
+	await page.getByLabel("Page content").getByText(text).first().waitFor();
+	await page.waitForFunction(
+		([wantedPath, wantedWorkspace]) => {
+			const params = new URLSearchParams(window.location.search);
+			return (
+				params.get("page") === wantedPath &&
+				(params.get("workspace") ?? "") === wantedWorkspace
+			);
+		},
+		[path, workspace] as const,
+		{ timeout: 10_000 }
+	);
+}
+
+const BREAD = { path: "Bread.md", text: "strong flour", workspace: "Recipes" };
+const RIDGE = {
+	path: "Ridge.md",
+	text: "Lunch on the flat",
+	workspace: "Field notes",
+};
+const GUIDE = { path: "Getting started.md", text: "Try it", workspace: "" };
+
+/** Both folders opened one after the other, then the walk through the history and a reload. */
+async function severalWorkspaces(page: Page, variant: Variant): Promise<void> {
+	await withFolders(page);
+	await openFolder(page, variant, "Field notes");
+	await expectPage(page, RIDGE);
+	await openFolder(page, variant, "Recipes", "Field notes");
+	await expectPage(page, BREAD);
+	await page.goBack();
+	await expectPage(page, RIDGE);
+	await page.goBack();
+	await expectPage(page, GUIDE);
+	await page.goForward();
+	await expectPage(page, RIDGE);
+	await page.goForward();
+	await expectPage(page, BREAD);
+	await page.reload();
+	await expectPage(page, BREAD);
+	// The address alone opens it too, and without one the last used opens.
+	await page.goto(new URL("/", page.url()).href);
+	await expectPage(page, BREAD);
+	// What is written in one workspace stays in it.
+	await page.getByLabel("Page content").getByText("strong flour").click();
+	await page.keyboard.press("End");
+	await page.keyboard.type(", sifted");
+	await openWorkspaceMenu(page, variant, "Recipes");
+	await page.getByRole("menuitemradio", { name: "Field notes" }).click();
+	await expectPage(page, RIDGE);
+	await page.goBack();
+	await expectPage(page, { ...BREAD, text: "strong flour, sifted" });
+	const files = await page.evaluate(async () => {
+		const origin = await navigator.storage.getDirectory();
+		const disk = await origin.getDirectoryHandle("disk");
+		const found: string[] = [];
+		const notes = await disk.getDirectoryHandle("Field notes");
+		for await (const name of (
+			notes as unknown as { keys: () => AsyncIterable<string> }
+		).keys()) {
+			found.push(name);
+		}
+		const recipes = await disk.getDirectoryHandle("Recipes");
+		const bread = await recipes.getFileHandle("Bread.md");
+		return {
+			notes: found.sort().join(),
+			saved: (await (await bread.getFile()).text()).includes("flour, sifted"),
+		};
+	});
+	if (files.notes !== "Ridge.md,River path.md" || !files.saved) {
+		throw new Error(`A note was saved in the wrong folder: ${files.notes}`);
+	}
+	await page.mouse.move(900, 700);
+}
+
+/** The screen while a big folder opens, after Cancel went back once. */
+async function openingFolder(page: Page, variant: Variant): Promise<void> {
+	await withFolders(page);
+	await writeFolder(page, "Archive", manyNotes(1200));
+	await page.evaluate(() => localStorage.setItem("shots:slow", "400"));
+	await page.reload();
+	await guideOpen(page);
+	await openFolder(page, variant, "Archive");
+	const status = page.getByRole("status").filter({ hasText: "Opening" });
+	await status.waitFor();
+	await page.getByRole("button", { name: "Cancel" }).click();
+	await expectPage(page, GUIDE);
+	await status.waitFor({ state: "detached" });
+	// A folder added by that opening is off the list again.
+	await openFolder(page, variant, "Archive");
+	await page.getByText(COUNT_TEXT).waitFor();
+}
+
+const COUNT_TEXT = /^\d[\d,]* pages$/;
+const LONG_COUNT = 5000;
+const DAY_MS = 86_400_000;
+
+/** A journal, one note a day. */
+const manyNotes = (count: number): [string, string][] =>
+	Array.from({ length: count }, (_, index) => [
+		`${new Date(Date.UTC(2013, 0, 1) + index * DAY_MS).toISOString().slice(0, 10)}.md`,
+		"Walked before breakfast.\n",
+	]);
+
+/** 5,000 pages: how long the folder takes, and that only the rows near the view are drawn. */
+async function longList(page: Page, variant: Variant): Promise<void> {
+	await withFolders(page);
+	await writeFolder(page, "Journal", manyNotes(LONG_COUNT));
+	await page.evaluate(() => {
+		const gaps: number[] = [];
+		let last = performance.now();
+		const tick = () => {
+			const now = performance.now();
+			gaps.push(now - last);
+			last = now;
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+		Object.assign(window, { gaps });
+	});
+	const start = Date.now();
+	await openFolder(page, variant, "Journal");
+	await page.getByLabel("Page content").getByText("Walked before").waitFor();
+	const took = Date.now() - start;
+	const longest = await page.evaluate(() =>
+		Math.max(...(window as unknown as { gaps: number[] }).gaps)
+	);
+	if (variant.mobile) {
+		await page.getByRole("button", { name: "Open pages" }).click();
+	}
+	const list = sidebar(page, variant);
+	await list.getByText("2013-01-03").waitFor();
+	await list.getByText("2013-01-03").hover();
+	await page.mouse.wheel(0, 60_000);
+	await page.waitForTimeout(300);
+	const rows = await list.getByText(DAY_TEXT).count();
+	process.stdout.write(
+		`long list ${variant.name}: opened in ${took} ms, longest pause ${Math.round(longest)} ms, ${rows} rows drawn\n`
+	);
+	if (rows === 0 || rows > 200) {
+		throw new Error(`${rows} of ${LONG_COUNT} rows are drawn`);
+	}
+}
+
+const DAY_TEXT = /^20\d\d-\d\d-\d\d$/;
+
+const WORKSPACE_SCENES: Scene[] = [
+	{
+		act: (page, { variant }) => openingFolder(page, variant),
+		fresh: true,
+		name: "opening-folder",
+	},
+	{
+		act: (page, { variant }) => severalWorkspaces(page, variant),
+		fresh: true,
+		name: "workspace-folder",
+	},
+	{
+		act: async (page, { variant }) => {
+			await severalWorkspaces(page, variant);
+			await openWorkspaceMenu(page, variant, "Recipes");
+		},
+		fresh: true,
+		name: "workspaces-menu",
+	},
+	{
+		act: async (page, { variant }) => {
+			await severalWorkspaces(page, variant);
+			await page.keyboard.press("ControlOrMeta+k");
+			await page.keyboard.type("switch");
+			await page.getByText("Switch to Field notes").waitFor();
+		},
+		fresh: true,
+		name: "workspaces-palette",
+	},
+	{
+		act: async (page, { variant }) => {
+			await severalWorkspaces(page, variant);
+			await openSettingsSection(page, variant, "Workspaces", "Recipes");
+			await page.getByText("Open now").waitFor();
+		},
+		fresh: true,
+		name: "settings-workspaces",
+	},
+	{
+		act: async (page, { variant }) => {
+			await severalWorkspaces(page, variant);
+			await openSettingsSection(page, variant, "Workspaces", "Recipes");
+			// The open folder goes off the list: Ground's own pages open.
+			await page
+				.getByRole("button", { name: "Remove from list" })
+				.last()
+				.click();
+			await page.getByText("Recipes is off the list.").waitFor();
+			await page.reload();
+			await page.getByLabel("Page content").getByText("Try it").waitFor();
+			await openWorkspaceMenu(page, variant);
+			const left = await page.getByRole("menuitemradio").allTextContents();
+			if (left.join() !== "Ground,Field notes") {
+				throw new Error(`The list is ${left.join()}`);
+			}
+		},
+		fresh: true,
+		name: "workspace-removed",
+	},
+	{
+		act: (page, { variant }) => longList(page, variant),
+		fresh: true,
+		name: "long-list",
+	},
+];
+
 export const SCENES: Scene[] = [
+	...WORKSPACE_SCENES,
 	...DATABASE_SCENES,
 	{
 		act: (page) => guideOpen(page),
