@@ -144,6 +144,7 @@ No system title bar: the window is one surface. The top bar, the sidebar header 
 - **Windows and Linux.** Minimize, maximize and close sit in the top right corner, centred on the 44 px bar: 44 x 32 px each, `rounded-full`, `--muted-foreground`, `--accent` and `--foreground` on hover; close turns `#c42b1c` with white. The topmost bar on the right (the top bar, or Ask AI when it is open) keeps 148 px free for them. Hovering maximize shows the Windows 11 snap layouts. In Inset the buttons follow the page card, 8 px in.
 - **macOS.** The traffic lights sit at the top left over the sidebar header, which keeps 76 px free for them; with the sidebar hidden the top bar does.
 - **Side drawers** open below the bar, so the window buttons stay reachable.
+- **Blur under the top bar.** The page scrolls under the top bar, which blurs it progressively: strongest at the window's top edge, none at the bar's bottom edge, with no line. Five backdrop blurs (1 to 16 px), each masked to its own band, over a `--background` tint from 92% to 0 that keeps the bar's buttons readable. The scrollbar starts below the bar.
 - The browser and the phone app are unchanged.
 
 ## Page header

@@ -65,6 +65,18 @@
 	background-color: #c42b1c !important;
 }
 
+/* The page column's top bar floats over the page, which scrolls under it. */
+:root[data-window] [data-slot="page-column"] {
+	position: relative;
+}
+
+:root[data-window] [data-slot="page-column"] > header {
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: 20;
+	height: var(--window-bar);
+}
+
 /* Room for the window buttons at the right end of the topmost bar. */
 :root[data-window="controls"]:not(:has([data-slot="ask-panel"]))
 	[data-slot="page-column"]
@@ -86,6 +98,101 @@
 	:root[data-window="mac"] [data-slot="page-column"] > header {
 		padding-left: var(--window-room);
 	}
+}
+
+/*
+ * The page scrolls under the top bar and blurs there: strongest at the top
+ * edge, none at the bar's bottom edge, with no line. Five backdrop blurs from
+ * 1 to 16 px, each masked to a band that sits higher the stronger it is,
+ * over a tint of the background that keeps the bar's buttons readable.
+ */
+[data-slot="bar-blur"] {
+	display: none;
+}
+
+:root[data-window] [data-slot="bar-blur"] {
+	position: absolute;
+	inset: 0 0 auto;
+	/* Above the page's own layers (icon, block handles: 10), below the bar. */
+	z-index: 15;
+	display: block;
+	height: var(--window-bar);
+	pointer-events: none;
+	background: linear-gradient(
+		to bottom,
+		color-mix(in oklab, var(--background) 92%, transparent),
+		color-mix(in oklab, var(--background) 85%, transparent) 50%,
+		color-mix(in oklab, var(--background) 55%, transparent) 75%,
+		transparent
+	);
+}
+
+:root[data-window] [data-slot="bar-blur"] > span {
+	position: absolute;
+	inset: 0;
+	-webkit-backdrop-filter: blur(var(--bar-blur));
+	backdrop-filter: blur(var(--bar-blur));
+	-webkit-mask-image: var(--bar-band);
+	mask-image: var(--bar-band);
+}
+
+:root[data-window] [data-slot="bar-blur"] > span:nth-child(1) {
+	--bar-blur: 1px;
+	--bar-band: linear-gradient(
+		to top,
+		transparent 0%,
+		#000 16.7%,
+		#000 33.3%,
+		transparent 50%
+	);
+}
+
+:root[data-window] [data-slot="bar-blur"] > span:nth-child(2) {
+	--bar-blur: 2px;
+	--bar-band: linear-gradient(
+		to top,
+		transparent 16.7%,
+		#000 33.3%,
+		#000 50%,
+		transparent 66.7%
+	);
+}
+
+:root[data-window] [data-slot="bar-blur"] > span:nth-child(3) {
+	--bar-blur: 4px;
+	--bar-band: linear-gradient(
+		to top,
+		transparent 33.3%,
+		#000 50%,
+		#000 66.7%,
+		transparent 83.3%
+	);
+}
+
+:root[data-window] [data-slot="bar-blur"] > span:nth-child(4) {
+	--bar-blur: 8px;
+	--bar-band: linear-gradient(
+		to top,
+		transparent 50%,
+		#000 66.7%,
+		#000 83.3%,
+		transparent 100%
+	);
+}
+
+:root[data-window] [data-slot="bar-blur"] > span:nth-child(5) {
+	--bar-blur: 16px;
+	--bar-band: linear-gradient(to top, transparent 66.7%, #000 83.3%);
+}
+
+:root[data-window] [data-slot="page-scroll"] {
+	padding-top: var(--window-bar);
+	scroll-padding-top: var(--window-bar);
+}
+
+/* The scrollbar starts below the bar, clear of the window buttons. */
+:root[data-window] [data-slot="page-scroll"]::-webkit-scrollbar-track {
+	margin-top: var(--window-bar);
 }
 
 /* Side drawers open below the window buttons. */

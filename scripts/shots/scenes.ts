@@ -187,19 +187,114 @@ const BLOCKS_MD = [
 	"",
 ].join("\n");
 
-async function importBlocks(page: Page, variant: Variant): Promise<void> {
+async function importPage(
+	page: Page,
+	variant: Variant,
+	{ markdown, name, text }: { markdown: string; name: string; text: string }
+): Promise<void> {
 	await guideOpen(page);
 	await openWorkspaceMenu(page, variant);
 	await page.getByRole("menuitem", { name: "Import Markdown" }).click();
 	await page.locator('input[type="file"][accept]').setInputFiles({
-		buffer: Buffer.from(BLOCKS_MD),
+		buffer: Buffer.from(markdown),
 		mimeType: "text/markdown",
-		name: "Blocks.md",
+		name: `${name}.md`,
 	});
 	await page.getByRole("button", { name: "Open imported pages" }).click();
-	await page.getByLabel("Page content").getByText("A quote sits").waitFor();
+	await page.getByLabel("Page content").getByText(text).waitFor();
 	await page.mouse.move(900, 700);
 }
+
+const importBlocks = (page: Page, variant: Variant): Promise<void> =>
+	importPage(page, variant, {
+		markdown: BLOCKS_MD,
+		name: "Blocks",
+		text: "A quote sits",
+	});
+
+/** A page longer than the window, so it scrolls under the desktop title bar. */
+const LONG_MD = [
+	"# Field notes",
+	"",
+	...Array.from({ length: 12 }, (_, index) => [
+		`## Day ${index + 1}`,
+		"",
+		"The path follows the river for the first hour, then climbs through the pines. The light comes in low from the east and the ground is still wet from the night before.",
+		"",
+		"- [x] Water, map and a dry pair of socks",
+		"- [ ] Photograph the bridge on the way back",
+		"",
+		"> The best view is a little before the top, not at it.",
+		"",
+		"Past the ridge the trees thin out and the whole valley opens up. Lunch on the flat rocks, then down the far side before the wind picks up.",
+		"",
+	]).flat(),
+].join("\n");
+
+const BAR_HEIGHT = 44;
+
+/**
+ * The desktop window in a browser: the page scrolls under the top bar. Fails
+ * when the page does not reach the window's top edge or covers the bar's buttons.
+ */
+const titleBar =
+	(style: "standard" | "inset"): Scene["act"] =>
+	async (page, { variant }) => {
+		await importPage(page, variant, {
+			markdown: LONG_MD,
+			name: "Field notes",
+			text: "Day 12",
+		});
+		await page.evaluate((value) => {
+			localStorage.setItem("ground:sidebar-style", value);
+		}, style);
+		await page.reload();
+		await page.getByLabel("Page content").getByText("Day 12").waitFor();
+		const problem = await page.evaluate((height) => {
+			document.documentElement.dataset.window = "controls";
+			const column = document.querySelector('[data-slot="page-column"]');
+			const scroller = document.querySelector('[data-slot="page-scroll"]');
+			const bar = column?.querySelector(":scope > header");
+			const title = document.querySelector('[aria-label="Page title"]');
+			if (!(column && scroller && bar && title)) {
+				return "no page column, scroller, bar or title";
+			}
+			const { top } = column.getBoundingClientRect();
+			if (title.getBoundingClientRect().top < top + height) {
+				return "the title starts under the bar";
+			}
+			if (scroller.getBoundingClientRect().top !== top) {
+				return "the page does not reach the top edge";
+			}
+			if (bar.getBoundingClientRect().height !== height) {
+				return `the bar is ${bar.getBoundingClientRect().height} px`;
+			}
+			scroller.scrollTop = 560;
+			return null;
+		}, BAR_HEIGHT);
+		if (problem) {
+			throw new Error(problem);
+		}
+		const covered = await page.evaluate(() =>
+			[
+				...document.querySelectorAll(
+					'[data-slot="page-column"] > header button'
+				),
+			]
+				.filter((button) => {
+					const box = button.getBoundingClientRect();
+					const hit = document.elementFromPoint(
+						box.left + box.width / 2,
+						box.top + box.height / 2
+					);
+					return box.width > 0 && !button.contains(hit);
+				})
+				.map((button) => button.ariaLabel ?? button.textContent)
+		);
+		if (covered.length > 0) {
+			throw new Error(`covered: ${covered.join(", ")}`);
+		}
+	};
 
 async function openSettingsSection(
 	page: Page,
@@ -845,6 +940,18 @@ export const SCENES: Scene[] = [
 	},
 	{ act: styled("inset"), fresh: true, name: "inset", only: "desktop" },
 	{ act: styled("floating"), fresh: true, name: "floating", only: "desktop" },
+	{
+		act: titleBar("standard"),
+		fresh: true,
+		name: "title-bar",
+		only: "desktop",
+	},
+	{
+		act: titleBar("inset"),
+		fresh: true,
+		name: "title-bar-inset",
+		only: "desktop",
+	},
 	{
 		act: async (page, { variant }) => {
 			await writePages(page, variant);

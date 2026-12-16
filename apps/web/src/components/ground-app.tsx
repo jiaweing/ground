@@ -457,6 +457,22 @@ const pageColumnClass = (style: SidebarStyle, hidden: boolean): string =>
 		style === "inset" && hidden && "md:ml-2"
 	);
 
+/**
+ * Desktop window only (index.css): the page blurs under the top bar, strongest
+ * at the top edge. Each layer is one blur strength masked to its own band.
+ */
+function BarBlur() {
+	return (
+		<div aria-hidden="true" data-slot="bar-blur">
+			<span />
+			<span />
+			<span />
+			<span />
+			<span />
+		</div>
+	);
+}
+
 /** A right-click or a long press on a page in the breadcrumb opens its menu. */
 const crumbMenuHandlers = (
 	node: TreeNode,
@@ -1279,6 +1295,7 @@ export function GroundApp() {
 					className={pageColumnClass(sidebarStyle, sidebarHidden)}
 					data-slot="page-column"
 				>
+					<BarBlur />
 					<header
 						className="flex h-11 pointer-coarse:h-12 shrink-0 items-center gap-1 px-2 md:px-3"
 						data-tauri-drag-region
@@ -1368,7 +1385,10 @@ export function GroundApp() {
 							/>
 						) : null}
 					</header>
-					<main className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges]">
+					<main
+						className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges]"
+						data-slot="page-scroll"
+					>
 						{reopenName ? (
 							<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
 								<span className="text-muted-foreground">

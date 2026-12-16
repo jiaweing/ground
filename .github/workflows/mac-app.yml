@@ -1,0 +1,35 @@
+# Opens a released macOS app on a Mac and keeps screenshots of its window in light and dark mode.
+# Run it by hand after a release, with the release's tag.
+name: Mac app
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Released tag, for example v0.2.5.
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Download the DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release download "$TAG" --pattern "*.dmg" --dir "$RUNNER_TEMP/dmg"
+      - name: Open the app and take screenshots
+        run: bash .github/scripts/mac-app-shots.sh "$RUNNER_TEMP"/dmg/*.dmg "$RUNNER_TEMP/mac-app"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: mac-app
+          retention-days: 30
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/mac-app
