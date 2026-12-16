@@ -120,7 +120,7 @@ import {
 	TableRowElement,
 	ToggleElement,
 } from "./elements";
-import { type AddFile, dropFiles, FilesPlugin } from "./files";
+import { type AddFile, dropFiles, FilesPlugin, pickFiles } from "./files";
 import { KeyboardBar } from "./keyboard-bar";
 import { LeaveBlockPlugin } from "./leave-block";
 import { type LinkPage, PageDropPlugin, watchBlockDrags } from "./page-drag";
@@ -187,27 +187,35 @@ function DragAndDrop({ children }: { children: ReactNode }) {
 	return <DndProvider backend={HTML5Backend}>{children}</DndProvider>;
 }
 
-/** Blocks the editor makes on its own; Media and Pages items need the app. */
-const SLASH: SlashMenuSource = {
-	items: BLOCK_ITEMS.filter((item) => item.group === "Basic"),
-	run: insertBlockKind,
-};
-
 /** A new subpage the app made: its title, and how to open it. */
 export interface CreatedSubpage {
 	open: () => void;
 	title: string;
 }
 
-/** The slash menu with "Page", which makes a subpage, puts its block here and opens it. */
-const withSubpages = (
-	createSubpage: () => Promise<CreatedSubpage | null>
+/**
+ * The slash menu with what the app can do: "Image" and "File", which ask for
+ * files and put them here, and "Page", which makes a subpage, puts its block
+ * here and opens it.
+ */
+const slashItems = (
+	addFile: AddFile | undefined,
+	createSubpage: (() => Promise<CreatedSubpage | null>) | undefined
 ): SlashMenuSource => ({
 	items: BLOCK_ITEMS.filter(
-		(item) => item.group === "Basic" || item.kind === "page"
+		(item) =>
+			item.group === "Basic" ||
+			(item.group === "Media" && addFile) ||
+			(item.kind === "page" && createSubpage)
 	),
 	run: (editor, kind) => {
-		if (kind !== "page") {
+		if (kind === "img" || kind === "file") {
+			if (addFile) {
+				pickFiles(editor, addFile, kind === "img" ? "image/*" : "");
+			}
+			return;
+		}
+		if (!(kind === "page" && createSubpage)) {
 			insertBlockKind(editor, kind);
 			return;
 		}
@@ -448,6 +456,7 @@ export function GroundEditor({
 	onChange,
 	onEditor,
 	openPage,
+	openUrl,
 	resolveFile,
 	value,
 }: GroundEditorProps) {
@@ -457,8 +466,8 @@ export function GroundEditor({
 		value,
 	});
 	const links = useMemo(
-		() => ({ openPage, resolveFile }),
-		[openPage, resolveFile]
+		() => ({ openPage, openUrl, resolveFile }),
+		[openPage, openUrl, resolveFile]
 	);
 	useEffect(() => onEditor?.(dictationHandle(editor)), [editor, onEditor]);
 	useEffect(() => {
@@ -479,7 +488,7 @@ export function GroundEditor({
 		target: AITarget;
 	} | null>(null);
 	const slash = useMemo<SlashMenuSource>(() => {
-		const blocks = createSubpage ? withSubpages(createSubpage) : SLASH;
+		const blocks = slashItems(addFile, createSubpage);
 		if (!ai) {
 			return blocks;
 		}
@@ -494,7 +503,7 @@ export function GroundEditor({
 				}
 			},
 		};
-	}, [ai, createSubpage]);
+	}, [addFile, ai, createSubpage]);
 	const openOnSelection = () => {
 		const target = ai ? aiTarget(editor, ai, "edit") : null;
 		if (target) {

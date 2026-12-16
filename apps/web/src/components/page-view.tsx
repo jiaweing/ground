@@ -119,6 +119,7 @@ export function PageView({
 	onOpenNew,
 	onOpenPath,
 	onOpenTitle,
+	onOpenUrl,
 	onRenamed,
 	onSaved,
 	onSaveState,
@@ -137,6 +138,8 @@ export function PageView({
 	onOpenNew: (path: string) => void;
 	onOpenPath: (path: string) => void;
 	onOpenTitle: (title: string, url?: string) => void;
+	/** Follows a link in the page: to a page, a file or a web address. */
+	onOpenUrl: (url: string) => void;
 	onRenamed: (from: string, to: string) => Promise<void>;
 	/** After a page's text is written, with the text, so search can index it. */
 	onSaved?: (path: string, text: string) => void;
@@ -537,6 +540,7 @@ export function PageView({
 					}}
 					onEditor={onEditor}
 					openPage={onOpenTitle}
+					openUrl={onOpenUrl}
 					resolveFile={resolveFile}
 					value={page.file.value as EditorValue}
 				/>

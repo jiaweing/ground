@@ -130,6 +130,7 @@ export const guideText = (device: GuideDevice, place: string): string => {
 		"## Where your pages are",
 		"",
 		`- Right now they are saved in ${place}. **Open a Markdown folder** in the workspace menu works on a folder on your computer, in Chrome, Edge and the desktop app. Each folder you open is a workspace, and the same menu switches between them.`,
+		"- PDFs, Word, Excel and PowerPoint files, pictures and videos in that folder are listed below its pages and open in Ground.",
 		"- A page with subpages is a file, `Page.md`, next to a folder, `Page/`, that holds them.",
 		"- **Export workspace** in the workspace menu downloads your pages as Markdown.",
 		"",

@@ -12,6 +12,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@ground/core": "workspace:*",
     "@ground/ui": "workspace:*",
     "@platejs/autoformat": "^53.0.0",
     "@platejs/basic-nodes": "^53.0.0",

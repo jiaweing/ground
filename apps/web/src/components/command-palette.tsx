@@ -1,11 +1,13 @@
 "use client";
 
+import { fileKindOf } from "@ground/core/files/kinds";
 import type { MeaningHit } from "@ground/core/text/chunks";
 import {
 	plainLines,
 	type SearchDoc,
 	searchDocs,
 } from "@ground/core/text/search";
+import { FileIcon } from "@ground/editor/react/file-icon";
 import {
 	Command,
 	CommandDialog,
@@ -51,6 +53,8 @@ const RECENT_KEPT = 20;
 /** Shortest query that searches by meaning; shorter ones match too loosely. */
 const MEANING_MIN = 3;
 const MEANING_DELAY = 120;
+/** Files listed for a query, by name. */
+const FILES_SHOWN = 8;
 /** Pages read at once for the text search. */
 const READS = 32;
 
@@ -68,6 +72,28 @@ const pagesOf = (nodes: TreeNode[], parents: string[] = []): PageEntry[] =>
 			: []),
 		...pagesOf(node.children, [...parents, node.title]),
 	]);
+
+const filesOf = (nodes: TreeNode[], parents: string[] = []): PageEntry[] =>
+	nodes.flatMap((node) =>
+		node.kind === "file"
+			? [{ icon: null, parents, path: node.path, title: node.title }]
+			: filesOf(node.children, [...parents, node.title])
+	);
+
+const SPACES = /\s+/;
+
+/** The files whose name has every word of `query`; a name that starts with it first. */
+const filesNamed = (files: PageEntry[], query: string): PageEntry[] => {
+	const needle = query.toLowerCase();
+	const words = needle.split(SPACES).filter(Boolean);
+	const found = files.filter(({ title }) => {
+		const name = title.toLowerCase();
+		return words.every((word) => name.includes(word));
+	});
+	const starts = (file: PageEntry) =>
+		file.title.toLowerCase().startsWith(needle) ? 0 : 1;
+	return found.sort((a, b) => starts(a) - starts(b)).slice(0, FILES_SHOWN);
+};
 
 const recentKey = (workspace: Workspace) => `${RECENT_KEY}:${workspace.id}`;
 
@@ -94,8 +120,8 @@ export const paletteShortcut = (): string => (onMac() ? "⌘K" : "Ctrl K");
 export const askShortcut = (): string => (onMac() ? "⌘J" : "Ctrl J");
 
 /**
- * Search and commands (docs/design/app-ui.md, Command palette): recent pages with no query;
- * page titles, page text, pages close in meaning (once a search model is in use) and
+ * Search and commands (docs/design/app-ui.md, Command palette): recent pages and files with no
+ * query; page titles, file names, page text, pages close in meaning (once a search model is in use) and
  * actions with one. Enter opens, Ctrl Enter makes a page named after the query.
  */
 export function CommandPalette({
@@ -154,6 +180,7 @@ export function CommandPalette({
 	const recording = useVoice().recordingSince !== null;
 	const askReady = chatReady(useChatModel());
 	const pages = useMemo(() => pagesOf(tree), [tree]);
+	const files = useMemo(() => filesOf(tree), [tree]);
 
 	// Ctrl K (Cmd K) from anywhere, before the editor sees it.
 	useEffect(() => {
@@ -227,6 +254,10 @@ export function CommandPalette({
 		[pages]
 	);
 	const trimmed = query.trim();
+	const fileHits = useMemo(
+		() => (trimmed ? filesNamed(files, trimmed) : []),
+		[files, trimmed]
+	);
 	const result = useMemo(() => searchDocs(docs, trimmed), [docs, trimmed]);
 
 	// Start the search model as the palette opens, so the first query does not wait for it.
@@ -263,7 +294,7 @@ export function CommandPalette({
 		(hit) => byPath.has(hit.path) && !shown.has(hit.path)
 	);
 	const recentPages = recent
-		.map((path) => byPath.get(path))
+		.map((path) => byPath.get(path) ?? files.find((file) => file.path === path))
 		.filter((page): page is PageEntry => page !== undefined)
 		.slice(0, RECENT_SHOWN);
 
@@ -355,6 +386,11 @@ export function CommandPalette({
 							}))}
 						/>
 					) : null}
+					<PageGroup
+						heading="Files"
+						onOpen={(path) => run(() => onOpen(path))}
+						pages={fileHits}
+					/>
 					{result.content.length > 0 ? (
 						<CommandGroup heading="Content">
 							{result.content.map((hit) => (
@@ -617,7 +653,7 @@ function PageGroup({
 					onSelect={() => onOpen(page.path)}
 					value={`${heading}:${page.path}`}
 				>
-					<PageIcon icon={page.icon} />
+					<PageIcon icon={page.icon} path={page.path} />
 					<span className="truncate">{page.title}</span>
 					{page.parents.length > 0 ? (
 						<span className="min-w-0 truncate text-muted-foreground text-xs">
@@ -630,7 +666,21 @@ function PageGroup({
 	);
 }
 
-function PageIcon({ icon }: { icon: string | null }): ReactNode {
+/** A page's icon; a file's type, by its `path`. */
+function PageIcon({
+	icon,
+	path,
+}: {
+	icon: string | null;
+	path?: string;
+}): ReactNode {
+	if (path && fileKindOf(path)) {
+		return (
+			<span className="flex size-5 shrink-0 items-center justify-center">
+				<FileIcon path={path} />
+			</span>
+		);
+	}
 	return (
 		<span className="flex size-5 shrink-0 items-center justify-center">
 			{icon ? (

@@ -45,8 +45,8 @@ const isWithin = (path: string, node: TreeNode): boolean => {
 };
 
 /**
- * Whether a dragged page can land there: not on itself or inside its own
- * subpages, not into a database (its rows show in its grid), and not
+ * Whether a dragged page can land there: not on a file (files keep their own
+ * order below the pages), not on itself or inside its own subpages, not into a database (its rows show in its grid), and not
  * "inside" the page it is already in.
  */
 export const canDrop = (
@@ -54,7 +54,11 @@ export const canDrop = (
 	target: TreeNode,
 	place: DropPlace
 ): boolean => {
-	if (node.kind !== "page" || isWithin(target.path, node)) {
+	if (
+		node.kind !== "page" ||
+		target.kind === "file" ||
+		isWithin(target.path, node)
+	) {
 		return false;
 	}
 	if (place === "inside") {
@@ -72,7 +76,7 @@ export const canDropAll = (
 	target: TreeNode,
 	place: DropPlace
 ): boolean => {
-	if (nodes.length === 0) {
+	if (nodes.length === 0 || target.kind === "file") {
 		return false;
 	}
 	if (place !== "inside") {

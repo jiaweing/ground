@@ -1,5 +1,6 @@
 "use client";
 
+import { fileKindOf } from "@ground/core/files/kinds";
 import { Checkbox } from "@ground/ui/components/checkbox";
 import { cn } from "@ground/ui/lib/utils";
 import { isOrderedList } from "@platejs/list";
@@ -27,6 +28,7 @@ import {
 	useLayoutEffect,
 	useState,
 } from "react";
+import { FileIcon } from "./file-icon";
 
 /**
  * Block and inline components for the Ground editor, sized to
@@ -39,6 +41,8 @@ export type ResolveFile = (url: string) => Promise<string | null>;
 export interface EditorLinks {
 	/** Opens a page from a mention or a subpage block: by its link when it has one, else by title. */
 	openPage?: (title: string, url?: string) => void;
+	/** Follows a link: to a page, a file in the workspace or a web address. */
+	openUrl?: (url: string) => void;
 	resolveFile?: ResolveFile;
 }
 
@@ -195,11 +199,19 @@ export function ToggleElement(props: PlateElementProps) {
 
 export function LinkElement(props: PlateElementProps) {
 	const url = stringOf(props.element, "url");
+	const { openUrl } = use(EditorLinksContext);
+	// A click opens the link; a drag over it selects its text.
+	const onClick = (event: MouseEvent) => {
+		event.preventDefault();
+		if (url && openUrl && window.getSelection()?.isCollapsed !== false) {
+			openUrl(url);
+		}
+	};
 	return (
 		<PlateElement
 			{...props}
 			as="a"
-			attributes={{ ...props.attributes, href: url }}
+			attributes={{ ...props.attributes, href: url, onClick }}
 			className="text-foreground underline decoration-muted-foreground/40 underline-offset-2 hover:decoration-foreground"
 		/>
 	);
@@ -317,15 +329,44 @@ export function ImageElement(props: PlateElementProps) {
 	);
 }
 
-function FileRow({ href, label }: { href?: string | null; label: string }) {
+/** A file in the page: opens in Ground when it can, else downloads. */
+function FileRow({
+	href,
+	label,
+	url,
+}: {
+	href?: string | null;
+	label: string;
+	url?: string;
+}) {
+	const { openUrl } = use(EditorLinksContext);
+	const known = fileKindOf(url ?? label) !== null;
 	const inner = (
 		<>
-			<PaperclipIcon className="size-4 shrink-0 text-muted-foreground" />
+			{known ? (
+				<FileIcon path={url ?? label} />
+			) : (
+				<PaperclipIcon className="size-4 shrink-0 text-muted-foreground" />
+			)}
 			<span className="truncate">{label}</span>
 		</>
 	);
 	const className =
 		"flex items-center gap-2 rounded-2xl bg-muted px-3.5 py-2 text-sm";
+	if (href && url && known && openUrl) {
+		return (
+			<button
+				className={cn(
+					className,
+					"w-full text-left outline-none hover:bg-accent focus-visible:bg-accent"
+				)}
+				onClick={() => openUrl(url)}
+				type="button"
+			>
+				{inner}
+			</button>
+		);
+	}
 	return href ? (
 		<a className={className} download={label} href={href}>
 			{inner}
@@ -354,7 +395,7 @@ export function MediaFileElement(props: PlateElementProps) {
 					<audio className="w-full" controls src={href} />
 				) : null}
 				{type === "file" || !href ? (
-					<FileRow href={href} label={label} />
+					<FileRow href={href} label={label} url={url} />
 				) : null}
 			</div>
 			{props.children}

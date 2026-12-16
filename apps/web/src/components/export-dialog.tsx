@@ -39,7 +39,8 @@ export function ExportDialog({
 	const [what, setWhat] = useState<What>("workspace");
 	const [includeFiles, setIncludeFiles] = useState(true);
 	const [error, setError] = useState<string | null>(null);
-	const hasSubpages = (page?.children.length ?? 0) > 0;
+	const hasSubpages =
+		page?.children.some((child) => child.kind !== "file") ?? false;
 
 	useEffect(() => {
 		if (open) {

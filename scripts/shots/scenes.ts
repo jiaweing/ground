@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { sampleFiles } from "./samples";
 
 export interface Variant {
 	height: number;
@@ -976,6 +977,8 @@ const pickNext = (page: Page, folder: string): Promise<void> =>
 /** A fresh Ground with the folders written, and the stand-in folder dialog. */
 async function withFolders(page: Page): Promise<void> {
 	await fakePicker(page);
+	// A reload in the middle of writing the guide would leave it empty.
+	await guideOpen(page);
 	await page.reload();
 	await guideOpen(page);
 	for (const [folder, notes] of Object.entries(FOLDERS)) {
@@ -1212,7 +1215,207 @@ const WORKSPACE_SCENES: Scene[] = [
 	},
 ];
 
+/** The folder of the file scenes: one page, and a file of each kind beside it. */
+const TRIP: [string, string][] = [
+	[
+		"Trip plan.md",
+		`---
+icon: 🧭
+---
+Three days on the coast. The [guide](<Coast guide.pdf>) has the walks and [[Budget.xlsx]] the costs.
+
+![Coast guide.pdf](<Coast guide.pdf>)
+
+![Walking weekend.docx](<Walking weekend.docx>)
+
+![Harbour](Harbour.png)
+`,
+	],
+	["Trip plan/Day one.md", "Harbour to lighthouse, six kilometres.\n"],
+];
+const READY = '[data-slot="file-view"][data-state="ready"]';
+const CARD = '[data-slot="file-view"][data-state="card"]';
+const PLAN = { path: "Trip plan.md", text: "Three days", workspace: "Trip" };
+
+async function writeSamples(page: Page, folder: string): Promise<void> {
+	const files = await sampleFiles(page);
+	await page.evaluate(
+		async ([name, all]) => {
+			const origin = await navigator.storage.getDirectory();
+			const disk = await origin.getDirectoryHandle("disk", { create: true });
+			const root = await disk.getDirectoryHandle(name, { create: true });
+			await Promise.all(
+				Object.entries(all).map(async ([entry, data]) => {
+					const handle = await root.getFileHandle(entry, { create: true });
+					const writable = await handle.createWritable();
+					await writable.write(
+						Uint8Array.from(atob(data), (each) => each.charCodeAt(0))
+					);
+					await writable.close();
+				})
+			);
+		},
+		[folder, files] as const
+	);
+}
+
+/** The Trip folder open on its page. */
+async function openTrip(page: Page, variant: Variant): Promise<void> {
+	await withFolders(page);
+	await writeFolder(page, "Trip", TRIP);
+	await writeSamples(page, "Trip");
+	await openFolder(page, variant, "Trip");
+	await expectPage(page, PLAN);
+}
+
+/** Opens a file from its row in the sidebar and waits until it shows. */
+async function openFile(
+	page: Page,
+	variant: Variant,
+	name: string,
+	state = READY
+): Promise<void> {
+	if (variant.mobile) {
+		await page.getByRole("button", { name: "Open pages" }).click();
+	}
+	await sidebar(page, variant)
+		.getByRole("button", { exact: true, name })
+		.click();
+	await page.locator(state).waitFor();
+	await page.mouse.move(900, 450);
+	await page.waitForTimeout(600);
+}
+
+const file = (
+	name: string,
+	path: string,
+	after?: (page: Page, variant: Variant) => Promise<void>,
+	state?: string
+): Scene => ({
+	act: async (page, { variant }) => {
+		await openTrip(page, variant);
+		await openFile(page, variant, path, state);
+		await after?.(page, variant);
+	},
+	fresh: true,
+	name,
+});
+
+const bar = (page: Page) => page.getByRole("toolbar", { name: "View" });
+
+const expectText = async (
+	page: Page,
+	what: string,
+	read: () => Promise<string | null>,
+	wanted: string
+): Promise<void> => {
+	const found = await read();
+	if (found !== wanted) {
+		throw new Error(`${what} is ${found}, not ${wanted}`);
+	}
+	await page.waitForTimeout(0);
+};
+
+const FILE_SCENES: Scene[] = [
+	{
+		act: async (page, { variant }) => {
+			await openTrip(page, variant);
+			if (variant.mobile) {
+				await page.getByRole("button", { name: "Open pages" }).click();
+			}
+			await sidebar(page, variant)
+				.getByRole("button", { exact: true, name: "Budget.xlsx" })
+				.waitFor();
+		},
+		fresh: true,
+		name: "files-sidebar",
+	},
+	{
+		// From the page: a link, a `[[name]]` and a file block; then back.
+		act: async (page, { variant }) => {
+			await openTrip(page, variant);
+			const body = page.getByLabel("Page content");
+			await body.getByRole("link", { name: "guide" }).click();
+			await page.locator(READY).locator(".page canvas").first().waitFor();
+			await page.goBack();
+			await expectPage(page, PLAN);
+			await body.getByText("Budget.xlsx").click();
+			await page.locator(READY).getByText("Lighthouse tickets").waitFor();
+			await page.goBack();
+			await expectPage(page, PLAN);
+			await body.getByRole("button", { name: "Walking weekend.docx" }).click();
+			await page.locator(READY).waitFor();
+			await page.reload();
+			await page.locator(READY).waitFor();
+			await page.goBack();
+			await expectPage(page, PLAN);
+			await page.locator('img[alt="Harbour"]').waitFor();
+		},
+		fresh: true,
+		name: "files-in-page",
+	},
+	{
+		act: async (page, { variant }) => {
+			await openTrip(page, variant);
+			await page.keyboard.press("ControlOrMeta+k");
+			await page.keyboard.type("coast");
+			await page.getByRole("option", { name: "Coast guide.pdf" }).waitFor();
+			await page.getByRole("option", { name: "Coast talk.pptx" }).waitFor();
+		},
+		fresh: true,
+		name: "files-palette",
+	},
+	file("file-pdf", "Coast guide.pdf", async (page) => {
+		await page.locator(".textLayer").getByText("Harbour walk").waitFor();
+		await bar(page).getByText("of 3").waitFor();
+	}),
+	file("file-pdf-page", "Coast guide.pdf", async (page) => {
+		const input = bar(page).getByRole("textbox");
+		await input.fill("3");
+		await input.press("Enter");
+		await page.locator(".textLayer").getByText("Old town").waitFor();
+		await bar(page).getByRole("button", { name: "Zoom in" }).click();
+		await page.waitForTimeout(800);
+		await expectText(page, "The page", () => input.inputValue(), "3");
+	}),
+	file("file-word", "Walking weekend.docx", async (page) => {
+		await page
+			.frameLocator("iframe")
+			.getByText("Walking weekend")
+			.first()
+			.waitFor();
+	}),
+	file("file-excel", "Budget.xlsx", async (page) => {
+		await page.getByText("Lighthouse tickets").waitFor();
+	}),
+	file("file-excel-rows", "Budget.xlsx", async (page) => {
+		await page.getByRole("tab", { name: "Steps" }).click();
+		await page
+			.locator('[data-slot="file-scroll"]')
+			.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+		await page.getByRole("rowheader", { name: "2001" }).waitFor();
+	}),
+	file("file-csv", "Packing list.csv", async (page) => {
+		await page.getByRole("cell", { exact: true, name: "007" }).waitFor();
+	}),
+	file("file-slides", "Coast talk.pptx", async (page) => {
+		await page
+			.locator(READY)
+			.getByText("A weekend on the coast")
+			.first()
+			.waitFor();
+		await bar(page).getByText("of 3").waitFor();
+	}),
+	file("file-image", "Harbour.png"),
+	file("file-video", "Crossing.webm"),
+	file("file-audio", "Tide bell.wav"),
+	file("file-text", "Read me.txt"),
+	file("file-other", "Old letter.doc", undefined, CARD),
+	file("file-torn", "Torn.pdf", undefined, CARD),
+];
+
 export const SCENES: Scene[] = [
+	...FILE_SCENES,
 	...WORKSPACE_SCENES,
 	...DATABASE_SCENES,
 	{
@@ -1285,9 +1488,14 @@ export const SCENES: Scene[] = [
 			await writePages(page, variant);
 			await page.keyboard.press("Control+Backslash");
 			await page.getByRole("button", { name: "Show sidebar" }).waitFor();
+			const card = page.locator('aside[data-state="hidden"]');
+			await card.waitFor({ state: "hidden" });
 			await page.mouse.move(2, 400);
-			await page.locator('aside[data-state="hidden"]').waitFor();
-			await page.waitForTimeout(250);
+			await card.waitFor();
+			await page.waitForTimeout(400);
+			if (!(await card.isVisible())) {
+				throw new Error("The peek card closed under a resting pointer");
+			}
 		},
 		fresh: true,
 		name: "hidden-peek",
@@ -1299,8 +1507,9 @@ export const SCENES: Scene[] = [
 			await writePages(page, variant);
 			await page.keyboard.press("Control+Backslash");
 			await page.getByRole("button", { name: "Show sidebar" }).waitFor();
-			await page.mouse.move(2, 400);
 			const card = page.locator('aside[data-state="hidden"]');
+			await card.waitFor({ state: "hidden" });
+			await page.mouse.move(2, 400);
 			await card.waitFor();
 			await page.waitForTimeout(250);
 			const before = await card.boundingBox();
@@ -1360,11 +1569,15 @@ export const SCENES: Scene[] = [
 	},
 	{
 		act: async (page) => {
+			await page.locator("main").getByText("Try it").waitFor();
+			await page.keyboard.press("Control+k");
 			await page
-				.locator("main")
-				.getByRole("button", { name: "Import Markdown" })
+				.getByPlaceholder("Search pages or type a command")
+				.fill("Import Markdown");
+			await page
+				.getByRole("option", { exact: true, name: "Import Markdown" })
 				.click();
-			await page.getByText("Markdown files or a zip").waitFor();
+			await page.getByText("Markdown files or a zip").first().waitFor();
 		},
 		fresh: true,
 		name: "import",

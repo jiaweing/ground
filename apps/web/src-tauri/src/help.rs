@@ -1,7 +1,6 @@
 use std::process::Command;
 
 /// The docs, opened by Help and docs in the workspace menu and the palette.
-/// Fixed addresses: the page cannot ask the system to open anything else.
 const DOCS_URL: &str = "https://docs-ground.amajor.ai/docs";
 
 /// The code, opened by Source code on GitHub in the workspace menu and Settings.
@@ -29,6 +28,24 @@ pub fn open_download() -> Result<(), String> {
   open(DOWNLOAD_URL)
 }
 
+/// Opens a link from a page or a document in the default browser or mail app. Only web and mail
+/// addresses: anything else could start a program or open a file.
+#[tauri::command(async)]
+pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+  use tauri_plugin_opener::OpenerExt;
+  let url = web_link(&url)?;
+  app.opener().open_url(url, None::<&str>).map_err(|error| error.to_string())
+}
+
+/// The address, as the parser writes it, when it is a web or mail one.
+fn web_link(url: &str) -> Result<String, String> {
+  let url = tauri::Url::parse(url).map_err(|error| error.to_string())?;
+  match url.scheme() {
+    "http" | "https" | "mailto" => Ok(url.into()),
+    scheme => Err(format!("Ground does not open {scheme} links")),
+  }
+}
+
 fn open(url: &str) -> Result<(), String> {
   #[cfg(target_os = "windows")]
   let mut command = {
@@ -49,4 +66,18 @@ fn open(url: &str) -> Result<(), String> {
     command
   };
   command.spawn().map(|_| ()).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::web_link;
+
+  #[test]
+  fn only_web_and_mail_links_open() {
+    assert_eq!(web_link("https://example.com/a b").unwrap(), "https://example.com/a%20b");
+    assert_eq!(web_link("mailto:a@example.com").unwrap(), "mailto:a@example.com");
+    for url in ["file:///C:/Windows/System32/calc.exe", "javascript:alert(1)", "ms-settings:", "C:\\a.exe", "Report.pdf"] {
+      assert!(web_link(url).is_err(), "{url}");
+    }
+  }
 }

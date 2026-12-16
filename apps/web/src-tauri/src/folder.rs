@@ -24,6 +24,8 @@ use tauri::{AppHandle, Manager, State};
 #[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 
+use crate::file::opens;
+
 /// A folder the user opened. `id` is the folder's name, with a number when another folder has it:
 /// the app keeps what belongs to a workspace (open pages, chats, the search index) under it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -88,13 +90,13 @@ pub struct Picked {
   folder: Listed,
 }
 
-/// A note in a folder: what the page tree needs of it.
+/// A note in a folder, or another file Ground opens: what the page tree needs of it.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Note {
-  /// The front matter with its `---` lines, or nothing.
+  /// The front matter with its `---` lines, or nothing. Files have none.
   head: String,
   path: String,
-  /// The file's time and size.
+  /// A note's time and size. Files have none: the view of an open file reads it.
   stamp: String,
 }
 
@@ -290,7 +292,7 @@ fn change_saved<T>(app: &AppHandle, state: &Folders, change: impl FnOnce(&mut Sa
   Ok(result)
 }
 
-fn at(app: &AppHandle, state: &Folders, folder: &str, path: &str) -> Result<PathBuf, String> {
+pub fn at(app: &AppHandle, state: &Folders, folder: &str, path: &str) -> Result<PathBuf, String> {
   let root = read_saved(app, state, |saved| saved.path(folder).map(Path::to_path_buf))?;
   resolve(&root.ok_or("This folder is not open in Ground")?, path)
 }
@@ -390,9 +392,10 @@ fn read_head(path: &Path) -> io::Result<String> {
   }
 }
 
-/// A folder to list, or notes to read.
+/// A folder to list, notes to read, or files that only need their name.
 enum Job {
   Dir { path: PathBuf, rel: String },
+  Files(Vec<String>),
   Notes(Vec<Found>),
 }
 
@@ -407,10 +410,11 @@ struct Found {
 /// Notes one thread reads before it looks for more work.
 const NOTES_AT_ONCE: usize = 64;
 
-/// The notes and folders directly in a folder, as jobs. Dot names, `node_modules` and the
+/// The notes, files and folders directly in a folder, as jobs. Dot names, `node_modules` and the
 /// workspace's own `attachments` are left out (docs/format.md).
 fn list_dir(path: &Path, rel: &str) -> io::Result<Vec<Job>> {
   let mut jobs = Vec::new();
+  let mut files = Vec::new();
   let mut notes = Vec::new();
   let now = SystemTime::now();
   for item in fs::read_dir(path)? {
@@ -428,6 +432,9 @@ fn list_dir(path: &Path, rel: &str) -> io::Result<Vec<Job>> {
       continue;
     }
     if !name.to_lowercase().ends_with(".md") {
+      if opens(&name) {
+        files.push(item_rel);
+      }
       continue;
     }
     let meta = if kind.is_symlink() { fs::metadata(item.path()) } else { item.metadata() };
@@ -448,6 +455,9 @@ fn list_dir(path: &Path, rel: &str) -> io::Result<Vec<Job>> {
     let rest = notes.split_off(notes.len().min(NOTES_AT_ONCE));
     jobs.push(Job::Notes(std::mem::replace(&mut notes, rest)));
   }
+  if !files.is_empty() {
+    jobs.push(Job::Files(files));
+  }
   Ok(jobs)
 }
 
@@ -457,7 +467,7 @@ struct Queue {
   busy: usize,
 }
 
-/// Every note under `root`, sorted by path, with several threads at once. `known` has the front
+/// Every note and file under `root`, sorted by path, with several threads at once. `known` has the front
 /// matter from the scan before; only notes whose stamp changed are read. Also gives what the next
 /// scan can use.
 fn scan_notes(root: &Path, known: &Heads, scan: &Scan) -> Result<(Vec<Note>, Heads), String> {
@@ -504,6 +514,14 @@ fn scan_notes(root: &Path, known: &Heads, scan: &Scan) -> Result<(Vec<Note>, Hea
       let more = match job {
         // A folder that cannot be read is left out.
         Job::Dir { path, rel } => list_dir(&path, &rel).unwrap_or_default(),
+        Job::Files(files) => {
+          hold(&found).0.extend(files.into_iter().map(|path| Note {
+            head: String::new(),
+            path,
+            stamp: String::new(),
+          }));
+          Vec::new()
+        }
         Job::Notes(notes) => {
           read_notes(notes);
           Vec::new()
@@ -531,7 +549,7 @@ fn scan_notes(root: &Path, known: &Heads, scan: &Scan) -> Result<(Vec<Note>, Hea
   Ok((notes, heads))
 }
 
-/// Every note under `path` in a folder, for the page tree. `scan` is a number the caller picks, to
+/// Every note and file under `path` in a folder, for the page tree. `scan` is a number the caller picks, to
 /// follow it with `folder_scanned` and end it with `folder_scan_stop`.
 #[tauri::command(async)]
 pub fn folder_scan(
@@ -700,20 +718,26 @@ mod tests {
   }
 
   #[test]
-  fn a_scan_finds_the_notes_and_their_front_matter() {
+  fn a_scan_finds_the_notes_the_files_and_their_front_matter() {
     let dir = Temp::new("scan");
     dir.write("B.md", "---\nicon: x\n---\nText");
     dir.write("A/Deep/One.MD", "Text");
     dir.write("A/attachments/Two.md", "");
+    dir.write("A/Report.PDF", "");
     dir.write("picture.png", "");
+    dir.write("setup.exe", "");
+    dir.write("no-extension", "");
+    dir.write("attachments/No.pdf", "");
     dir.write("attachments/No.md", "");
     dir.write(".obsidian/No.md", "");
     dir.write("node_modules/pkg/README.md", "");
     let found = scan(&dir, &Heads::new()).0;
     let expected = [
       ("A/Deep/One.MD", ""),
+      ("A/Report.PDF", ""),
       ("A/attachments/Two.md", ""),
       ("B.md", "---\nicon: x\n---\n"),
+      ("picture.png", ""),
     ];
     assert_eq!(found, expected.map(|(path, head)| (path.to_string(), head.to_string())));
   }

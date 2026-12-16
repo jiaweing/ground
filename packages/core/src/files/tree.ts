@@ -1,31 +1,33 @@
 import { parseFrontMatter, splitFrontMatter } from "./front-matter";
 import { compareTitles, nameKey, titleFromFile } from "./names";
 import { compareOrder } from "./order";
-import { NOTE_EXT } from "./paths";
+import { isNotePath, NOTE_EXT } from "./paths";
 
 /**
- * The page tree, from a flat list of the notes in a folder. Readers of a
- * folder only have to list its notes and the top of each one; what a page, a
- * subpage and a folder is (docs/format.md) is decided here.
+ * The page tree, from a flat list of the notes and files in a folder. Readers
+ * of a folder only have to list them and the top of each note; what a page, a
+ * subpage, a file and a folder is (docs/format.md) is decided here.
  */
 
 export interface TreeNode {
-	/** Subpages; for a database, its rows. */
+	/** Subpages, then files; for a database, its rows. */
 	children: TreeNode[];
 	/** A database note (docs/format.md, Databases): its children are rows. */
 	database: boolean;
 	icon: string | null;
-	kind: "folder" | "page";
+	/** A file is anything Ground opens that is not a note (kinds.ts). */
+	kind: "file" | "folder" | "page";
 	/** The `order` key: its place among siblings after a manual reorder. */
 	order: string | null;
 	/** Workspace path: `Notes/Plan.md` for a page, `Notes` for a folder. */
 	path: string;
+	/** A file's is its name, with the extension. */
 	title: string;
 }
 
-/** A note in a folder, as a scan of the folder finds it. */
+/** A note in a folder, or another file Ground opens, as a scan of the folder finds it. */
 export interface NoteFile {
-	/** The note's front matter, with its `---` lines; "" without any. */
+	/** The note's front matter, with its `---` lines; "" without any, and for a file. */
 	head: string;
 	/** Workspace path, as in `Notes/Plan.md`. */
 	path: string;
@@ -81,13 +83,14 @@ export const noteHeader = (head: string): NoteHeader => {
 	};
 };
 
-/** The notes and folders directly in one folder. */
+/** The notes, files and folders directly in one folder. */
 interface Level {
 	dirs: Map<string, Level>;
+	files: string[];
 	notes: { header: NoteHeader; path: string; stem: string }[];
 }
 
-const newLevel = (): Level => ({ dirs: new Map(), notes: [] });
+const newLevel = (): Level => ({ dirs: new Map(), files: [], notes: [] });
 
 const levelAt = (root: Level, dirs: readonly string[]): Level => {
 	let level = root;
@@ -105,6 +108,17 @@ const levelAt = (root: Level, dirs: readonly string[]): Level => {
 const compareNodes = (left: TreeNode, right: TreeNode): number =>
 	compareOrder(left.order, right.order) ||
 	compareTitles(left.title, right.title);
+
+/** A file as the tree has it. */
+export const fileNode = (path: string): TreeNode => ({
+	children: [],
+	database: false,
+	icon: null,
+	kind: "file",
+	order: null,
+	path,
+	title: path.slice(path.lastIndexOf("/") + 1),
+});
 
 const nodesOf = (level: Level, path: string): TreeNode[] => {
 	const noteKeys = new Set(level.notes.map((note) => nameKey(note.stem)));
@@ -139,12 +153,16 @@ const nodesOf = (level: Level, path: string): TreeNode[] => {
 			title: titleFromFile(stem, header.title),
 		});
 	}
-	return nodes.sort(compareNodes);
+	// Files go last: pages keep the order they were dragged into.
+	return [
+		...nodes.sort(compareNodes),
+		...level.files.map(fileNode).sort(compareNodes),
+	];
 };
 
 /**
- * The tree of `notes`. A page's subpages are the notes in the folder with its
- * name; a folder shows only because it holds notes.
+ * The tree of `notes` and files. A page's subpages are the notes in the folder
+ * with its name; a folder shows only because it holds notes or files.
  */
 export const buildTree = (
 	notes: readonly { header: NoteHeader; path: string }[]
@@ -153,7 +171,12 @@ export const buildTree = (
 	for (const { header, path } of notes) {
 		const parts = path.split("/");
 		const name = parts.pop() ?? "";
-		levelAt(root, parts).notes.push({
+		const level = levelAt(root, parts);
+		if (!isNotePath(name)) {
+			level.files.push(path);
+			continue;
+		}
+		level.notes.push({
 			header,
 			path,
 			stem: name.slice(0, -NOTE_EXT.length),

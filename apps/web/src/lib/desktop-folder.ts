@@ -1,3 +1,4 @@
+import { fileTypeOf } from "@ground/core/files/kinds";
 import { joinPath } from "@ground/core/files/paths";
 import type { NoteFile } from "@ground/core/files/tree";
 
@@ -11,6 +12,7 @@ import type { NoteFile } from "@ground/core/files/tree";
 
 interface TauriWindow extends Window {
 	__TAURI_INTERNALS__?: {
+		convertFileSrc: (path: string, protocol: string) => string;
 		invoke: <T>(
 			command: string,
 			args?: Record<string, unknown> | Uint8Array,
@@ -19,21 +21,14 @@ interface TauriWindow extends Window {
 	};
 }
 
-const IMAGE_TYPES: Record<string, string> = {
-	gif: "image/gif",
-	jpeg: "image/jpeg",
-	jpg: "image/jpeg",
-	png: "image/png",
-	svg: "image/svg+xml",
-	webp: "image/webp",
-};
-
 /** Whether this page runs inside the desktop app. */
 export const isDesktop = (): boolean =>
 	typeof window !== "undefined" &&
 	(window as TauriWindow).__TAURI_INTERNALS__ !== undefined;
 
 const MOBILE = /Android|iPhone|iPad/i;
+/** Linux on a computer, not Android. */
+const LINUX = /Linux(?!; Android)/;
 
 /** Whether this is the phone app: pages live in the app's own folder and there is no folder picker. */
 export const isMobileApp = (): boolean =>
@@ -93,9 +88,6 @@ export interface ScanOptions {
 /** Scans are told apart by a number; a random start keeps them apart after a reload. */
 let lastScan = Math.floor(Math.random() * 2 ** 31);
 
-const typeOf = (name: string): string =>
-	IMAGE_TYPES[name.split(".").at(-1)?.toLowerCase() ?? ""] ?? "";
-
 class DiskFile {
 	readonly kind = "file";
 	readonly name: string;
@@ -108,12 +100,17 @@ class DiskFile {
 		this.name = name;
 	}
 
+	/** The shell's command for this file. */
+	run<T>(command: "file_media" | "file_open" | "file_reveal"): Promise<T> {
+		return invoke<T>(command, { folder: this.#folder, path: this.#path });
+	}
+
 	async getFile(): Promise<File> {
 		const bytes = await invoke<ArrayBuffer>("folder_read", {
 			folder: this.#folder,
 			path: this.#path,
 		});
-		return new File([bytes], this.name, { type: typeOf(this.name) });
+		return new File([bytes], this.name, { type: fileTypeOf(this.name) });
 	}
 
 	createWritable() {
@@ -211,7 +208,7 @@ class DiskDir {
 		});
 	}
 
-	/** Every note in the folder, read by the shell in one go. */
+	/** Every note and file in the folder, read by the shell in one go. */
 	async scan({ onCount, signal }: ScanOptions): Promise<NoteFile[]> {
 		signal?.throwIfAborted();
 		lastScan += 1;
@@ -243,13 +240,42 @@ class DiskDir {
 	}
 }
 
-/** The notes in a folder on disk, or null for a folder the browser reads. */
+/** The notes and files in a folder on disk, or null for a folder the browser reads. */
 export const scanDisk = (
 	dir: FileSystemDirectoryHandle,
 	options: ScanOptions
 ): Promise<NoteFile[]> | null => {
 	const disk: unknown = dir;
 	return disk instanceof DiskDir ? disk.scan(options) : null;
+};
+
+const diskFile = (handle: FileSystemFileHandle): DiskFile | null => {
+	const disk: unknown = handle;
+	return disk instanceof DiskFile ? disk : null;
+};
+
+/** Opens a file in its own app. Only in the desktop app on a computer. */
+export const openInApp = (handle: FileSystemFileHandle): Promise<void> =>
+	diskFile(handle)?.run("file_open") ?? Promise.reject(notFound(handle.name));
+
+/** Shows a file in Explorer, Finder or the file manager. Only in the desktop app on a computer. */
+export const showInFolder = (handle: FileSystemFileHandle): Promise<void> =>
+	diskFile(handle)?.run("file_reveal") ?? Promise.reject(notFound(handle.name));
+
+/**
+ * An address that plays a video or audio file straight from the disk, or null
+ * where the page has to read the file: in a browser, and on Linux, whose
+ * WebKit plays no app addresses.
+ */
+export const diskMediaUrl = async (
+	handle: FileSystemFileHandle
+): Promise<string | null> => {
+	const file = diskFile(handle);
+	const convert = (window as TauriWindow).__TAURI_INTERNALS__?.convertFileSrc;
+	if (!(file && convert) || LINUX.test(navigator.userAgent)) {
+		return null;
+	}
+	return convert(await file.run<string>("file_media"), "asset");
 };
 
 /** A folder the user opened in the desktop app. */

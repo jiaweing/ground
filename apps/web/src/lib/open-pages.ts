@@ -1,3 +1,6 @@
+import { fileKindOf } from "@ground/core/files/kinds";
+import { ATTACHMENTS_DIR } from "@ground/core/files/paths";
+import { fileNode } from "@ground/core/files/tree";
 import type { ScanOptions } from "@/lib/desktop-folder";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import {
@@ -70,6 +73,17 @@ export const findPath = (
 	return null;
 };
 
+/**
+ * What `path` opens, with the rows above it; null when there is nothing. The
+ * attachments folder is not in the tree, and its files open from the pages
+ * that link to them.
+ */
+export const nodeAt = (nodes: TreeNode[], path: string): TreeNode[] | null =>
+	findPath(nodes, path) ??
+	(path.startsWith(`${ATTACHMENTS_DIR}/`) && fileKindOf(path)
+		? [fileNode(path)]
+		: null);
+
 const firstPage = (nodes: TreeNode[]): TreeNode | null => {
 	for (const node of nodes) {
 		if (node.kind === "page") {
@@ -113,7 +127,7 @@ export interface Pages {
 	/** The rows that were open in the tree. */
 	expanded: string[];
 	nodes: TreeNode[];
-	/** The page to show, or null when there is none. */
+	/** The page or file to show, or null when there is none. */
 	start: string | null;
 	trash: TreeNode[];
 }
@@ -141,14 +155,14 @@ export const readPages = async (
 	];
 	const start =
 		wanted
-			.map((path) => (path ? findPath(nodes, path)?.at(-1) : undefined))
+			.map((path) => (path ? nodeAt(nodes, path)?.at(-1) : undefined))
 			.find(Boolean) || firstPage(nodes);
 	return {
 		expanded: JSON.parse(
 			localStorage.getItem(storageKey(EXPANDED_KEY, workspace)) ?? "[]"
 		),
 		nodes,
-		start: start?.kind === "page" ? start.path : null,
+		start: start && start.kind !== "folder" ? start.path : null,
 		trash,
 	};
 };

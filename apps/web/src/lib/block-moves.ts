@@ -10,6 +10,7 @@ import {
 	hasFile,
 	openPage,
 	pageText,
+	subpageTitles,
 	type TreeNode,
 	type Workspace,
 	writeText,
@@ -82,11 +83,7 @@ export const appendBlocks = async (
 	to: TreeNode,
 	blocks: readonly unknown[]
 ): Promise<string> => {
-	const page = await openPage(
-		workspace,
-		to.path,
-		to.children.map((child) => child.title)
-	);
+	const page = await openPage(workspace, to.path, subpageTitles(to));
 	const fromDir = dirname(from);
 	const toDir = dirname(to.path);
 	const moved =

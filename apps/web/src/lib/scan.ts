@@ -1,3 +1,4 @@
+import { fileKindOf } from "@ground/core/files/kinds";
 import {
 	ATTACHMENTS_DIR,
 	isIgnoredPath,
@@ -17,7 +18,7 @@ import { type ScanOptions, scanDisk } from "@/lib/desktop-folder";
 import { limited } from "@/lib/limit";
 
 /**
- * Reading a folder's notes for the page tree. The desktop app scans in its
+ * Reading a folder's notes and files for the page tree. The desktop app scans in its
  * shell; here the browser walks the folder. Both read only the front matter
  * of each note, and only of notes that changed since the scan before.
  */
@@ -56,7 +57,7 @@ const readHead = async (file: File): Promise<string> => {
 	return noteHead(start, whole) ?? noteHead(await file.text(), true) ?? "";
 };
 
-/** Walks a folder in the browser. A folder or note inside it that cannot be read is no reason to stop. */
+/** Walks a folder in the browser, for its notes and the files Ground opens. A folder or note inside it that cannot be read is no reason to stop. */
 const walk = async (
 	root: FileSystemDirectoryHandle,
 	{ onCount, signal }: ScanOptions
@@ -65,6 +66,7 @@ const walk = async (
 	const heads: Scanned["heads"] = new Map();
 	const notes: NoteFile[] = [];
 	const limit = limited(AT_ONCE);
+	let count = 0;
 
 	const readNote = async (handle: FileSystemFileHandle, path: string) => {
 		let note: NoteFile = { head: "", path, stamp: "" };
@@ -81,7 +83,8 @@ const walk = async (
 			// The note still has its row; opening it says what is wrong.
 		}
 		notes.push(note);
-		onCount?.(notes.length);
+		count += 1;
+		onCount?.(count);
 	};
 
 	const readDir = async (dir: FileSystemDirectoryHandle, path: string) => {
@@ -112,6 +115,9 @@ const walk = async (
 							await readNote(handle as FileSystemFileHandle, entryPath);
 						}
 					});
+				} else if (fileKindOf(name)) {
+					// The view of an open file reads it; the tree only needs its name.
+					notes.push({ head: "", path: entryPath, stamp: "" });
 				}
 			})
 		);
@@ -129,7 +135,8 @@ export const scanNotes = async (
 	options: ScanOptions = {}
 ): Promise<NoteFile[]> => {
 	const onDisk = scanDisk(root, options);
-	return onDisk ? await onDisk : (await walk(root, options)).notes;
+	const found = onDisk ? await onDisk : (await walk(root, options)).notes;
+	return found.filter(({ path }) => isNotePath(path));
 };
 
 const nextTurn = () => new Promise((resolve) => setTimeout(resolve));

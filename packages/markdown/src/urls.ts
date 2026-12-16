@@ -1,3 +1,5 @@
+import { fileKindOf } from "@ground/core/files/kinds";
+
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const EXTENSION = /\.([a-z0-9]+)$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -5,19 +7,6 @@ const MARKDOWN_EXTENSION = /\.md$/i;
 const QUERY_OR_HASH = /[?#]/;
 const OPEN_PAREN = /\(/g;
 const CLOSE_PAREN = /\)/g;
-
-const IMAGE_EXTENSIONS = new Set([
-	"avif",
-	"bmp",
-	"gif",
-	"jpeg",
-	"jpg",
-	"png",
-	"svg",
-	"webp",
-]);
-const VIDEO_EXTENSIONS = new Set(["mkv", "mov", "mp4", "ogv", "webm"]);
-const AUDIO_EXTENSIONS = new Set(["flac", "m4a", "mp3", "oga", "ogg", "wav"]);
 
 export type MediaKind = "image" | "video" | "audio" | "file" | "note";
 
@@ -34,16 +23,10 @@ export const mediaKind = (path: string): MediaKind => {
 	if (extension === "" || extension === "md") {
 		return "note";
 	}
-	if (IMAGE_EXTENSIONS.has(extension)) {
-		return "image";
-	}
-	if (VIDEO_EXTENSIONS.has(extension)) {
-		return "video";
-	}
-	if (AUDIO_EXTENSIONS.has(extension)) {
-		return "audio";
-	}
-	return "file";
+	const kind = fileKindOf(path.split(QUERY_OR_HASH)[0] ?? "");
+	return kind === "image" || kind === "video" || kind === "audio"
+		? kind
+		: "file";
 };
 
 export const isIsoDay = (value: string): boolean => ISO_DAY.test(value);

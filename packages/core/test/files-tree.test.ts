@@ -97,6 +97,26 @@ describe("buildTree", () => {
 		).toEqual(["Z", "Note 2", "Note 10"]);
 	});
 
+	test("files come after the pages, with their whole name", () => {
+		const nodes = tree({
+			"Plan.md": "",
+			"Plan/Budget.xlsx": "",
+			"Plan/Week 1.md": "",
+			"Scan 2.pdf": "",
+			"Scan 10.pdf": "",
+			"Zoo.md": "",
+		});
+		expect(lines(nodes)).toEqual([
+			"Plan",
+			"  Week 1",
+			"  Budget.xlsx",
+			"Zoo",
+			"Scan 2.pdf",
+			"Scan 10.pdf",
+		]);
+		expect(nodes.at(-1)?.kind).toBe("file");
+	});
+
 	test("paths are the files' own", () => {
 		const [page] = tree({ "Plan.md": "", "plan/Week 1.md": "" });
 		expect(page?.path).toBe("Plan.md");

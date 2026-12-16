@@ -81,6 +81,12 @@ const fileAt = async (
 	return dir.getFileHandle(path.split("/").at(-1) ?? "", { create });
 };
 
+/** The file at `path` of the workspace. */
+export const fileHandle = (
+	workspace: Workspace,
+	path: string
+): Promise<FileSystemFileHandle> => fileAt(workspace.root, path);
+
 /** Whether the workspace has a file at `path`. */
 export const hasFile = (workspace: Workspace, path: string): Promise<boolean> =>
 	fileAt(workspace.root, path).then(
@@ -109,6 +115,16 @@ export const scanWorkspace = (
 	workspace: Workspace,
 	options?: ScanOptions
 ): Promise<TreeNode[]> => scanTree(workspace.root, options);
+
+/** The titles under a page that its links can name: pages and folders, not files. */
+export const subpageTitles = (node: TreeNode | null): string[] =>
+	(node?.children ?? [])
+		.filter((child) => child.kind !== "file")
+		.map((child) => child.title);
+
+/** The open file, when what is open is not a page or a folder. */
+export const openFileOf = (node: TreeNode | null): TreeNode | null =>
+	node?.kind === "file" ? node : null;
 
 /** Note stems already used in a directory, by `nameKey`. */
 const takenStems = async (
@@ -745,13 +761,23 @@ export const renameRow = async (
 	return renamed.path;
 };
 
-/** A blob URL for a file a page links to (images, attachments), or null. */
-export const fileUrl = async (
+/** The path in a link, with its `%20`s read; as written when they are not valid. */
+const decodedPath = (url: string): string => {
+	const path = url.split("#")[0] ?? "";
+	try {
+		return decodeURIComponent(path);
+	} catch {
+		return path;
+	}
+};
+
+/** The file a page links to (images, attachments) and where it is, or null. */
+export const findFile = async (
 	workspace: Workspace,
 	pagePath: string,
 	url: string
-): Promise<string | null> => {
-	const decoded = decodeURIComponent(url.split("#")[0] ?? "");
+): Promise<{ handle: FileSystemFileHandle; path: string } | null> => {
+	const decoded = decodedPath(url);
 	// Beside the page, from the workspace root, then the attachments folder,
 	// where `![[cover.png]]` finds a file added in Ground.
 	const candidates = decoded.startsWith("/")
@@ -773,12 +799,23 @@ export const fileUrl = async (
 		try {
 			// biome-ignore lint/performance/noAwaitInLoops: the first place that has the file wins
 			const handle = await fileAt(workspace.root, parts.join("/"));
-			return URL.createObjectURL(await handle.getFile());
+			return { handle, path: parts.join("/") };
 		} catch {
 			// Try the next place the link can point to.
 		}
 	}
 	return null;
+};
+
+/** A blob URL for a file a page links to (images, attachments), or null. */
+export const fileUrl = async (
+	workspace: Workspace,
+	pagePath: string,
+	url: string
+): Promise<string | null> => {
+	const found = await findFile(workspace, pagePath, url);
+	const file = await found?.handle.getFile().catch(() => null);
+	return file ? URL.createObjectURL(file) : null;
 };
 
 /** Every file in the workspace, as workspace paths, skipping `.git`, `.ground` and other dot folders. */

@@ -1,3 +1,4 @@
+mod file;
 mod folder;
 mod help;
 mod llm;
@@ -6,7 +7,14 @@ mod update;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+  let builder = tauri::Builder::default()
+    .plugin(tauri_plugin_dialog::init())
+    // The app opens its links itself (src/help.rs), so the plugin leaves clicks alone.
+    .plugin(
+      tauri_plugin_opener::Builder::new()
+        .open_js_links_on_click(false)
+        .build(),
+    );
   // No system title bar: the app's top bars drag the window, and on Windows
   // and Linux the plugin puts the window buttons in the top right corner.
   #[cfg(desktop)]
@@ -20,6 +28,11 @@ pub fn run() {
     .manage(folder::Folders::default())
     .manage(llm::Llm::default())
     .invoke_handler(tauri::generate_handler![
+      #[cfg(desktop)]
+      file::file_open,
+      #[cfg(desktop)]
+      file::file_reveal,
+      file::file_media,
       folder::folder_all,
       folder::folder_pick,
       folder::folder_use,
@@ -34,6 +47,7 @@ pub fn run() {
       folder::folder_mkdir,
       folder::folder_remove,
       help::open_docs,
+      help::open_link,
       help::open_download,
       help::open_source,
       llm::llm_machine,

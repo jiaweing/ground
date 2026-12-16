@@ -27,6 +27,7 @@ My Notes/
 - A folder with no note of the same name is a folder node. It has no file of its own until it gets an icon, cover or content in Ground, then Ground writes `<Folder>.md` next to it.
 - Ignored everywhere: `.obsidian/`, `.git/`, `.ground/`, `node_modules/`, and any other path segment that starts with a dot. `.trash/` is read only as the trash.
 - Only `.md` files are pages. `.base` files and other files (images, PDFs) are never pages; non-Markdown files are attachments.
+- PDFs, Office files, images, video, audio and plain text beside the notes show in the sidebar after the pages and open read only (`packages/core/src/files/kinds.ts` lists the types). The top `attachments/` folder is left out there. Ground never changes these files.
 
 ## Titles and file names
 

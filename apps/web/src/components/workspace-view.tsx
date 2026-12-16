@@ -1,12 +1,16 @@
 "use client";
 
+import { fileKindOf } from "@ground/core/files/kinds";
 import { dirname, relativePath, resolvePath } from "@ground/core/files/paths";
+import { FileIcon } from "@ground/editor/react/file-icon";
 import type { PageLink } from "@ground/editor/react/ground-editor";
 import type { DraggedBlocks } from "@ground/editor/react/page-drag";
 import {
 	decodeLocalPath,
 	encodeLocalPath,
+	isExternalUrl,
 	isNoteLink,
+	noteLinkTarget,
 } from "@ground/markdown/urls";
 import { Dialog } from "@ground/ui/components/dialog";
 import {
@@ -58,6 +62,8 @@ import {
 	useCanDictate,
 } from "@/components/dictation";
 import { ExportDialog } from "@/components/export-dialog";
+import { fileActions } from "@/components/file-menu";
+import { FileView } from "@/components/file-view";
 import { GithubMark } from "@/components/github-mark";
 import { GroundMark } from "@/components/ground-mark";
 import { ImportDialog } from "@/components/import-dialog";
@@ -76,7 +82,7 @@ import { WorkspaceIcon, WorkspaceName } from "@/components/workspace-name";
 import { entryInUrl, pageInUrl, showInUrl } from "@/lib/address";
 import { appendBlocks } from "@/lib/block-moves";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
-import { openDocs, openSource } from "@/lib/help";
+import { openDocs, openLink, openSource } from "@/lib/help";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
 import {
 	EXPANDED_KEY,
@@ -84,6 +90,7 @@ import {
 	isRenamed,
 	LAST_PAGE_KEY,
 	movedPath,
+	nodeAt,
 	noteRename,
 	type Pages,
 	pathNow,
@@ -102,9 +109,12 @@ import {
 	createPage,
 	deleteForever,
 	duplicatePage,
+	findFile,
+	openFileOf,
 	restorePage,
 	scanTrash,
 	scanWorkspace,
+	subpageTitles,
 	type TreeNode,
 	trashedPages,
 	trashPage,
@@ -379,6 +389,7 @@ export function WorkspaceView({
 	const [pageEpoch, setPageEpoch] = useState(0);
 	const dictation = useCanDictate();
 	const {
+		leavePeek,
 		peek,
 		resizing,
 		rootRef,
@@ -483,14 +494,12 @@ export function WorkspaceView({
 	}, [workspace, expanded]);
 
 	const trail = useMemo(
-		() => (currentPath ? (findPath(tree, currentPath) ?? []) : []),
+		() => (currentPath ? (nodeAt(tree, currentPath) ?? []) : []),
 		[tree, currentPath]
 	);
 	const current = trail.at(-1) ?? null;
-	const childTitles = useMemo(
-		() => current?.children.map((child) => child.title) ?? [],
-		[current]
-	);
+	const file = openFileOf(current);
+	const childTitles = useMemo(() => subpageTitles(current), [current]);
 
 	// Keep the open page visible in the tree.
 	useEffect(() => {
@@ -549,8 +558,8 @@ export function WorkspaceView({
 			}
 			const asked = pageInUrl();
 			const path = to && asked ? pathNow(entry.id, asked) : null;
-			const node = path ? findPath(tree, path)?.at(-1) : undefined;
-			if (!path || node?.kind !== "page") {
+			const node = path ? nodeAt(tree, path)?.at(-1) : undefined;
+			if (!(path && node) || node.kind === "folder") {
 				// The page is gone: the address shows the open page again.
 				showInUrl(currentPath, inUrl, "replace");
 				return;
@@ -834,6 +843,25 @@ export function WorkspaceView({
 		[workspace]
 	);
 
+	// A link to a PDF, a picture or another file of the workspace.
+	const openFile = useCallback(
+		async (url: string) => {
+			const found = currentPath
+				? await findFile(workspace, currentPath, url)
+				: null;
+			if (found && fileKindOf(found.path)) {
+				await open(found.path);
+				return;
+			}
+			toast.error(
+				found
+					? `Ground does not open ${found.handle.name}.`
+					: "That file is not in this workspace."
+			);
+		},
+		[workspace, currentPath, open]
+	);
+
 	const openTitle = useCallback(
 		(title: string, url?: string) => {
 			// A link with a path opens that page; two pages can share a title.
@@ -842,13 +870,32 @@ export function WorkspaceView({
 			// A subpage of the open page wins over another page with its title.
 			const node =
 				linked ??
-				current?.children.find((child) => child.title === title) ??
+				current?.children.find(
+					(child) => child.kind !== "file" && child.title === title
+				) ??
 				findTitle(tree, title);
 			if (node) {
 				open(node.path);
+			} else if (fileKindOf(title)) {
+				// `[[Report.pdf]]` names a file.
+				openFile(encodeLocalPath(title)).catch(() => undefined);
 			}
 		},
-		[tree, currentPath, current, open]
+		[tree, currentPath, current, open, openFile]
+	);
+
+	/** A link clicked in the page: a page, a file or a web address. */
+	const openUrl = useCallback(
+		(url: string) => {
+			if (isNoteLink(url)) {
+				openTitle(noteLinkTarget(url).target, url);
+			} else if (isExternalUrl(url)) {
+				openLink(url);
+			} else if (!url.startsWith("#")) {
+				openFile(url).catch(() => undefined);
+			}
+		},
+		[openFile, openTitle]
 	);
 
 	const toggle = (path: string) =>
@@ -960,6 +1007,7 @@ export function WorkspaceView({
 				onToggle={toggle}
 				onTrash={trashFromTree}
 				touch={touch}
+				workspace={workspace}
 			/>
 		</div>
 	);
@@ -987,7 +1035,7 @@ export function WorkspaceView({
 					className={asideClass(sidebarStyle, sidebarHidden, peek)}
 					data-slot="sidebar"
 					data-state={sidebarHidden ? "hidden" : "open"}
-					onPointerLeave={() => setPeek(false)}
+					onPointerLeave={leavePeek}
 				>
 					{sidebarTop(false)}
 					<div className="min-h-0 flex-1 overflow-y-auto">
@@ -1092,37 +1140,29 @@ export function WorkspaceView({
 						{current ? (
 							<TopBarActions
 								dictate={dictation}
+								node={current}
 								onExport={() => setExporting("page")}
 								onTrash={() => {
 									if (currentPath) {
 										moveToTrash([currentPath]).catch(() => undefined);
 									}
 								}}
-								page={current.kind === "page"}
 								savedAt={savedAt}
 								state={saveState}
+								workspace={workspace}
 							/>
 						) : null}
 					</header>
-					<main
-						className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges]"
-						data-slot="page-scroll"
-					>
-						{blocked ? (
-							<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
-								<span className="text-muted-foreground">
-									{blocked.name} needs your permission again.
-								</span>
-								<button
-									className="rounded-full bg-muted px-3 py-1 font-medium hover:bg-accent"
-									onClick={() => onSwitchWorkspace(blocked)}
-									type="button"
-								>
-									Open {blocked.name}
-								</button>
-							</div>
+					<main className={scrollClass(file)} data-slot="page-scroll">
+						<BlockedNotice entry={blocked} onOpen={onSwitchWorkspace} />
+						{file ? (
+							<FileView
+								key={file.path}
+								path={file.path}
+								workspace={workspace}
+							/>
 						) : null}
-						{current && currentPath ? (
+						{current && currentPath && !file ? (
 							<PageView
 								childTitles={childTitles}
 								flushRef={flushPage}
@@ -1135,6 +1175,7 @@ export function WorkspaceView({
 								onOpenNew={openNew}
 								onOpenPath={open}
 								onOpenTitle={openTitle}
+								onOpenUrl={openUrl}
 								onRenamed={onRenamed}
 								onSaved={onSaved}
 								onSaveState={onSaveState}
@@ -1142,7 +1183,8 @@ export function WorkspaceView({
 								path={currentPath}
 								workspace={workspace}
 							/>
-						) : (
+						) : null}
+						{current ? null : (
 							<FirstRun
 								label={workspace.label}
 								onImport={() => setImporting(true)}
@@ -1435,8 +1477,47 @@ const SAVE_TIME = new Intl.DateTimeFormat(undefined, {
 	minute: "2-digit",
 });
 
-/** The page's own emoji in the breadcrumb, on screens wide enough to show the trail. */
+/** A page scrolls where it stands; a file scrolls inside its own view. */
+const scrollClass = (file: TreeNode | null): string =>
+	cn(
+		"min-h-0 flex-1",
+		file
+			? "flex flex-col overflow-hidden"
+			: "overflow-y-auto pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges]"
+	);
+
+/** The last workspace, when its folder needs permission again. */
+function BlockedNotice({
+	entry,
+	onOpen,
+}: {
+	entry: WorkspaceEntry | null;
+	onOpen: (entry: WorkspaceEntry) => void;
+}) {
+	if (!entry) {
+		return null;
+	}
+	return (
+		<div className="mx-auto flex max-w-[912px] items-center gap-3 px-5 pt-3 text-sm md:px-24">
+			<span className="text-muted-foreground">
+				{entry.name} needs your permission again.
+			</span>
+			<button
+				className="rounded-full bg-muted px-3 py-1 font-medium hover:bg-accent"
+				onClick={() => onOpen(entry)}
+				type="button"
+			>
+				Open {entry.name}
+			</button>
+		</div>
+	);
+}
+
+/** The page's own emoji in the breadcrumb, on screens wide enough to show the trail; a file's type. */
 function CrumbIcon({ node }: { node: TreeNode }) {
+	if (node.kind === "file") {
+		return <FileIcon className="size-3.5" path={node.path} />;
+	}
 	if (!node.icon) {
 		return null;
 	}
@@ -1483,24 +1564,44 @@ function PhonePages({
 
 /**
  * The right end of the top bar. A page gets dictation, the save dot and the
- * `...` menu; a folder only the save dot.
+ * `...` menu; a file only its own menu, a folder only the save dot.
  */
 function TopBarActions({
 	dictate,
+	node,
 	onExport,
 	onTrash,
-	page,
 	savedAt,
 	state,
+	workspace,
 }: {
 	dictate: boolean;
+	node: TreeNode;
 	onExport: () => void;
 	onTrash: () => void;
-	page: boolean;
 	savedAt: Date | null;
 	state: SaveState;
+	workspace: Workspace;
 }) {
-	if (!page) {
+	if (node.kind === "file") {
+		const actions = fileActions(workspace, node.path);
+		return actions.length > 0 ? (
+			<DropdownMenu>
+				<DropdownMenuTrigger aria-label="File actions" className={BAR_BUTTON}>
+					<MoreHorizontalIcon className="size-4" />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end" className="w-max min-w-44">
+					{actions.map(({ icon: Icon, label, run }) => (
+						<DropdownMenuItem key={label} onClick={run}>
+							<Icon />
+							{label}
+						</DropdownMenuItem>
+					))}
+				</DropdownMenuContent>
+			</DropdownMenu>
+		) : null;
+	}
+	if (node.kind === "folder") {
 		return <SaveDot savedAt={savedAt} state={state} />;
 	}
 	return (

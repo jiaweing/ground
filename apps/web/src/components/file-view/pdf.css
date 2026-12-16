@@ -1,0 +1,176 @@
+/*
+ * The parts of PDF.js's own stylesheet (pdfjs-dist/legacy/web/pdf_viewer.css,
+ * Apache-2.0) that a read-only view needs: the pages, the text over each page
+ * and its links. The whole file styles `:root` and plain names like `.dialog`.
+ */
+.pdf-pages {
+	--scale-factor: 1;
+	padding-top: 20px;
+	padding-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+
+.pdf-pages .page {
+	--user-unit: 1;
+	--total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+	--scale-round-x: 1px;
+	--scale-round-y: 1px;
+	position: relative;
+	width: 816px;
+	height: 1056px;
+	margin: 0 auto 16px;
+	overflow: visible;
+	background-color: rgb(255 255 255);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+	direction: ltr;
+}
+
+.pdf-pages .canvasWrapper {
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+
+.pdf-pages .canvasWrapper canvas {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	contain: content;
+}
+
+.pdf-pages .canvasWrapper .selection {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	background: rgb(0 90 255 / 0.22);
+}
+
+.pdf-pages .canvasWrapper .selection svg {
+	display: block;
+}
+
+.pdf-pages .textLayer {
+	--min-font-size: 1;
+	--text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+	--min-font-size-inv: calc(1 / var(--min-font-size));
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	overflow: clip;
+	line-height: 1;
+	text-align: initial;
+	word-spacing: normal;
+	letter-spacing: normal;
+	color-scheme: only light;
+	-webkit-text-size-adjust: none;
+	text-size-adjust: none;
+	transform-origin: 0 0;
+	forced-color-adjust: none;
+}
+
+.pdf-pages .textLayer :is(span, br) {
+	position: absolute;
+	color: transparent;
+	white-space: pre;
+	cursor: text;
+	-webkit-user-select: text;
+	user-select: text;
+	transform-origin: 0% 0%;
+}
+
+.pdf-pages .textLayer > :not(.markedContent),
+.pdf-pages .textLayer .markedContent span:not(.markedContent) {
+	--font-height: 0;
+	--scale-x: 1;
+	--rotate: 0deg;
+	z-index: 1;
+	font-size: calc(var(--text-scale-factor) * var(--font-height));
+	transform: rotate(var(--rotate)) scaleX(var(--scale-x))
+		scale(var(--min-font-size-inv));
+}
+
+.pdf-pages .textLayer .markedContent {
+	display: contents;
+}
+
+.pdf-pages .textLayer span[role="img"] {
+	cursor: default;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.pdf-pages .textLayer ::selection {
+	color: transparent;
+	background: rgb(0 90 255 / 0.22);
+}
+
+.pdf-pages .textLayer.selectionRendering ::selection,
+.pdf-pages .textLayer br::selection {
+	color: transparent;
+	background: transparent;
+}
+
+.pdf-pages .textLayer .endOfContent {
+	position: absolute;
+	inset: 100% 0 0;
+	z-index: 0;
+	display: block;
+	cursor: default;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.pdf-pages .textLayer.selecting .endOfContent {
+	top: 0;
+}
+
+.pdf-pages [data-main-rotation="90"] {
+	transform: rotate(90deg) translateY(-100%);
+}
+
+.pdf-pages [data-main-rotation="180"] {
+	transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.pdf-pages [data-main-rotation="270"] {
+	transform: rotate(270deg) translateX(-100%);
+}
+
+.pdf-pages .annotationLayer {
+	position: absolute;
+	top: 0;
+	left: 0;
+	pointer-events: none;
+	color-scheme: only light;
+	transform-origin: 0 0;
+}
+
+.pdf-pages .annotationLayer section {
+	position: absolute;
+	box-sizing: border-box;
+	margin: 0;
+	text-align: initial;
+	pointer-events: none;
+	transform-origin: 0 0;
+}
+
+.pdf-pages .annotationLayer :is(.linkAnnotation, .buttonWidgetAnnotation) > a {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: auto;
+}
+
+.pdf-pages .annotationLayer .linkAnnotation > a:hover {
+	background: rgb(0 90 255 / 0.1);
+}
+
+.pdf-pages .annotationLayer :is(.popupAnnotation, .popup) {
+	display: none;
+}

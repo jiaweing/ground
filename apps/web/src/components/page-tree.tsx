@@ -1,5 +1,6 @@
 "use client";
 
+import { FileIcon } from "@ground/editor/react/file-icon";
 import {
 	type DraggedBlocks,
 	draggedBlocks,
@@ -37,11 +38,12 @@ import {
 	useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { FileMenu, fileActions } from "@/components/file-menu";
 import { MovePicker } from "@/components/move-picker";
 import { PageIconGlyph } from "@/components/page-icon";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
 import { canDropAll, type DropPlace, outermost } from "@/lib/page-moves";
-import type { TreeNode } from "@/lib/workspace";
+import type { TreeNode, Workspace } from "@/lib/workspace";
 
 /** A row as the sidebar shows it, with its depth and the row it sits under. */
 interface Row {
@@ -81,7 +83,7 @@ const linesOf = (rows: Row[], expanded: ReadonlySet<string>): Line[] =>
 const isEmptyOpen = (node: TreeNode, expanded: ReadonlySet<string>): boolean =>
 	!node.database && node.children.length === 0 && expanded.has(node.path);
 
-/** Every page and folder, in tree order, open or not. */
+/** Every page, file and folder, in tree order, open or not. */
 const allNodes = (nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] => {
 	for (const node of nodes) {
 		out.push(node);
@@ -203,6 +205,7 @@ interface TreeContextValue {
 	/** The pages an action on `node` takes: the whole selection when it is part of it. */
 	targets: (node: TreeNode) => TreeNode[];
 	touch: boolean;
+	workspace: Workspace;
 }
 
 const TreeContext = createContext<TreeContextValue | null>(null);
@@ -226,7 +229,7 @@ const ROWS_AROUND = 12;
 const NO_SELECTION: ReadonlySet<string> = new Set();
 
 /**
- * Pages and folders, as the sidebar lists them (docs/design/app-ui.md,
+ * Pages, files and folders, as the sidebar lists them (docs/design/app-ui.md,
  * Sidebar). As in the editor: Ctrl or Cmd click and Shift click select
  * several pages, the arrow keys move between rows, and the selection drags,
  * copies and goes to the trash together.
@@ -244,6 +247,7 @@ export function PageTree({
 	onToggle,
 	onTrash,
 	touch,
+	workspace,
 }: {
 	currentPath: string | null;
 	expanded: ReadonlySet<string>;
@@ -261,6 +265,7 @@ export function PageTree({
 	onTrash: (nodes: TreeNode[]) => void;
 	/** Taller rows and always-visible buttons for phones. */
 	touch: boolean;
+	workspace: Workspace;
 }) {
 	const [dragging, setDragging] = useState<TreeNode[] | null>(null);
 	const [over, setOverState] = useState<{
@@ -415,6 +420,7 @@ export function PageTree({
 			},
 			targets,
 			touch,
+			workspace,
 		};
 	}, [
 		currentPath,
@@ -434,6 +440,7 @@ export function PageTree({
 		selected,
 		selection.anchor,
 		touch,
+		workspace,
 	]);
 
 	const focusRow = (path: string) => {
@@ -551,7 +558,8 @@ export function PageTree({
 		}
 	};
 
-	const last = nodes.at(-1);
+	// Files stay below the pages, so a drop there lands above them.
+	const last = nodes.findLast((node) => node.kind !== "file");
 	const endHold = longPress((x, y) => setEndMenu(pointAnchor(x, y)));
 
 	return (
@@ -715,11 +723,11 @@ function LongList({ kept, rows }: { kept: string | null; rows: Row[] }) {
 
 /**
  * A page with nothing inside shows no chevron: on hover only with a pointer,
- * and not at all on touch, where it would open nothing. A database never
- * shows one.
+ * and not at all on touch, where it would open nothing. A database and a
+ * file never show one.
  */
 function chevronVisibility(node: TreeNode, shown: boolean, touch: boolean) {
-	if (node.database) {
+	if (node.database || node.kind === "file") {
 		return "invisible";
 	}
 	if (shown) {
@@ -730,8 +738,16 @@ function chevronVisibility(node: TreeNode, shown: boolean, touch: boolean) {
 		: "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 pointer-coarse:invisible";
 }
 
-/** The page's emoji or image; a database without one shows a table icon. */
+/** The page's emoji or image; a database without one shows a table icon, a file its type. */
 function RowIcon({ node }: { node: TreeNode }) {
+	if (node.kind === "file") {
+		return (
+			<FileIcon
+				className="size-3.5 text-muted-foreground/70"
+				path={node.path}
+			/>
+		);
+	}
 	if (node.icon) {
 		return <PageIconGlyph className="size-4 text-sm" icon={node.icon} />;
 	}
@@ -839,7 +855,6 @@ function TreeRow({
 		anchor: MenuAnchor;
 		nodes: TreeNode[];
 	} | null>(null);
-	const moreRef = useRef<HTMLButtonElement | null>(null);
 	const open = expanded.has(node.path);
 	const current = node.path === tree.currentPath;
 	// A folder or a page with pages inside keeps its chevron in view, so the
@@ -848,6 +863,10 @@ function TreeRow({
 	const children = node.database ? [] : node.children;
 	const branch = node.kind === "folder" || children.length > 0;
 	const page = node.kind === "page";
+	const file = node.kind === "file";
+	// A file in the phone app has nothing to offer, so it has no menu.
+	const actions =
+		page || (file && fileActions(tree.workspace, node.path).length > 0);
 	const place = over?.path === node.path ? over.place : null;
 
 	// Blocks from the open page go to the end of another page; a database's
@@ -910,9 +929,13 @@ function TreeRow({
 		setMenu({ anchor, nodes: page ? tree.startDrag(node) : [node] });
 	const onContextMenu = (event: MouseEvent<HTMLDivElement>) => {
 		event.preventDefault();
+		if (file && !actions) {
+			return;
+		}
 		openMenuAt(menuPoint(event));
 	};
-	const hold = longPress((x, y) => openMenuAt(pointAnchor(x, y)));
+	const hold =
+		file && !actions ? {} : longPress((x, y) => openMenuAt(pointAnchor(x, y)));
 
 	return (
 		<li
@@ -985,7 +1008,7 @@ function TreeRow({
 						if (tree.pick(node, event)) {
 							return;
 						}
-						if (page) {
+						if (page || file) {
 							tree.onOpen(node);
 						} else {
 							tree.onToggle(node.path);
@@ -996,38 +1019,12 @@ function TreeRow({
 					<RowIcon node={node} />
 					<span className="truncate">{node.title}</span>
 				</button>
-				{page ? (
-					<button
-						aria-label={`More for ${node.title}`}
-						className={cn(
-							ROW_BUTTON,
-							ACTION_TAP,
-							!(touch || menu) &&
-								"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100",
-							menu && "bg-foreground/10"
-						)}
-						onClick={() =>
-							setMenu({ anchor: moreRef, nodes: tree.targets(node) })
-						}
-						ref={moreRef}
-						type="button"
-					>
-						<MoreHorizontalIcon className="size-3.5" />
-					</button>
-				) : null}
-				<button
-					aria-label={`New ${node.database ? "row" : "page"} in ${node.title}`}
-					className={cn(
-						ROW_BUTTON,
-						ACTION_TAP,
-						!touch &&
-							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
-					)}
-					onClick={() => tree.onCreate(node)}
-					type="button"
-				>
-					<PlusIcon className="size-3.5" />
-				</button>
+				<RowButtons
+					actions={actions}
+					menuOpen={menu !== null}
+					node={node}
+					onMenu={(anchor) => setMenu({ anchor, nodes: tree.targets(node) })}
+				/>
 				<DropLine depth={depth} place={place} />
 			</div>
 			{menu ? (
@@ -1042,6 +1039,59 @@ function TreeRow({
 				<RowChildren depth={depth} node={node} />
 			) : null}
 		</li>
+	);
+}
+
+/** What the end of a row offers: its menu, and a new page inside. */
+function RowButtons({
+	actions,
+	menuOpen,
+	node,
+	onMenu,
+}: {
+	actions: boolean;
+	menuOpen: boolean;
+	node: TreeNode;
+	onMenu: (anchor: MenuAnchor) => void;
+}) {
+	const tree = useTree();
+	const { touch } = tree;
+	const moreRef = useRef<HTMLButtonElement | null>(null);
+	return (
+		<>
+			{actions ? (
+				<button
+					aria-label={`More for ${node.title}`}
+					className={cn(
+						ROW_BUTTON,
+						ACTION_TAP,
+						!(touch || menuOpen) &&
+							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100",
+						menuOpen && "bg-foreground/10"
+					)}
+					onClick={() => onMenu(moreRef)}
+					ref={moreRef}
+					type="button"
+				>
+					<MoreHorizontalIcon className="size-3.5" />
+				</button>
+			) : null}
+			{node.kind === "file" ? null : (
+				<button
+					aria-label={`New ${node.database ? "row" : "page"} in ${node.title}`}
+					className={cn(
+						ROW_BUTTON,
+						ACTION_TAP,
+						!touch &&
+							"opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
+					)}
+					onClick={() => tree.onCreate(node)}
+					type="button"
+				>
+					<PlusIcon className="size-3.5" />
+				</button>
+			)}
+		</>
 	);
 }
 
@@ -1099,7 +1149,7 @@ function NothingInside({ depth }: { depth: number }) {
 	);
 }
 
-/** The row's `...` menu, also on right-click; a folder offers a new page. */
+/** The row's `...` menu, also on right-click; a folder offers a new page, a file its own app. */
 function RowMenu({
 	anchor,
 	node,
@@ -1113,6 +1163,16 @@ function RowMenu({
 	onClose: () => void;
 }) {
 	const tree = useTree();
+	if (node.kind === "file") {
+		return (
+			<FileMenu
+				anchor={anchor}
+				onClose={onClose}
+				path={node.path}
+				workspace={tree.workspace}
+			/>
+		);
+	}
 	if (node.kind !== "page") {
 		return (
 			<PageMenu

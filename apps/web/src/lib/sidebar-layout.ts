@@ -13,6 +13,8 @@ const SIDEBAR_HIDDEN_KEY = "ground:sidebar-hidden";
 const SIDEBAR_WIDTH = 248;
 const SIDEBAR_MIN = 200;
 const SIDEBAR_MAX = 400;
+/** The strip at the window's left edge that opens the peek card, in pixels. */
+const PEEK_EDGE = 12;
 
 const clampSidebar = (width: number): number =>
 	Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width)));
@@ -43,6 +45,16 @@ export function useSidebarLayout() {
 		setSidebarHidden(hidden);
 		setPeek(false);
 	}, []);
+
+	/**
+	 * The peek card closes when the pointer leaves it, but not to the window edge:
+	 * the card slides in over a pointer resting there and stops just beside it.
+	 */
+	const leavePeek = (event: ReactPointerEvent<HTMLElement>) => {
+		if (event.clientX > PEEK_EDGE) {
+			setPeek(false);
+		}
+	};
 
 	const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0) {
@@ -109,6 +121,7 @@ export function useSidebarLayout() {
 	}, [peek, resizing, sidebarWidth]);
 
 	return {
+		leavePeek,
 		peek,
 		resizing,
 		rootRef,

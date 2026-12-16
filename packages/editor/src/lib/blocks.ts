@@ -14,6 +14,7 @@ export const BLOCK_KINDS = [
 	"code_block",
 	"table",
 	"img",
+	"file",
 	"page",
 	"page_link",
 ] as const;
@@ -139,6 +140,13 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
 		group: "Media",
 		kind: "img",
 		label: "Image",
+		turnInto: false,
+	},
+	{
+		aliases: ["file", "pdf", "word", "excel", "video", "audio", "attachment"],
+		group: "Media",
+		kind: "file",
+		label: "File",
 		turnInto: false,
 	},
 	{

@@ -59,6 +59,39 @@ export const insertFiles = async (
 	);
 };
 
+/**
+ * Asks for files and puts them where the caret is. An empty line makes room
+ * for them.
+ */
+export const pickFiles = (
+	editor: SlateEditor,
+	add: AddFile,
+	accept: string
+): void => {
+	const line = editor.api.block<TElement>();
+	const input = document.createElement("input");
+	input.type = "file";
+	input.multiple = true;
+	input.accept = accept;
+	input.addEventListener("change", () => {
+		insertFiles(editor, Array.from(input.files ?? []), add).then(
+			() => {
+				if (
+					line &&
+					line[0].type === KEYS.p &&
+					editor.api.isEmpty(line[0]) &&
+					editor.api.node(line[1])?.[0] === line[0] &&
+					editor.children.length > 1
+				) {
+					editor.tf.removeNodes({ at: line[1] });
+				}
+			},
+			() => undefined
+		);
+	});
+	input.click();
+};
+
 type FilesConfig = PluginConfig<"files", { add: AddFile | null }>;
 
 /** Whether a drop lands on a block, where the drag and drop plugin places the files. */
