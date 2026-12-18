@@ -305,13 +305,6 @@ const SHOTS: Shot[] = [
 	},
 	{
 		act: async (page) => {
-			await open(page, "Install Ground.md");
-			await content(page).getByText("One folder, every device").waitFor();
-		},
-		name: "install",
-	},
-	{
-		act: async (page) => {
 			await openNotes(page);
 			await palette(page, "install");
 			await page
@@ -489,19 +482,19 @@ if (selected.length === 0) {
 	throw new Error(`No shot matches "${wanted}"`);
 }
 
-const browser = await chromium.launch();
-const converter = await browser.newPage();
+const chrome = await chromium.launch();
+const webpPage = await chrome.newPage();
 const jobs = selected.flatMap((shot) =>
 	VARIANTS.filter(
 		(variant) => !shot.only || (shot.only === "phone") === variant.phone
-	).map((variant) => () => shoot(browser, converter, shot, variant))
+	).map((variant) => () => shoot(chrome, webpPage, shot, variant))
 );
 // One browser context at a time keeps memory flat on the build VM.
 const results = await jobs.reduce<Promise<boolean[]>>(
 	(previous, job) => previous.then(async (done) => [...done, await job()]),
 	Promise.resolve([])
 );
-await browser.close();
+await chrome.close();
 const failures = results.filter((ok) => !ok).length;
 if (failures > 0) {
 	process.stdout.write(`${failures} shots failed\n`);
