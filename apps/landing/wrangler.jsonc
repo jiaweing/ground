@@ -1,0 +1,18 @@
+// Ground's landing page: static files in ./public, worker.js for `/` and `/download/*`.
+// Deploys on every push to main through Cloudflare Workers Builds (root directory apps/landing,
+// deploy command `npx wrangler deploy`). By hand: `npx wrangler deploy` in this folder.
+{
+	"name": "ground",
+	"main": "worker.js",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "404-page",
+		"run_worker_first": ["/", "/download/*"]
+	},
+	"observability": { "enabled": true }
+}
