@@ -786,6 +786,11 @@ html[data-theme="dark"] .theme-toggle .moon {
 	border-radius: 28px;
 }
 
+/* The picture keeps the wide column when it sits on the left. */
+.feature.flip {
+	grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
 .feature.flip .feature-copy {
 	order: 2;
 }
@@ -977,7 +982,8 @@ html[data-theme="dark"] .theme-toggle .moon {
 }
 
 @media (max-width: 960px) {
-	.feature {
+	.feature,
+	.feature.flip {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
