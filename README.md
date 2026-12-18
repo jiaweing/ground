@@ -5,7 +5,7 @@
 
 Ground is a Notion-style notes app where every page is a plain Markdown file in a folder you own.
 
-**[Download for Windows, macOS, Linux and Android](https://docs-ground.amajor.ai/docs/download)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)** · **[Latest release](https://github.com/jiaweing/ground/releases/latest)**
+**[Website](https://ground.j14.workers.dev)** · **[Download for Windows, macOS, Linux and Android](https://docs-ground.amajor.ai/docs/download)** · **[Open the web app](https://ground-app.j14.workers.dev)** · **[Docs](https://docs-ground.amajor.ai)** · **[Latest release](https://github.com/jiaweing/ground/releases/latest)**
 
 <img src="docs/assets/screenshot-desktop.png" alt="A page in Ground with to-dos, a callout, a numbered list and a code block" width="100%">
 

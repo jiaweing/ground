@@ -1003,8 +1003,39 @@ html[data-theme="dark"] .theme-toggle .moon {
 /* Downloads */
 .download-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	grid-template-columns: repeat(6, minmax(0, 1fr));
 	gap: 12px;
+}
+
+/* Three desktop systems on the first row, phone and web on the second,
+   so every card is wide enough for its button on one line. */
+.download-card {
+	grid-column: span 2;
+}
+
+.download-card:nth-child(n + 4) {
+	grid-column: span 3;
+}
+
+@media (max-width: 900px) {
+	.download-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.download-card,
+	.download-card:nth-child(n + 4) {
+		grid-column: auto;
+	}
+
+	.download-card:last-child {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (max-width: 560px) {
+	.download-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 .download-card {
@@ -1028,7 +1059,12 @@ html[data-theme="dark"] .theme-toggle .moon {
 }
 
 .download-card .button {
-	margin-top: auto;
+	white-space: nowrap;
+}
+
+.download-card .size,
+.file-link .size {
+	white-space: nowrap;
 }
 
 .file-link {
@@ -1121,7 +1157,7 @@ html[data-theme="dark"] .theme-toggle .moon {
 .facts li {
 	display: flex;
 	gap: 16px;
-	align-items: baseline;
+	align-items: center;
 	padding: 18px 22px;
 	color: var(--muted);
 	background: var(--surface);
