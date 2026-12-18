@@ -160,7 +160,7 @@ function personalise(response, release, platform) {
 			element.setInnerContent(text);
 		},
 	});
-	let rewriter = new HTMLRewriter()
+	let rewriter = new globalThis.HTMLRewriter()
 		.on("[data-version]", setText(release.version))
 		.on("[data-date]", {
 			element(element) {

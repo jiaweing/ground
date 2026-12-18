@@ -3,7 +3,7 @@
 
 const THEME_KEY = "ground:theme";
 const root = document.documentElement;
-const themeColor = { light: "#f3f0ea", dark: "#131210" };
+const themeColor = { dark: "#131210", light: "#f3f0ea" };
 
 function currentTheme() {
 	return root.dataset.theme === "dark" ? "dark" : "light";
