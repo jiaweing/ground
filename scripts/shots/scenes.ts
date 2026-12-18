@@ -1582,7 +1582,7 @@ const COAST_MD = [
 	"---",
 	"Three days on the coast in May: the harbour, the cliff path and the old town. The trains are booked, the rest is below.",
 	"",
-	"> [!note] Before we go",
+	"> [!note] 💡 Before we go",
 	"> Check the tide times the night before the cliff walk. The lower path closes at high water.",
 	"",
 	"## Plan",
@@ -1600,13 +1600,13 @@ const COAST_MD = [
 	"- [ ] Table for Saturday dinner at the Slipway",
 	"- [ ] Ferry tickets to the island",
 	"",
-	"![[Harbour.png]]",
-	"",
 	"## Packing",
 	"",
 	"- Boots and a dry pair of socks",
 	"- Rain jacket",
 	"- The tide table",
+	"",
+	"![[Harbour.png]]",
 	"",
 ].join("\n");
 
@@ -1633,7 +1633,8 @@ async function importCoast(page: Page, variant: Variant): Promise<void> {
 		.locator("img")
 		.first()
 		.waitFor({ state: "attached" });
-	await page.mouse.move(900, 700);
+	// The empty foot of the sidebar: over the page the mouse brings up a block's drag handle.
+	await page.mouse.move(120, 900);
 	await page.waitForTimeout(600);
 }
 
@@ -1755,7 +1756,7 @@ const LANDING_SCENES: Scene[] = [
 				: page.locator('[data-slot="ask-panel"]');
 			await panel.getByText("Sources", { exact: true }).waitFor();
 			await panel.getByRole("button", { name: "Send" }).waitFor();
-			await page.mouse.move(700, 900);
+			await page.mouse.move(120, 900);
 			await page.waitForTimeout(400);
 		},
 		fresh: true,
