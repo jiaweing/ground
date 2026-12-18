@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { sampleFiles } from "./samples";
+import { sampleFiles, zip } from "./samples";
 
 export interface Variant {
 	height: number;
@@ -1570,8 +1570,228 @@ const FILE_SCENES: Scene[] = [
 	file("file-torn", "Torn.pdf", undefined, CARD),
 ];
 
+/**
+ * A rich page for the editor and Ask AI shots: a trip plan with a cover, a
+ * callout, a table, to-dos and a picture, brought in as a zip through Import
+ * Markdown the way a user brings notes over.
+ */
+const COAST_MD = [
+	"---",
+	"icon: 🌊",
+	"cover: blue",
+	"---",
+	"Three days on the coast in May: the harbour, the cliff path and the old town. The trains are booked, the rest is below.",
+	"",
+	"> [!note] Before we go",
+	"> Check the tide times the night before the cliff walk. The lower path closes at high water.",
+	"",
+	"## Plan",
+	"",
+	"| Day | Walk | Distance |",
+	"| --- | --- | --- |",
+	"| Friday | Harbour to the lighthouse | 6 km |",
+	"| Saturday | Cliff path | 14 km |",
+	"| Sunday | Old town and the market | 4 km |",
+	"",
+	"## To do",
+	"",
+	"- [x] Book the train, 08:12 out on Friday",
+	"- [x] Room at the Harbour Inn, two nights",
+	"- [ ] Table for Saturday dinner at the Slipway",
+	"- [ ] Ferry tickets to the island",
+	"",
+	"![[Harbour.png]]",
+	"",
+	"## Packing",
+	"",
+	"- Boots and a dry pair of socks",
+	"- Rain jacket",
+	"- The tide table",
+	"",
+].join("\n");
+
+async function importCoast(page: Page, variant: Variant): Promise<void> {
+	const samples = await sampleFiles(page);
+	await guideOpen(page);
+	await openWorkspaceMenu(page, variant);
+	await page.getByRole("menuitem", { name: "Import Markdown" }).click();
+	await page.locator('input[type="file"][accept]').setInputFiles({
+		buffer: zip({
+			"Coast weekend.md": COAST_MD,
+			"Harbour.png": Buffer.from(samples["Harbour.png"] as string, "base64"),
+		}),
+		mimeType: "application/zip",
+		name: "Coast weekend.zip",
+	});
+	await page.getByRole("button", { name: "Open imported pages" }).click();
+	await page
+		.getByLabel("Page content")
+		.getByText("Three days on the coast")
+		.waitFor();
+	await page
+		.getByLabel("Page content")
+		.locator("img")
+		.first()
+		.waitFor({ state: "attached" });
+	await page.mouse.move(900, 700);
+	await page.waitForTimeout(600);
+}
+
+const COAST_SOURCE = /<source n="(\d+)" title="Coast weekend">/;
+const WORDS = /\S+\s*/g;
+
+/** Ask AI calls this origin in the shots, so the mock below answers it with no CORS step. */
+const MOCK_AI = "/shots-ai/v1";
+const ASK_QUESTION = "What is still left to book for the coast weekend?";
+const ASK_ANSWER = [
+	"Two things are still open:",
+	"",
+	"- A table for Saturday dinner at the Slipway [n]",
+	"- Ferry tickets to the island [n]",
+	"",
+	"The 08:12 train on Friday and two nights at the Harbour Inn are already booked [n]. Check the tide times the night before the cliff walk: the lower path closes at high water [n].",
+].join("\n");
+
+/**
+ * MOCKED answer: no provider, no key and no model run in the shots. The chat
+ * model is set to an OpenAI-compatible one at this origin, and Playwright
+ * answers its `/chat/completions` call with a short stream that cites the
+ * Coast weekend page by the number the app gave it in the prompt.
+ */
+async function mockChatModel(page: Page): Promise<void> {
+	await page.route(`**${MOCK_AI}/chat/completions`, async (route) => {
+		const body = route.request().postDataJSON() as {
+			messages?: { content: string; role: string }[];
+		};
+		const system =
+			body.messages?.find((message) => message.role === "system")?.content ??
+			"";
+		const n = COAST_SOURCE.exec(system)?.[1] ?? "1";
+		const pieces = ASK_ANSWER.replaceAll("[n]", `[${n}]`).match(WORDS);
+		const stream = (pieces ?? [])
+			.map(
+				(piece) =>
+					`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`
+			)
+			.join("");
+		await route.fulfill({
+			body: `${stream}data: [DONE]\n\n`,
+			contentType: "text/event-stream",
+			status: 200,
+		});
+	});
+	await guideOpen(page);
+	await page.evaluate((baseUrl) => {
+		localStorage.setItem(
+			"ground:chat-model",
+			JSON.stringify({ apiKey: "", baseUrl, model: "mock", provider: "openai" })
+		);
+		localStorage.setItem("ground:chat-model-works", "1");
+	}, new URL(MOCK_AI, page.url()).href);
+	await page.reload();
+}
+
+/** Notion's names: `Title <32 hex id>`. */
+const notionId = (n: number): string =>
+	n.toString(16).padStart(2, "0").repeat(16);
+const inLink = (path: string): string => path.replaceAll(" ", "%20");
+
+/** A small Notion "Markdown & CSV" export: pages, subpages and a database. */
+const notionExport = (): Record<string, string> => {
+	const roadmap = `Product roadmap ${notionId(1)}`;
+	const board = `${roadmap}/Roadmap ${notionId(2)}`;
+	const meetings = `Meeting notes ${notionId(3)}`;
+	const handbook = `Team handbook ${notionId(4)}`;
+	const rows: [string, string, string, string][] = [
+		["Offline sync", "In progress", "Maya", "Q1"],
+		["Shared workspaces", "Not started", "Leo", "Q2"],
+		["Home screen widgets", "Done", "Ana", "Q1"],
+		["Faster search", "In progress", "Sam", "Q1"],
+	];
+	const csv = `Name,Status,Owner,Quarter\n${rows.map((row) => row.join(",")).join("\n")}\n`;
+	return {
+		[`${roadmap}.md`]: `# Product roadmap\n\n<aside>\n🚀 What we plan to ship this quarter, and who owns it.\n</aside>\n\n[Roadmap](${inLink(`${board}.csv`)})\n\n[Launch checklist](${inLink(`${roadmap}/Launch checklist ${notionId(5)}.md`)})\n`,
+		[`${roadmap}/Launch checklist ${notionId(5)}.md`]:
+			"# Launch checklist\n\n- [x] Release notes\n- [ ] Press kit\n- [ ] Store screenshots\n",
+		[`${board}.csv`]: csv,
+		[`${board}_all.csv`]: csv,
+		...Object.fromEntries(
+			rows.map(([name, status, owner, quarter], index) => [
+				`${board}/${name} ${notionId(20 + index)}.md`,
+				`# ${name}\n\nStatus: ${status}\nOwner: ${owner}\nQuarter: ${quarter}\n`,
+			])
+		),
+		[`${meetings}.md`]:
+			"# Meeting notes\n\nOne page per meeting, newest first.\n",
+		[`${meetings}/Weekly sync ${notionId(6)}.md`]:
+			"# Weekly sync\n\n- Offline sync is in beta\n- Widgets shipped on Tuesday\n",
+		[`${meetings}/Design review ${notionId(7)}.md`]:
+			"# Design review\n\nThe new sidebar keeps the page at full contrast.\n",
+		[`${handbook}.md`]: "# Team handbook\n\nHow we work, in one place.\n",
+		[`${handbook}/Onboarding ${notionId(8)}.md`]:
+			"# Onboarding\n\nYour first week, day by day.\n",
+		[`${handbook}/How we write ${notionId(9)}.md`]:
+			"# How we write\n\nShort sentences. Plain words.\n",
+		[`Reading list ${notionId(10)}.md`]:
+			"# Reading list\n\n- [ ] The Design of Everyday Things\n- [x] Shape Up\n",
+		[`Trip to Lisbon ${notionId(11)}.md`]:
+			"# Trip to Lisbon\n\nFour days in March. Tram 28 early, before the crowds.\n",
+	};
+};
+
+/** The new landing page set (issue #41): shoot with SHOTS_DESKTOP=1600x1000. */
+const LANDING_SCENES: Scene[] = [
+	{
+		// The answer is MOCKED (see mockChatModel): no AI provider is called.
+		act: async (page, { variant }) => {
+			await mockChatModel(page);
+			await importCoast(page, variant);
+			await page.getByRole("button", { exact: true, name: "Ask AI" }).click();
+			const question = page.getByRole("textbox", { name: "Question" });
+			await question.fill(ASK_QUESTION);
+			await question.press("Enter");
+			const panel = variant.mobile
+				? page.getByRole("dialog")
+				: page.locator('[data-slot="ask-panel"]');
+			await panel.getByText("Sources", { exact: true }).waitFor();
+			await panel.getByRole("button", { name: "Send" }).waitFor();
+			await page.mouse.move(700, 900);
+			await page.waitForTimeout(400);
+		},
+		fresh: true,
+		name: "ask-ai",
+	},
+	{
+		act: async (page, { variant }) => {
+			await guideOpen(page);
+			await openWorkspaceMenu(page, variant);
+			await page.getByRole("menuitem", { name: "Import from Notion" }).click();
+			await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
+				buffer: zip(notionExport()),
+				mimeType: "application/zip",
+				name: "Notion export.zip",
+			});
+			await page.getByRole("button", { exact: true, name: "Import" }).waitFor();
+			await page.getByText("Trip to Lisbon").waitFor();
+			await page.waitForTimeout(300);
+		},
+		fresh: true,
+		name: "notion-import",
+	},
+	file("file-view", "Coast guide.pdf", async (page) => {
+		await page.locator(".textLayer").getByText("Harbour walk").waitFor();
+		await bar(page).getByText("of 3").waitFor();
+	}),
+	{
+		act: (page, { variant }) => importCoast(page, variant),
+		fresh: true,
+		name: "editor",
+	},
+];
+
 export const SCENES: Scene[] = [
 	...FILE_SCENES,
+	...LANDING_SCENES,
 	...WORKSPACE_SCENES,
 	...DATABASE_SCENES,
 	{

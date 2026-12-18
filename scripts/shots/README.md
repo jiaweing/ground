@@ -10,4 +10,5 @@ bash scripts/shots/pull.sh shots.log shots
 - `run.sh [scenes]` installs, builds `apps/web`, installs Chromium, serves `apps/web/out` with `serve.ts` and runs `shoot.ts`. Pass `all` or a comma list of scene names. It runs on Linux; a fresh machine also needs Chromium's system libraries (`bunx playwright install-deps chromium`).
 - `scenes.ts` holds the seed step (pages typed in through the UI) and the scenes. Add a scene there to shoot a new screen.
 - `shoot.ts` prints each PNG as base64 between `@@SHOT-BEGIN <name>.png` and `@@SHOT-END <name>.png` lines, so the job can run on a remote machine and send everything back in its log.
+- `SHOTS_DESKTOP=1600x1000` shoots the desktop variants at that size instead of 1440x900; the file names carry the width. The landing page set (issue #41) is `SHOTS_DESKTOP=1600x1000 bash scripts/shots/run.sh ask-ai,notion-import,file-view,db-board,editor`, kept in `docs/assets/shots/` as `<scene>-<desktop|phone>-<light|dark>.png`. The Ask AI answer in `ask-ai` is mocked in Playwright: no AI provider is called.
 - `pull.sh <log> <dir>` decodes them into `<scene>-<1440|390>-<light|dark>.png`. It only runs `base64 -d`, no build.

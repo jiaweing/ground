@@ -1,11 +1,12 @@
 /**
- * Capture app scenes with Playwright Chromium at 1440x900 and 390x844, light and dark.
+ * Capture app scenes with Playwright Chromium at 1440x900 (or SHOTS_DESKTOP, e.g. 1600x1000)
+ * and 390x844, light and dark.
  * Each PNG is printed as base64 between marker lines so `pull.sh` can decode it from the job log.
  * Usage: bun scripts/shots/shoot.ts --base http://127.0.0.1:4173 --scenes all|name,name
  * Add `--site docs` to shoot the docs site (apps/fumadocs) instead of the app.
  */
 import { type BrowserContext, chromium } from "@playwright/test";
-import { argv } from "bun";
+import { argv, env } from "bun";
 import {
 	SCENES as APP_SCENES,
 	DOCS_SCENES,
@@ -15,20 +16,31 @@ import {
 	type Variant,
 } from "./scenes";
 
+/** `SHOTS_DESKTOP=1600x1000` shoots the desktop variants at another size; 1440x900 by default. */
+const DESKTOP_SIZE = /^(\d{3,4})x(\d{3,4})$/;
+const desktopSize = DESKTOP_SIZE.exec(env.SHOTS_DESKTOP ?? "1440x900");
+if (!desktopSize) {
+	throw new Error(
+		`SHOTS_DESKTOP should look like 1600x1000, not "${env.SHOTS_DESKTOP}"`
+	);
+}
+const desktopWidth = Number(desktopSize[1]);
+const desktopHeight = Number(desktopSize[2]);
+
 const VARIANTS: Variant[] = [
 	{
-		height: 900,
+		height: desktopHeight,
 		mobile: false,
-		name: "1440-light",
+		name: `${desktopWidth}-light`,
 		scheme: "light",
-		width: 1440,
+		width: desktopWidth,
 	},
 	{
-		height: 900,
+		height: desktopHeight,
 		mobile: false,
-		name: "1440-dark",
+		name: `${desktopWidth}-dark`,
 		scheme: "dark",
-		width: 1440,
+		width: desktopWidth,
 	},
 	{ height: 844, mobile: true, name: "390-light", scheme: "light", width: 390 },
 	{ height: 844, mobile: true, name: "390-dark", scheme: "dark", width: 390 },

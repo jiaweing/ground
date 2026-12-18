@@ -27,6 +27,21 @@ const office = (parts: Record<string, string>): Buffer => {
 	);
 };
 
+/** A zip of files by path, as an export or an archive tool makes it. */
+export const zip = (files: Record<string, string | Buffer>): Buffer => {
+	const { strToU8, zipSync } = load("fflate") as typeof import("fflate");
+	return Buffer.from(
+		zipSync(
+			Object.fromEntries(
+				Object.entries(files).map(([name, data]) => [
+					name,
+					typeof data === "string" ? strToU8(data) : new Uint8Array(data),
+				])
+			)
+		)
+	);
+};
+
 /** `[type, target]` for each relationship, numbered rId1, rId2... */
 const relations = (list: [string, string, boolean?][]): string =>
 	`<Relationships xmlns="${PACKAGE}/relationships">${list
