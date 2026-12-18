@@ -477,7 +477,9 @@ async function shoot(
 
 const wantedNames = wanted.split(",").map((name) => name.trim());
 const selected =
-	wanted === "all" ? SHOTS : SHOTS.filter((shot) => wantedNames.includes(shot.name));
+	wanted === "all"
+		? SHOTS
+		: SHOTS.filter((shot) => wantedNames.includes(shot.name));
 if (selected.length === 0) {
 	throw new Error(`No shot matches "${wanted}"`);
 }
