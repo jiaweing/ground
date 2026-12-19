@@ -172,6 +172,28 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: pwsh .github/scripts/windows-file-details.ps1 "$env:BUNDLES/nsis/Ground_${env:VERSION}_x64-setup.exe" "$env:BUNDLES/../ground-desktop.exe"
 
+      # Over 0.2.0, the last release with the older install folder key, and over
+      # the release people have now. See the script for what it checks.
+      - name: Upgrade older versions with the setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUNDLES: ${{ matrix.bundles }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $latest = (gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName).TrimStart("v")
+          pwsh .github/scripts/windows-upgrade-test.ps1 -Setup "$env:BUNDLES/nsis/Ground_${env:VERSION}_x64-setup.exe" -Version $env:VERSION -Shots "$env:RUNNER_TEMP/upgrade" -From "0.2.0,$latest"
+
+      - name: Keep the upgrade screenshots
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: windows-upgrade
+          retention-days: 30
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/upgrade
+
       - name: Check the macOS signature
         if: runner.os == 'macOS'
         env:

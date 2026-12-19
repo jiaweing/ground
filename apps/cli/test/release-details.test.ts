@@ -7,7 +7,7 @@ import { largestFirst } from "../src/windows-icon";
 // The CLI ships as ground-windows-x64.exe (and friends) in the desktop app's
 // release, and Windows shows its version and publisher next to the installer's.
 const tauriDir = join(import.meta.dir, "..", "..", "web", "src-tauri");
-const COMPANY_LINE = /^VIAddVersionKey "CompanyName" "([^"]+)"/m;
+const COMPANY_LINE = /^!define GROUND_PUBLISHER "([^"]+)"/m;
 
 async function tauriConfig(): Promise<{
 	version: string;
@@ -21,7 +21,7 @@ describe("release details", () => {
 		expect(VERSION).toBe((await tauriConfig()).version);
 	});
 
-	test("the installer's CompanyName is the bundle publisher", async () => {
+	test("the installer's publisher is the bundle publisher", async () => {
 		const hooks = await readFile(
 			join(tauriDir, "windows", "installer-hooks.nsh"),
 			"utf8"

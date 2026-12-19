@@ -1,0 +1,85 @@
+# Upgrades Ground 0.2.0 and the release before this version with a new setup on a Windows
+# runner, through the wizard, with /P and with /S (.github/scripts/windows-upgrade-test.ps1,
+# jiaweing/ground#13). On a push that changes the setup or the test it builds the setup from
+# that commit. Run it by hand with a tag to test that release's published setup instead.
+name: Windows upgrade
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/web/src-tauri/windows/**
+      - apps/web/src-tauri/tauri.conf.json
+      - .github/scripts/windows-upgrade-test.ps1
+      - .github/workflows/windows-upgrade.yml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Released tag whose setup to test, for example v0.2.10. Empty builds the setup from this commit.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-upgrade-${{ github.ref }}-${{ github.event.inputs.tag }}
+  cancel-in-progress: true
+
+env:
+  TAG: ${{ github.event.inputs.tag || '' }}
+  TURBO_UI: "false"
+
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        if: env.TAG == ''
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: env.TAG == ''
+        with:
+          workspaces: apps/web/src-tauri -> target
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: env.TAG == ''
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+        if: env.TAG == ''
+      - name: Build the setup from this commit
+        if: env.TAG == ''
+        working-directory: apps/web
+        run: bun run tauri build --bundles nsis
+
+      - name: Upgrade older versions with the setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:TAG) {
+            gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern "Ground_*_x64-setup.exe" --dir "$env:RUNNER_TEMP/setup"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $setup = Get-ChildItem "$env:RUNNER_TEMP/setup/Ground_*_x64-setup.exe"
+          } else {
+            $setup = Get-ChildItem apps/web/src-tauri/target/release/bundle/nsis/Ground_*_x64-setup.exe
+          }
+          if (@($setup).Count -ne 1) { Write-Output "::error::Expected one setup, found: $setup"; exit 1 }
+          $version = $setup.Name -replace '^Ground_(.+)_x64-setup\.exe$', '$1'
+          # The newest published release before this version, besides 0.2.0.
+          $before = gh release list --repo $env:GITHUB_REPOSITORY --exclude-drafts --limit 50 --json tagName --jq '.[].tagName' |
+            ForEach-Object { [version]$_.TrimStart("v") } | Where-Object { $_ -lt [version]$version -and $_ -gt [version]"0.2.0" } |
+            Sort-Object -Descending | Select-Object -First 1
+          $from = (@("0.2.0", "$before") | Where-Object { $_ }) -join ","
+          Write-Output "Testing $($setup.FullName) ($version) over $from"
+          pwsh .github/scripts/windows-upgrade-test.ps1 -Setup $setup.FullName -Version $version -Shots "$env:RUNNER_TEMP/upgrade" -From $from
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: windows-upgrade
+          retention-days: 30
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/upgrade

@@ -15,7 +15,8 @@
 ; copyright and the versions but leaves CompanyName out. MANUFACTURER is not
 ; defined yet when this file is included, so the name is written out here;
 ; apps/cli/test/release-details.test.ts keeps it equal to bundle.publisher.
-VIAddVersionKey "CompanyName" "A Major Pte. Ltd."
+!define GROUND_PUBLISHER "A Major Pte. Ltd."
+VIAddVersionKey "CompanyName" "${GROUND_PUBLISHER}"
 
 ; The welcome page says what Ground is. $_CLICK is NSIS's own "Click Next to
 ; continue." in the installer's language.
@@ -23,25 +24,91 @@ VIAddVersionKey "CompanyName" "A Major Pte. Ltd."
   !define MUI_WELCOMEPAGE_TEXT "Ground is a notes app. Every page is a plain Markdown file in a folder on this computer.$\r$\n$\r$\n$_CLICK"
 !endif
 
-; Windows keeps icons in its shell icon cache by file path, so after an
-; upgrade Explorer can go on drawing the old icons. SHChangeNotify
-; (SHCNE_ASSOCCHANGED) tells the shell to refresh them, the same call
-; installers make after they change file icons.
+; Up to 0.2.0 Ground had no publisher set, so those setups remembered the install
+; folder under Software\amajor\Ground, from the bundle identifier. The template
+; looks only under the publisher's key. With that key empty it misses a folder the
+; user had picked, and on its "Already Installed" page it starts the old
+; uninstaller with no folder, which NSIS answers with "Error launching installer"
+; (tauri-apps/tauri#16716). Windows' list of installed apps has the folder whatever
+; the publisher was, so it is copied from there before the template needs it.
+!define GROUND_FOLDER_KEY "Software\${GROUND_PUBLISHER}\Ground"
+!define GROUND_APPS_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ground"
+
+; Puts the folder it carried over on the stack, or an empty string when the
+; template has the folder already or no Ground is installed.
+Function GroundCarryOverFolder
+  Push $0
+  Push $1
+  ReadRegStr $0 HKCU "${GROUND_FOLDER_KEY}" ""
+  ${If} $0 != ""
+    StrCpy $0 ""
+  ${Else}
+    ReadRegStr $0 HKCU "${GROUND_APPS_KEY}" "InstallLocation"
+    ; The value is stored in quotes.
+    StrCpy $1 $0 1
+    ${If} $1 == '"'
+      StrCpy $0 $0 -1 1
+    ${EndIf}
+    ${If} $0 != ""
+      WriteRegStr HKCU "${GROUND_FOLDER_KEY}" "" $0
+    ${EndIf}
+  ${EndIf}
+  Pop $1
+  Exch $0
+FunctionEnd
+
+; Runs before the first page, in the wizard and with /P.
+!ifndef MUI_CUSTOMFUNCTION_GUIINIT
+  !define MUI_CUSTOMFUNCTION_GUIINIT GroundGuiInit
+!endif
+
+Function GroundGuiInit
+  Call GroundSidebarForScale
+  Push $0
+  Call GroundCarryOverFolder
+  Pop $0
+  ; Moves to the old folder unless /D= asked for another one.
+  ${If} $0 != ""
+  ${AndIf} $INSTDIR == "$LOCALAPPDATA\Ground"
+    StrCpy $INSTDIR $0
+  ${EndIf}
+  Pop $0
+FunctionEnd
+
+; /S opens no window, so there the folder is carried over before the files are copied.
+!macro NSIS_HOOK_PREINSTALL
+  ${If} ${Silent}
+  ${AndIf} $CmdLineInstallDir == ""
+    Push $0
+    Call GroundCarryOverFolder
+    Pop $0
+    ${If} $0 != ""
+    ${AndIf} $0 != $INSTDIR
+      SetOutPath $0
+      ; The template has just made the default folder. This removes it only when empty.
+      RMDir $INSTDIR
+      StrCpy $INSTDIR $0
+    ${EndIf}
+    Pop $0
+  ${EndIf}
+!macroend
+
+; Drops the key of those older setups. Then refreshes Explorer's icons: Windows
+; caches them by file path, so after an upgrade it can go on drawing the old
+; ones. SHChangeNotify (SHCNE_ASSOCCHANGED) is the call installers make for that.
 !macro NSIS_HOOK_POSTINSTALL
+  DeleteRegKey HKCU "Software\amajor\Ground"
+  DeleteRegKey /ifempty HKCU "Software\amajor"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x0000, p 0, p 0)'
 !macroend
 
 ; The welcome and finish pages' sidebar art (bundle.windows.nsis.sidebarImage,
 ; installer-sidebar.bmp, 164x314). MUI stretches that one bitmap to the page's
 ; size, so at 125%, 150% or 200% display scale it would come out blocky. MUI's
-; .onGUIInit unpacks it to $PLUGINSDIR\modern-wizard.bmp and then calls this
-; function, which swaps in the copy drawn at the window's scale. Only the UI
+; .onGUIInit unpacks it to $PLUGINSDIR\modern-wizard.bmp and then calls
+; GroundGuiInit, so this swaps in the copy drawn at the window's scale. Only the UI
 ; runs .onGUIInit, so /S installs skip it. On Windows without GetDpiForWindow
 ; (before 10 1607) the call yields no number and the 1x art stays.
-!ifndef MUI_CUSTOMFUNCTION_GUIINIT
-  !define MUI_CUSTOMFUNCTION_GUIINIT GroundSidebarForScale
-!endif
-
 Function GroundSidebarForScale
   Push $0
   System::Call "user32::GetDpiForWindow(p $HWNDPARENT) i .r0"
