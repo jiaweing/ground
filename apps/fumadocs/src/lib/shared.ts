@@ -10,7 +10,7 @@ export const docsImageRoute = "/og/docs";
 export const siteUrl = "https://docs-ground.amajor.ai";
 
 /** The web app the docs describe. */
-export const appUrl = "https://ground-app.j14.workers.dev";
+export const appUrl = "https://app.ground.jiaweing.com";
 
 // Our own sites: the app, these docs and the other A Major sites.
 const OWN_SITE =

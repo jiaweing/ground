@@ -42,7 +42,7 @@ ollama pull qwen2.5:7b
 If **Test** says it could not reach Ollama, Ollama is refusing Ground's address. Allow the web app and the desktop app when you start it:
 
 ```sh
-OLLAMA_ORIGINS="https://ground-app.j14.workers.dev,http://tauri.localhost,tauri://localhost" ollama serve
+OLLAMA_ORIGINS="https://app.ground.jiaweing.com,http://tauri.localhost,tauri://localhost" ollama serve
 ```
 
 On Windows, add `OLLAMA_ORIGINS` with that value under **Environment Variables** in the system settings, then restart Ollama. The browser may ask to let the page reach devices on your network; allow it.

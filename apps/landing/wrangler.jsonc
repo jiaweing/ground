@@ -1,4 +1,5 @@
-// Ground's landing page: static files in ./public, worker.js for `/` and `/download/*`.
+// Ground's landing page on ground.jiaweing.com: static files in ./public, worker.js first for every
+// request (the 301 from ground.j14.workers.dev, `/` and `/download/*`).
 // Deploys on every push to main through Cloudflare Workers Builds (root directory apps/landing,
 // deploy command `npx wrangler deploy`). By hand: `npx wrangler deploy` in this folder.
 {
@@ -12,7 +13,7 @@
 		"binding": "ASSETS",
 		"html_handling": "auto-trailing-slash",
 		"not_found_handling": "404-page",
-		"run_worker_first": ["/", "/download/*"]
+		"run_worker_first": true
 	},
 	"observability": { "enabled": true }
 }

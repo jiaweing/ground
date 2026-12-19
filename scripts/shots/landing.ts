@@ -5,7 +5,7 @@
  * way an opened folder holds it. Each shot is printed as WebP between marker
  * lines so `pull.sh` can decode it from the job log, at full size and at half
  * width (`-sm`).
- * Usage: bun scripts/shots/landing.ts [--base https://ground-app.j14.workers.dev] [--shots name,name]
+ * Usage: bun scripts/shots/landing.ts [--base https://app.ground.jiaweing.com] [--shots name,name]
  */
 import { type Browser, chromium, type Page } from "@playwright/test";
 import { argv } from "bun";
@@ -19,7 +19,7 @@ function readArg(name: string, fallback: string): string {
 	return index >= 0 ? (argv[index + 1] ?? fallback) : fallback;
 }
 
-const base = readArg("--base", "https://ground-app.j14.workers.dev");
+const base = readArg("--base", "https://app.ground.jiaweing.com");
 const wanted = readArg("--shots", "all");
 
 const RELEASE_NOTES = `---

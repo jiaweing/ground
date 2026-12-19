@@ -1,6 +1,8 @@
 /**
  * Ground's landing page (apps/landing). Static files come from ./public; this
- * worker only runs for `/` and `/download/*`:
+ * worker runs first for every request:
+ * - On the old ground.j14.workers.dev address it sends a 301 to the same path
+ *   on ground.jiaweing.com.
  * - `/download/<file>` sends the visitor to that file of the latest release.
  * - `/` fills in the latest version, its date and file sizes, and puts the
  *   visitor's own platform on the main download button.
@@ -10,7 +12,8 @@
 
 const REPO = "jiaweing/ground";
 const RELEASES = `https://github.com/${REPO}/releases`;
-const WEB_APP = "https://ground-app.j14.workers.dev/";
+const HOME = "https://ground.jiaweing.com";
+const WEB_APP = "https://app.ground.jiaweing.com/";
 const CACHE_SECONDS = 600;
 const LEADING_V = /^v/;
 const TRAILING_SLASH = /\/$/;
@@ -224,6 +227,10 @@ function personalise(response, release, platform) {
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
+		// The old workers.dev address sends every path to the domain (#43).
+		if (url.hostname.endsWith(".workers.dev")) {
+			return Response.redirect(`${HOME}${url.pathname}${url.search}`, 301);
+		}
 		if (url.pathname.startsWith("/download/")) {
 			const name = url.pathname
 				.slice("/download/".length)
