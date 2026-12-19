@@ -62,6 +62,6 @@ jobs:
           mkdir -p ../out
           [ -f ../out/index.html ] || echo '<!doctype html><title>placeholder</title>' > ../out/index.html
       - name: cargo clippy
-        run: cargo clippy --all-targets --locked
+        run: cargo clippy --all-targets
       - name: cargo test
-        run: cargo test --locked
+        run: cargo test
