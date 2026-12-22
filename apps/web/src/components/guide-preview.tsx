@@ -17,7 +17,7 @@ export function GuidePreview() {
 						<p className="m-0 mb-2 font-medium text-[30px] leading-[1.2] tracking-[-0.02em] md:text-[40px]">
 							{GUIDE_TITLE}
 						</p>
-						<div className="text-base leading-[1.6]">
+						<div className="whitespace-pre-wrap text-base leading-[1.6]">
 							<p className="m-0 mb-0.5 py-[3px]">{GUIDE_INTRO}</p>
 							<div className="my-1 rounded-2xl bg-muted p-4">
 								<p className="m-0 mb-0.5 py-[3px]">{GUIDE_NOTE}</p>
