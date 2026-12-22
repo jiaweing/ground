@@ -476,12 +476,16 @@ export function WorkspaceView({
 		}
 	}, [workspace, tree, read]);
 
-	// First start: the Default search model downloads and indexes by itself.
+	// The Default search model downloads and indexes by itself once there is
+	// more to search than the guide.
+	const hasOwnPages = tree.some(({ path }) => path !== GUIDE_PATH);
 	useEffect(() => {
-		afterStart(() => {
-			autoStartModel(workspace).catch(() => undefined);
-		});
-	}, [workspace]);
+		if (hasOwnPages) {
+			afterStart(() => {
+				autoStartModel(workspace).catch(() => undefined);
+			});
+		}
+	}, [workspace, hasOwnPages]);
 
 	const onSaved = useCallback(
 		(path: string, text: string) => {

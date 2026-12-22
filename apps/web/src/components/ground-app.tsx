@@ -24,6 +24,12 @@ import {
 	type WorkspaceEntry,
 } from "@/lib/workspaces";
 
+// Fetched as soon as this file runs, next to the first render and the folder
+// being read, so none waits for the others.
+if (typeof window !== "undefined") {
+	pageView.load().catch(() => undefined);
+}
+
 /** A workspace that opens faster than this shows no opening screen, which would only flash. */
 const SLOW_MS = 150;
 /** How often the number of pages found is shown again. */
@@ -234,8 +240,6 @@ export function GroundApp() {
 
 	useEffect(() => {
 		setFolderSupport(canOpenFolder());
-		// Next to reading the folder, so neither waits for the other.
-		pageView.load().catch(() => undefined);
 		afterStart(() => {
 			startSearchModel().catch(() => undefined);
 			loadParts().catch(() => undefined);

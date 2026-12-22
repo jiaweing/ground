@@ -80,12 +80,11 @@ export const useSearchModel = (): SearchModelState =>
 		() => state
 	);
 
+/** A model in a worker. Both start with the first `load` or `embed`, not before. */
 class EmbedWorker {
-	private readonly worker = new Worker(
-		new URL("./embed-worker.ts", import.meta.url),
-		{ type: "module" }
-	);
+	private loading: Promise<unknown> | null = null;
 	private next = 0;
+	private readonly onFail: ((error: unknown) => void) | undefined;
 	private readonly pending = new Map<
 		number,
 		{
@@ -95,10 +94,18 @@ class EmbedWorker {
 		}
 	>();
 	readonly preset: SearchPreset;
+	private worker: Worker | null = null;
 
-	constructor(preset: SearchPreset) {
+	constructor(preset: SearchPreset, onFail?: (error: unknown) => void) {
 		this.preset = preset;
-		this.worker.onmessage = (event: MessageEvent<WorkerReply>) => {
+		this.onFail = onFail;
+	}
+
+	private start(): Worker {
+		const worker = new Worker(new URL("./embed-worker.ts", import.meta.url), {
+			type: "module",
+		});
+		worker.onmessage = (event: MessageEvent<WorkerReply>) => {
 			const reply = event.data;
 			const waiting = this.pending.get(reply.id);
 			if (!waiting) {
@@ -115,12 +122,13 @@ class EmbedWorker {
 				waiting.resolve(reply.vectors ?? []);
 			}
 		};
-		this.worker.onerror = (event) => {
+		worker.onerror = (event) => {
 			for (const waiting of this.pending.values()) {
 				waiting.reject(new Error(event.message || "The search model stopped"));
 			}
 			this.pending.clear();
 		};
+		return worker;
 	}
 
 	private send(
@@ -133,25 +141,31 @@ class EmbedWorker {
 		const id = this.next;
 		return new Promise((resolve, reject) => {
 			this.pending.set(id, { progress, reject, resolve });
+			this.worker ??= this.start();
 			this.worker.postMessage({ ...request, id } as WorkerRequest);
 		});
 	}
 
 	load(progress?: (loaded: number, total: number) => void): Promise<unknown> {
-		const { dtype, fileName, model, pooling } = this.preset;
-		return this.send(
-			{ dtype, fileName, model, pooling, type: "load" },
-			progress
-		);
+		if (!this.loading) {
+			const { dtype, fileName, model, pooling } = this.preset;
+			this.loading = this.send(
+				{ dtype, fileName, model, pooling, type: "load" },
+				progress
+			);
+			this.loading.catch((error: unknown) => this.onFail?.(error));
+		}
+		return this.loading;
 	}
 
 	async embed(texts: string[]): Promise<Float32Array[]> {
+		await this.load();
 		const vectors = await this.send({ texts, type: "embed" });
 		return vectors.map((vector) => unit(vector, this.preset.dims));
 	}
 
 	stop() {
-		this.worker.terminate();
+		this.worker?.terminate();
 		for (const waiting of this.pending.values()) {
 			waiting.reject(new Error("Stopped"));
 		}
@@ -257,11 +271,10 @@ const spaceOf = (workspace: Workspace): string =>
 // The model search uses, its loaded index, and the jobs that keep it fresh.
 
 let searcher: EmbedWorker | null = null;
-let searcherReady: Promise<unknown> | null = null;
 let loadedIndex: { key: string; pages: Map<string, StoredPage> } | null = null;
 let job: EmbedWorker | null = null;
 let syncing: Promise<void> = Promise.resolve();
-let started: Promise<void> = Promise.resolve();
+let started: Promise<void> | null = null;
 let autoTried = false;
 /** The workspace open now. */
 let latest: Workspace | null = null;
@@ -270,19 +283,14 @@ let queued = false;
 /** Ends the update that runs, when it is for another workspace. */
 let pass: { id: string; stop: AbortController } | null = null;
 
-const activeSearcher = (): {
-	ready: Promise<unknown>;
-	worker: EmbedWorker;
-} | null => {
+const activeSearcher = (): EmbedWorker | null => {
 	const preset = presetById(state.active);
 	if (!preset) {
 		return null;
 	}
 	if (searcher?.preset.id !== preset.id) {
 		searcher?.stop();
-		searcher = new EmbedWorker(preset);
-		searcherReady = searcher.load();
-		searcherReady.catch((error: unknown) =>
+		searcher = new EmbedWorker(preset, (error) =>
 			setState({
 				error: {
 					id: preset.id,
@@ -291,7 +299,7 @@ const activeSearcher = (): {
 			})
 		);
 	}
-	return { ready: searcherReady ?? Promise.resolve(), worker: searcher };
+	return searcher;
 };
 
 const indexFor = async (
@@ -431,23 +439,27 @@ export const startSearchModel = (): Promise<void> => {
 	return started;
 };
 
-/** True when the browser asks to save data, or the connection is very slow. */
+/** True on mobile data, when the browser asks to save data, or on a very slow connection. */
 const savesData = (): boolean => {
 	const { connection } = navigator as Navigator & {
-		connection?: { effectiveType?: string; saveData?: boolean };
+		connection?: { effectiveType?: string; saveData?: boolean; type?: string };
 	};
 	return Boolean(
-		connection?.saveData || connection?.effectiveType?.endsWith("2g")
+		connection?.saveData ||
+			connection?.type === "cellular" ||
+			connection?.effectiveType?.endsWith("2g")
 	);
 };
 
 /**
- * First start: downloads the Default model and indexes the workspace with it,
- * so search by meaning works without a trip to Settings. Runs once per visit,
- * only while no model is in use, and not after the user cancelled a download.
+ * Downloads the Default model and indexes the workspace with it, so search by
+ * meaning works without a trip to Settings. Called once there is a page of the
+ * user's own: a first look at Ground should not cost 217 MB. Runs once per
+ * visit, only while no model is in use, and not after the user cancelled a
+ * download.
  */
 export const autoStartModel = async (workspace: Workspace): Promise<void> => {
-	await started;
+	await (started ?? startSearchModel());
 	if (
 		autoTried ||
 		state.active ||
@@ -538,7 +550,6 @@ export const switchModel = async (
 		const previous = state.active;
 		searcher?.stop();
 		searcher = worker;
-		searcherReady = Promise.resolve();
 		job = null;
 		loadedIndex = { key: `${spaceOf(workspace)}\u0000${id}`, pages };
 		localStorage.setItem(ACTIVE_KEY, id);
@@ -627,12 +638,12 @@ const syncLatest = async (): Promise<void> => {
 	const stop = new AbortController();
 	pass = { id: workspace.id, stop };
 	try {
-		await search.ready;
-		const pages = await indexWorkspace(workspace, search.worker, {
+		// The model itself loads only when a page is new or changed.
+		const pages = await indexWorkspace(workspace, search, {
 			signal: stop.signal,
 		});
 		loadedIndex = {
-			key: `${spaceOf(workspace)}\u0000${search.worker.preset.id}`,
+			key: `${spaceOf(workspace)}\u0000${search.preset.id}`,
 			pages,
 		};
 	} catch {
@@ -671,14 +682,13 @@ export const indexPage = (
 			return;
 		}
 		try {
-			await running.ready;
 			const space = spaceOf(workspace);
-			const model = running.worker.preset.id;
+			const model = running.preset.id;
 			const pages = await indexFor(space, model);
 			if (pages.get(path)?.hash === textHash(text)) {
 				return;
 			}
-			const page = await embedPage(running.worker, path, text);
+			const page = await embedPage(running, path, text);
 			pages.set(path, page);
 			await writePages(space, model, new Map([[path, page]]), []);
 		} catch {
@@ -690,7 +700,9 @@ export const indexPage = (
 
 /** Loads the model in use before the first query, so the first search is quick. */
 export const warmSearch = (): void => {
-	activeSearcher();
+	activeSearcher()
+		?.load()
+		.catch(() => undefined);
 };
 
 /** Pages closest in meaning to `query`, best first. Empty when no model is in use. */
@@ -703,10 +715,9 @@ export const searchByMeaning = async (
 	if (!running) {
 		return [];
 	}
-	await running.ready;
-	const { preset } = running.worker;
+	const { preset } = running;
 	const [vectors, pages] = await Promise.all([
-		running.worker.embed([preset.query(query)]),
+		running.embed([preset.query(query)]),
 		indexFor(spaceOf(workspace), preset.id),
 	]);
 	const [vector] = vectors;

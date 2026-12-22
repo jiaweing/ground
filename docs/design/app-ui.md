@@ -368,7 +368,7 @@ The progress bar: 4 px tall, `rounded-full`, `--foreground` at 10% for the track
 
 Under the picker: "Rebuild index" (secondary; confirm dialog with the `--destructive` button), and "Delete unused downloads (173 MB)" once presets other than the one in use are downloaded.
 
-Default downloads by itself on first start, then indexes the workspace and goes into use, so search by meaning works without a visit here. It starts only while no model is in use, not when the browser asks to save data or the connection is 2G, and never again once the user cancels a download or an index build. The other presets download when picked.
+Default downloads by itself once the workspace has a page besides Getting started, then indexes the workspace and goes into use, so search by meaning works without a visit here and a first look at Ground costs no download. It starts only while no model is in use, not on mobile data, when the browser asks to save data or the connection is 2G, and never again once the user cancels a download or an index build. The other presets download when picked.
 
 - **Voice model.** The model that writes down dictation, in the same picker: Parakeet v3 (the default; 409 MB, 25 European languages), Whisper small (250 MB), Whisper base (80 MB) and Moonshine base (63 MB, English only). Picking one downloads it when missing, with the progress bar and Cancel under the picker (no Cancel while a recording waits for it); the picked model also downloads by itself the first time you dictate, and until then the picker reads "Downloads the first time you dictate." under it. "Delete unused downloads" removes the others. The picker is disabled while a recording is open or waits to be written down.
 
