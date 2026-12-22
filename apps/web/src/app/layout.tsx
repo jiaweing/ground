@@ -32,6 +32,10 @@ export const viewport: Viewport = {
 	width: "device-width",
 };
 
+// The web app moved from its old workers.dev address (#43). In the page itself,
+// before anything else runs, so the site needs no Worker in front of its files.
+const MOVED = `if (location.hostname.endsWith(".workers.dev")) location.replace("https://app.ground.jiaweing.com" + location.pathname + location.search + location.hash)`;
+
 export default function RootLayout({
 	children,
 }: Readonly<{
@@ -39,6 +43,10 @@ export default function RootLayout({
 }>) {
 	return (
 		<html lang="en" suppressHydrationWarning>
+			<head>
+				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant written above */}
+				<script dangerouslySetInnerHTML={{ __html: MOVED }} />
+			</head>
 			<body
 				className={`${geistSans.variable} ${geistMono.variable} antialiased`}
 			>

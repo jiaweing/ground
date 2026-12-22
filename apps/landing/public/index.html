@@ -64,6 +64,12 @@
 		<link href="/styles.css" rel="stylesheet">
 		<script>
 		"use strict";
+		// The old workers.dev address sends every path to the domain (#43).
+		if (location.hostname.endsWith(".workers.dev")) {
+			location.replace(
+				`https://ground.jiaweing.com${location.pathname}${location.search}${location.hash}`
+			);
+		}
 		// The theme before the first paint: the saved choice, else the system's.
 		(() => {
 			let saved = null;
@@ -184,9 +190,9 @@
 					>
 						<span aria-hidden="true" class="dot"></span>
 						<span
-							>Version <span data-version>0.2.9</span>,
-							<time data-date datetime="2026-12-16"
-								>16 December 2026</time
+							>Version <span data-version>0.2.10</span>,
+							<time data-date datetime="2026-12-19T20:41:48Z"
+								>19 December 2026</time
 							></span
 						>
 					</a>
@@ -225,16 +231,78 @@
 						</a>
 					</div>
 					<nav aria-label="Downloads for each platform" class="platforms">
-						<a data-current-platform="windows" href="/download/windows"
+						<a
+							data-current-platform="windows"
+							data-note="17.1 MB"
+							href="/download/windows"
 							>Windows</a
 						>
-						<a data-current-platform="macos" href="/download/macos">macOS</a>
-						<a data-current-platform="linux" href="/download/linux">Linux</a>
-						<a data-current-platform="android" href="/download/android"
+						<a
+							data-current-platform="macos"
+							data-note="37.9 MB"
+							href="/download/macos"
+							>macOS</a
+						>
+						<a
+							data-current-platform="linux"
+							data-note="98.7 MB"
+							href="/download/linux"
+							>Linux</a
+						>
+						<a
+							data-current-platform="android"
+							data-note="58.7 MB"
+							href="/download/android"
 							>Android</a
 						>
 						<a href="#download">All files</a>
 					</nav>
+					<script>
+					"use strict";
+					// Before the first paint: the visitor's own platform on the main
+					// button, and the release date in their time zone. The page itself is
+					// a plain file, the same for everyone.
+					(() => {
+						const agent = navigator.userAgent.toLowerCase();
+						const hint = (
+							navigator.userAgentData?.platform ?? ""
+						).toLowerCase();
+						const names = {
+							android: ["android"],
+							ios: ["iphone", "ipad", "ipod"],
+							linux: ["linux", "x11", "cros"],
+							macos: ["macintosh", "mac os x"],
+							windows: ["windows"],
+						};
+						const platform =
+							Object.keys(names).find((name) => name === hint) ??
+							Object.keys(names).find((name) =>
+								names[name].some((part) => agent.includes(part))
+							) ??
+							"windows";
+						const find = (selector) => document.querySelector(selector);
+						const button = find("[data-primary]");
+						const note = find("[data-primary-note]");
+						button.dataset.platform = platform;
+						if (platform === "ios") {
+							// The main button opens the web app, so the second one goes.
+							button.href = "https://app.ground.jiaweing.com/";
+							find("[data-primary-label]").textContent = "Open the web app";
+							note.textContent = "on iPhone and iPad";
+							find("[data-secondary]").remove();
+						} else {
+							const link = find(`[data-current-platform="${platform}"]`);
+							link.setAttribute("aria-current", "true");
+							button.href = link.getAttribute("href");
+							note.textContent = `for ${link.textContent.trim()}, ${link.dataset.note}`;
+						}
+						const date = find("[data-date]");
+						date.textContent = new Date(date.dateTime).toLocaleDateString(
+							"en-GB",
+							{ day: "numeric", month: "long", year: "numeric" }
+						);
+					})();
+					</script>
 				</div>
 
 				<div class="stage">
@@ -843,9 +911,10 @@
 					<p class="eyebrow">Download</p>
 					<h2 id="download-title">Get Ground for every device</h2>
 					<p class="section-lead">
-						Version <span data-version>0.2.9</span>, released
-						<time data-date datetime="2026-12-16">16 December 2026</time>. Every
-						file comes from the latest release on GitHub.
+						Version <span data-version>0.2.10</span>, released
+						<time data-date datetime="2026-12-19T20:41:48Z"
+							>19 December 2026</time
+						>. Every file comes from the latest release on GitHub.
 					</p>
 				</div>
 				<div class="download-grid">

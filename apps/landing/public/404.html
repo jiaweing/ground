@@ -31,6 +31,12 @@
 		<link href="/styles.css" rel="stylesheet">
 		<script>
 		"use strict";
+		// The old workers.dev address sends every path to the domain (#43).
+		if (location.hostname.endsWith(".workers.dev")) {
+			location.replace(
+				`https://ground.jiaweing.com${location.pathname}${location.search}${location.hash}`
+			);
+		}
 		(() => {
 			let saved = null;
 			try {

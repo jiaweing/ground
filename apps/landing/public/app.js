@@ -186,3 +186,54 @@ for (const button of document.querySelectorAll("[data-copy]")) {
 		}, 2000);
 	});
 }
+
+// The page is a plain file and carries the release it was last deployed with.
+// Show the latest one when it differs, and every date in the visitor's zone.
+function showDates(iso) {
+	for (const element of document.querySelectorAll("[data-date]")) {
+		if (iso) {
+			element.dateTime = iso;
+		}
+		element.textContent = new Date(element.dateTime).toLocaleDateString(
+			"en-GB",
+			{ day: "numeric", month: "long", year: "numeric" }
+		);
+	}
+}
+
+function showSizes(sizes) {
+	for (const element of document.querySelectorAll("[data-size]")) {
+		element.textContent = sizes[element.dataset.size] ?? element.textContent;
+	}
+	const current = document.querySelector(
+		'[data-current-platform][aria-current="true"]'
+	);
+	const size = sizes[current?.dataset.currentPlatform];
+	if (size) {
+		document.querySelector("[data-primary-note]").textContent = `for ${current.textContent.trim()}, ${size}`;
+	}
+}
+
+async function showLatestRelease() {
+	try {
+		const response = await fetch("/release.json");
+		if (!response.ok) {
+			return;
+		}
+		const release = await response.json();
+		const versions = [...document.querySelectorAll("[data-version]")];
+		if (versions.every((item) => item.textContent === release.version)) {
+			return;
+		}
+		for (const element of versions) {
+			element.textContent = release.version;
+		}
+		showDates(release.date);
+		showSizes(release.sizes);
+	} catch {
+		// Offline or out of requests: the page keeps the release it came with.
+	}
+}
+
+showDates();
+showLatestRelease();
