@@ -1501,10 +1501,9 @@ const SAVE_LABEL: Record<SaveState, string> = {
 	saving: "Saving",
 };
 
-const SAVE_TIME = new Intl.DateTimeFormat(undefined, {
-	hour: "numeric",
-	minute: "2-digit",
-});
+/** Reads the device's time zone each time, so it follows a trip. */
+const saveTime = (at: Date): string =>
+	at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** A page scrolls where it stands; a file scrolls inside its own view. */
 const scrollClass = (file: TreeNode | null): string =>
@@ -1672,7 +1671,7 @@ function SaveDot({
 }) {
 	const label =
 		state === "saved" && savedAt
-			? `${SAVE_LABEL.saved} at ${SAVE_TIME.format(savedAt)}`
+			? `${SAVE_LABEL.saved} at ${saveTime(savedAt)}`
 			: SAVE_LABEL[state];
 	return (
 		<span
@@ -1699,7 +1698,7 @@ function SaveLine({
 }) {
 	const label =
 		state === "saved" && savedAt
-			? `${SAVE_SHORT.saved} at ${SAVE_TIME.format(savedAt)}`
+			? `${SAVE_SHORT.saved} at ${saveTime(savedAt)}`
 			: SAVE_SHORT[state];
 	return (
 		<div

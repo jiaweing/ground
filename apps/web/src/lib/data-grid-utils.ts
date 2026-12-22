@@ -44,6 +44,7 @@ import type {
 
 const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/;
+const ISO_DAY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const UNSAFE_PROTOCOL_REGEX = /^(javascript|data|vbscript|file):/i;
 
 const TRUTHY_BOOLEANS = new Set(["true", "1", "yes", "checked"]);
@@ -246,8 +247,8 @@ export function parsePastedCellValue(
 			if (!text) {
 				return { value: null };
 			}
-			const date = new Date(text);
-			return Number.isNaN(date.getTime()) ? null : { value: date };
+			const date = parsePastedDate(text);
+			return date ? { value: date } : null;
 		}
 		case "select": {
 			if (!text) {
@@ -858,10 +859,21 @@ function parseMultiSelectValues(text: string): string[] {
 	return text ? text.split(",").map((item) => item.trim()) : [];
 }
 
+/**
+ * A pasted date. A day without a time is that day wherever the reader is:
+ * `new Date("2026-12-20")` is midnight UTC, the day before west of it.
+ */
+function parsePastedDate(text: string): Date | null {
+	const parsed = ISO_DAY_REGEX.test(text)
+		? parseLocalDate(text)
+		: new Date(text);
+	return parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+}
+
 function parseTextValue(text: string): unknown {
 	if (ISO_DATE_REGEX.test(text)) {
-		const date = new Date(text);
-		if (!Number.isNaN(date.getTime())) {
+		const date = parsePastedDate(text);
+		if (date) {
 			return date.toLocaleDateString();
 		}
 	}
