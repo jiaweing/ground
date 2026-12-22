@@ -24,7 +24,7 @@ const PAGES = [
   {
     name: "Site",
     url: `${SITE}/`,
-    taps: ["[data-menu-open]", "Escape", ".icon-button.theme-toggle"],
+    taps: ["[data-menu-open]", "#menu [data-theme-toggle]", "Escape"],
   },
   { name: "Web app", url: "https://app.ground.jiaweing.com/", taps: ["button"] },
   { name: "Docs", url: "https://docs-ground.amajor.ai/docs", taps: [] },
@@ -56,7 +56,7 @@ const launch = () =>
   });
 
 /** One cold load in a fresh browser: the numbers the table needs. */
-async function load(page, run, slug) {
+async function load(page, run, slug, throttlingMethod = "simulate") {
   const browser = await launch();
   try {
     const result = await lighthouse(
@@ -66,11 +66,12 @@ async function load(page, run, slug) {
         logLevel: "error",
         output: "json",
         onlyCategories: ["performance"],
+        throttlingMethod,
       },
       undefined
     );
     const { lhr } = result;
-    writeFileSync(`${OUT}/${slug}-${run}.json`, JSON.stringify(lhr));
+    writeFileSync(`${OUT}/${slug}-${run}-${throttlingMethod}.json`, JSON.stringify(lhr));
     if (lhr.runtimeError) {
       throw new Error(lhr.runtimeError.message);
     }
@@ -206,12 +207,14 @@ mkdirSync(OUT, { recursive: true });
 
 print(`## Site speed, ${new Date().toISOString().slice(0, 16)}Z`);
 print();
-print(`Lighthouse mobile, middle of ${RUNS} cold loads.`);
+print(
+  `Lighthouse mobile, middle of ${RUNS} cold loads. "Slowed for real" is one more load with the network and the processor held back, instead of worked out from a fast load.`
+);
 print();
 print(
-  "| Page | Score | FCP | LCP (range) | CLS | TBT | Slowest tap (INP) | JS | CSS | Fonts | Images | Total |"
+  "| Page | Score | FCP | LCP (range) | LCP, slowed for real | CLS | TBT | Slowest tap (INP) | JS | CSS | Fonts | Images | Total |"
 );
-print("|---|---|---|---|---|---|---|---|---|---|---|---|");
+print("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 for (const page of PAGES) {
   const runs = [];
   const slug = page.name.toLowerCase().replaceAll(" ", "-");
@@ -223,11 +226,17 @@ for (const page of PAGES) {
     }
   }
   if (!runs.length) {
-    print(`| ${page.name} | not measured |||||||||||`);
+    print(`| ${page.name} | not measured ||||||||||||`);
     continue;
   }
   runs.sort((a, b) => a.lcp - b.lcp);
   const middle = runs[Math.floor((runs.length - 1) / 2)];
+  let slowed;
+  try {
+    slowed = await load(page, 1, slug, "devtools");
+  } catch (error) {
+    console.log(`${page.name}, slowed for real: ${error.message}`);
+  }
   let pressed = {};
   if (page.taps.length) {
     try {
@@ -248,6 +257,7 @@ for (const page of PAGES) {
       middle.score,
       seconds(middle.fcp),
       `${seconds(middle.lcp)} (${seconds(runs[0].lcp)} to ${seconds(runs.at(-1).lcp)})`,
+      seconds(slowed?.lcp),
       middle.cls.toFixed(3),
       `${Math.round(middle.tbt ?? 0)} ms`,
       pressed.inp === undefined ? "-" : `${Math.round(pressed.inp)} ms`,

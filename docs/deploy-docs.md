@@ -20,6 +20,8 @@ bun run deploy
 
 That builds and uploads the files. The forwarding Worker does not change.
 
+Without building on your own machine: run the **Build sites** workflow on GitHub, download its `docs` artifact into `apps/fumadocs/out`, and run `bun x wrangler@4 deploy`. The same workflow builds the web app (`web` artifact, `apps/web/out`).
+
 ## Change the forwarding Worker
 
 Only when `edge/forward.js` changes. Upload it as the Worker `ground-docs-forward` in the A Major account (module `forward.js`), through the Cloudflare API or dashboard. Its custom domain is `docs-ground.amajor.ai`.

@@ -33,7 +33,20 @@ function setTheme(theme) {
 
 paintTheme(currentTheme());
 
+// A picture for the other theme, or for a wider screen, loads only when it
+// shows (loading="lazy"). Reaching for the switch loads the other theme's hero
+// pictures early, so they are there when the theme changes.
+function loadOtherTheme() {
+	const other = currentTheme() === "dark" ? "light" : "dark";
+	for (const image of document.querySelectorAll(`.hero img.only-${other}`)) {
+		image.loading = "eager";
+	}
+}
+
 for (const button of document.querySelectorAll("[data-theme-toggle]")) {
+	for (const name of ["pointerenter", "pointerdown", "focus"]) {
+		button.addEventListener(name, loadOtherTheme, { once: true });
+	}
 	button.addEventListener("click", () => {
 		setTheme(currentTheme() === "dark" ? "light" : "dark");
 	});

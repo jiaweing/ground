@@ -1,0 +1,42 @@
+# Builds the web app and the docs site for a deploy by hand: download the
+# artifact into the app's out folder and run `bun x wrangler@4 deploy` there.
+name: Build sites
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-sites
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: web
+            folder: apps/web
+          - name: docs
+            folder: apps/fumadocs
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run build
+        working-directory: ${{ matrix.folder }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.folder }}/out
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

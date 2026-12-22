@@ -1,9 +1,9 @@
-import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata, Viewport } from "next";
 
 import "./global.css";
 import { Geist } from "next/font/google";
 
+import { DocsProvider } from "@/components/docs-provider";
 import { appDescription, appName, siteUrl } from "@/lib/shared";
 
 const geist = Geist({
@@ -51,10 +51,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
 				)}
 			</head>
 			<body className="flex min-h-screen flex-col">
-				{/* The site is static files, so search loads a prebuilt index. */}
-				<RootProvider search={{ options: { type: "static" } }}>
-					{children}
-				</RootProvider>
+				<DocsProvider>{children}</DocsProvider>
 			</body>
 		</html>
 	);
