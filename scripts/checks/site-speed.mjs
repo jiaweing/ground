@@ -28,7 +28,7 @@ const PAGES = [
   },
   { name: "Web app", url: "https://app.ground.jiaweing.com/", taps: ["button"] },
   { name: "Docs", url: "https://docs-ground.amajor.ai/docs", taps: [] },
-];
+].filter(({ name }) => !process.env.PAGE || name === process.env.PAGE);
 
 // Read-only routes. The downloads answer with a redirect that is not followed.
 const ROUTES = [
@@ -37,7 +37,7 @@ const ROUTES = [
   `${SITE}/download/windows`,
   "https://app.ground.jiaweing.com/",
   "https://docs-ground.amajor.ai/docs",
-];
+].filter(() => !process.env.PAGE || process.env.PAGE === "Site");
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const kb = (bytes) => `${Math.round((bytes ?? 0) / 1024)} KB`;
@@ -261,12 +261,12 @@ for (const page of PAGES) {
 }
 
 print();
-print(
+if (ROUTES.length) print(
   `Server answer (time to first byte), ${ROUTE_RUNS} calls each from a GitHub runner, first call apart.`
 );
 print();
-print("| Route | Status | First | Middle of the rest |");
-print("|---|---|---|---|");
+if (ROUTES.length) print("| Route | Status | First | Middle of the rest |");
+if (ROUTES.length) print("|---|---|---|---|");
 for (const url of ROUTES) {
   const times = [];
   let status = "-";

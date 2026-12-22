@@ -210,7 +210,8 @@ function showSizes(sizes) {
 	);
 	const size = sizes[current?.dataset.currentPlatform];
 	if (size) {
-		document.querySelector("[data-primary-note]").textContent = `for ${current.textContent.trim()}, ${size}`;
+		document.querySelector("[data-primary-note]").textContent =
+			`for ${current.textContent.trim()}, ${size}`;
 	}
 }
 

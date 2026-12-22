@@ -19,8 +19,12 @@ concurrency:
 
 jobs:
   measure:
-    name: Measure the live site
+    name: ${{ matrix.page }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        page: [Site, Web app, Docs]
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -39,6 +43,7 @@ jobs:
       - name: Measure
         working-directory: ${{ runner.temp }}/speed
         env:
+          PAGE: ${{ matrix.page }}
           RUNS: ${{ inputs.runs }}
         run: node site-speed.mjs
 
@@ -46,6 +51,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: site-speed
+          name: site-speed ${{ matrix.page }}
           path: ${{ runner.temp }}/speed/reports
           retention-days: 30
