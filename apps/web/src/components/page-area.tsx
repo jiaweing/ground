@@ -23,9 +23,10 @@ export function PageArea(props: ComponentProps<typeof PageView>) {
 			</div>
 		);
 	}
-	// Only seen when it takes a while, so a quick start does not flash it.
+	// Only seen when it takes a while, so a quick start does not flash it. Below
+	// the guide's first lines on a first visit.
 	return (
-		<div className="fade-in flex flex-1 animate-in items-center justify-center fill-mode-both pb-16 delay-300">
+		<div className="fade-in flex flex-1 animate-in items-center justify-center fill-mode-both pb-16 delay-300 [[data-first-visit]_&]:items-end">
 			<LoaderCircleIcon
 				aria-label="Opening"
 				className="size-5 animate-spin text-muted-foreground"

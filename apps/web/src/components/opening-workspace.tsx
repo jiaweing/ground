@@ -69,7 +69,8 @@ export function OpeningWorkspace({
 				<div className="h-11 shrink-0" data-tauri-drag-region />
 				<main
 					aria-busy="true"
-					className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-5 pb-11"
+					// On a first visit the guide's first lines are already here.
+					className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-5 pb-11 [[data-first-visit]_&]:invisible"
 				>
 					<LoaderCircleIcon
 						aria-hidden="true"

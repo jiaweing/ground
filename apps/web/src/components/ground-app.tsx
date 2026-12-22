@@ -6,7 +6,7 @@ import { loadParts, pageView } from "@/components/app-parts";
 import { OpeningWorkspace } from "@/components/opening-workspace";
 import { WorkspaceView } from "@/components/workspace-view";
 import { entryInUrl, pageInUrl, workspaceInUrl } from "@/lib/address";
-import { afterStart } from "@/lib/after-start";
+import { afterStart, pageShown } from "@/lib/after-start";
 import { useUpdateWatch } from "@/lib/app-update";
 import type { ScanOptions } from "@/lib/desktop-folder";
 import { openPages, type Pages } from "@/lib/open-pages";
@@ -248,6 +248,12 @@ export function GroundApp() {
 			setProblem("This browser does not let Ground keep files.")
 		);
 	}, [start]);
+
+	useEffect(() => {
+		if (problem) {
+			pageShown();
+		}
+	}, [problem]);
 
 	// Back and Forward to a page in another workspace open that workspace.
 	useEffect(() => {

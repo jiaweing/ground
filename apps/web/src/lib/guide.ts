@@ -1,7 +1,8 @@
+import { GUIDE_INTRO, GUIDE_NOTE, GUIDE_TITLE } from "@/lib/first-visit";
 import { type Workspace, writeText } from "@/lib/workspace";
 
 /** The page a new workspace opens on. */
-export const GUIDE_PATH = "Getting started.md";
+export const GUIDE_PATH = `${GUIDE_TITLE}.md`;
 
 const DOCS = "https://docs-ground.amajor.ai/docs";
 
@@ -58,10 +59,10 @@ export const guideText = (device: GuideDevice, place: string): string => {
 				"",
 			];
 	return [
-		"Ground keeps your notes as Markdown files on your device. There is no account and nothing is uploaded, so Obsidian or any text editor can open the same files.",
+		GUIDE_INTRO,
 		"",
 		"> [!note]",
-		"> This is an ordinary page. Edit it, tick the boxes, or move it to trash when you are done.",
+		`> ${GUIDE_NOTE}`,
 		"",
 		"## Try it",
 		"",
