@@ -228,9 +228,40 @@ function showSizes(sizes) {
 	}
 }
 
+// The file names of a release, as in NAMES in worker.js.
+const FILE_NAMES = {
+	android: (v) => `Ground_${v}_android.apk`,
+	"cli-linux-arm64": () => "ground-linux-arm64",
+	"cli-linux-x64": () => "ground-linux-x64",
+	"cli-macos-arm64": () => "ground-macos-arm64",
+	"cli-macos-x64": () => "ground-macos-x64",
+	"cli-windows": () => "ground-windows-x64.exe",
+	linux: (v) => `Ground_${v}_amd64.AppImage`,
+	"linux-deb": (v) => `Ground_${v}_amd64.deb`,
+	"linux-rpm": (v) => `Ground-${v}-1.x86_64.rpm`,
+	macos: (v) => `Ground_${v}_universal.dmg`,
+	windows: (v) => `Ground_${v}_x64-setup.exe`,
+	"windows-msi": (v) => `Ground_${v}_x64_en-US.msi`,
+};
+
+// `/download/*` stops when the account is out of free worker requests for the
+// day. The links then go straight to the files of the release on this page.
+function linkFilesDirectly() {
+	const version = document.querySelector("[data-version]").textContent.trim();
+	for (const link of document.querySelectorAll('a[href^="/download/"]')) {
+		const name = FILE_NAMES[link.getAttribute("href").split("/").at(-1)];
+		if (name) {
+			link.href = `https://github.com/jiaweing/ground/releases/download/v${version}/${name(version)}`;
+		}
+	}
+}
+
 async function showLatestRelease() {
 	try {
 		const response = await fetch("/release.json");
+		if (response.status === 429) {
+			linkFilesDirectly();
+		}
 		if (!response.ok) {
 			return;
 		}

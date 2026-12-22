@@ -46,7 +46,7 @@ const FILES = {
 	"windows-msi": { label: "Windows (.msi)", match: /_x64_en-US\.msi$/ },
 };
 
-/** The file names of a release, for when only the version is known. */
+/** The file names of a release, for when only the version is known. Also in public/app.js. */
 const NAMES = {
 	android: (v) => `Ground_${v}_android.apk`,
 	"cli-linux-arm64": () => "ground-linux-arm64",
