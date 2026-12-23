@@ -9,7 +9,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 const PAGE = "apps/landing/public/index.html";
-const tag = process.argv[2];
+const [, , tag] = process.argv;
 const token = process.env.GH_TOKEN;
 
 // Signed in, GitHub's API does not run out of requests on a shared runner.
