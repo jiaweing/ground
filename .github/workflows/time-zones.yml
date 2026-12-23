@@ -1,0 +1,40 @@
+# Checks on the live web app that "Saved at" follows the reader's time zone,
+# also when it changes while the app is open. Run it by hand after a change to
+# how the app shows times.
+name: Time zones
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/checks
+
+      - name: Install the browser driver
+        run: |
+          mkdir -p "$RUNNER_TEMP/zones"
+          cp scripts/checks/time-zones.mjs "$RUNNER_TEMP/zones/"
+          cd "$RUNNER_TEMP/zones"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund puppeteer-core@24.16.0
+
+      - name: Check
+        working-directory: ${{ runner.temp }}/zones
+        run: node time-zones.mjs
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-zones
+          path: ${{ runner.temp }}/zones/pictures
+          retention-days: 30
