@@ -190,12 +190,23 @@
 					>
 						<span aria-hidden="true" class="dot"></span>
 						<span
-							>Version <span data-version>0.2.10</span>,
-							<time data-date datetime="2026-12-19T20:41:48Z"
-								>19 December 2026</time
+							>Version <span data-version>0.2.11</span>,
+							<time data-date datetime="2026-12-23T05:46:45Z"
+								>23 December 2026 UTC</time
 							></span
 						>
 					</a>
+					<script>
+					"use strict";
+					// Before the first paint: a date in the visitor's own time zone.
+					globalThis.showDay = (time) => {
+						time.textContent = new Date(time.dateTime).toLocaleDateString(
+							"en-GB",
+							{ day: "numeric", month: "long", year: "numeric" }
+						);
+					};
+					globalThis.showDay(document.querySelector("[data-date]"));
+					</script>
 					<h1 id="hero-title">Your notes, on your own ground</h1>
 					<p class="lead">
 						Ground is a free, open-source Notion alternative. Every page is a
@@ -251,7 +262,7 @@
 						>
 						<a
 							data-current-platform="android"
-							data-note="58.7 MB"
+							data-note="58.8 MB"
 							href="/download/android"
 							>Android</a
 						>
@@ -260,8 +271,7 @@
 					<script>
 					"use strict";
 					// Before the first paint: the visitor's own platform on the main
-					// button, and the release date in their time zone. The page itself is
-					// a plain file, the same for everyone.
+					// button. The page itself is a plain file, the same for everyone.
 					(() => {
 						const agent = navigator.userAgent.toLowerCase();
 						const hint = (
@@ -296,11 +306,6 @@
 							button.href = link.getAttribute("href");
 							note.textContent = `for ${link.textContent.trim()}, ${link.dataset.note}`;
 						}
-						const date = find("[data-date]");
-						date.textContent = new Date(date.dateTime).toLocaleDateString(
-							"en-GB",
-							{ day: "numeric", month: "long", year: "numeric" }
-						);
 					})();
 					</script>
 				</div>
@@ -915,11 +920,15 @@
 					<p class="eyebrow">Download</p>
 					<h2 id="download-title">Get Ground for every device</h2>
 					<p class="section-lead">
-						Version <span data-version>0.2.10</span>, released
-						<time data-date datetime="2026-12-19T20:41:48Z"
-							>19 December 2026</time
+						Version <span data-version>0.2.11</span>, released
+						<time data-date datetime="2026-12-23T05:46:45Z"
+							>23 December 2026 UTC</time
 						>. Every file comes from the latest release on GitHub.
 					</p>
+					<script>
+					"use strict";
+					globalThis.showDay(document.querySelector("#download [data-date]"));
+					</script>
 				</div>
 				<div class="download-grid">
 					<div class="download-card">
@@ -958,7 +967,7 @@
 						<h3>Android</h3>
 						<p>Install the .apk from your phone.</p>
 						<a class="button solid" href="/download/android"
-							>.apk <span class="size" data-size="android">58.7 MB</span></a
+							>.apk <span class="size" data-size="android">58.8 MB</span></a
 						>
 					</div>
 					<div class="download-card">

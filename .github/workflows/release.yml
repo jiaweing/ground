@@ -462,3 +462,25 @@ jobs:
         run: |
           bash .github/scripts/release-notes.sh "$GITHUB_REPOSITORY" "$TAG" > notes.md
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md --draft=false --latest
+
+  # Cloudflare deploys the landing page on every push to main.
+  landing-page:
+    needs: [check, publish]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+      - name: Show the release on the landing page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node .github/scripts/landing-release.mjs "$TAG"
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Site: the landing page shows Ground ${TAG#v}"
+          git pull --rebase origin main
+          git push origin HEAD:main
