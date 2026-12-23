@@ -36,8 +36,7 @@ const browser = await puppeteer.launch({
 
 /** Types a line, waits for the save and returns the time the app shows. */
 const save = async (page, screen) => {
-	await page.focus('[aria-label="Page title"]');
-	await page.keyboard.press("End");
+	await page.focus('[aria-label="Page content"]');
 	await page.keyboard.type("a");
 	await new Promise((done) => setTimeout(done, 4000));
 	if (screen === "phone") {
@@ -61,7 +60,7 @@ const travel = async (zones, screen) => {
 		await page.emulateTimezone(zone);
 		if (step === 0) {
 			await page.goto(APP, { timeout: 45_000, waitUntil: "load" });
-			await page.waitForSelector('[aria-label="Page title"]');
+			await page.waitForSelector('[aria-label="Page content"][contenteditable="true"]');
 		}
 		const from = Date.now();
 		const shown = await save(page, screen);
