@@ -413,7 +413,7 @@ export function TreeRow({
 					/>
 				</button>
 				<button
-					className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
+					className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-xl text-left outline-none"
 					data-row-main
 					onClick={onClick}
 					type="button"
@@ -454,7 +454,7 @@ export function ListRow({
 				)}
 			>
 				<button
-					className="flex h-full min-w-0 flex-1 items-center gap-2 text-left outline-none"
+					className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-xl text-left outline-none"
 					data-row-main
 					onClick={onClick}
 					type="button"
@@ -493,7 +493,7 @@ export function GridTile({
 				className={cn(tone, "h-24 pointer-coarse:h-28 text-xs")}
 			>
 				<button
-					className="flex size-full flex-col items-center gap-1.5 px-2 pointer-coarse:pt-9 pt-6 text-center outline-none"
+					className="flex size-full flex-col items-center gap-1.5 rounded-xl px-2 pointer-coarse:pt-9 pt-6 text-center outline-none"
 					data-row-main
 					onClick={onClick}
 					title={node.title}
@@ -576,7 +576,7 @@ export function LevelRow({
 			>
 				<button
 					aria-label={`Back to ${upTo ?? "all pages"}`}
-					className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-left font-medium text-foreground outline-none"
+					className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-xl pl-2 text-left font-medium text-foreground outline-none"
 					data-level-up
 					onClick={onUp}
 					type="button"
