@@ -27,8 +27,7 @@ const BUTTON =
 const MARGIN: Size = { height: 152, width: 32 };
 /** With a caption, which stands above the bar. */
 const CAPTION_MARGIN: Size = { height: 216, width: 32 };
-const marginOf = (caption: string): Size =>
-	caption ? CAPTION_MARGIN : MARGIN;
+const marginOf = (caption: string): Size => caption ? CAPTION_MARGIN : MARGIN;
 
 /** Dragged down this far, in px, a picture closes on release. */
 const CLOSE_DISTANCE = 100;
@@ -93,8 +92,7 @@ export function Lightbox({
 		};
 	}, []);
 
-	const scale =
-		zoom ?? (image ? fitOf(image, room, marginOf(caption)) : 1);
+	const scale = zoom ?? (image ? fitOf(image, room, marginOf(caption)) : 1);
 
 	const go = (direction: -1 | 1) => {
 		const next = index + direction;
