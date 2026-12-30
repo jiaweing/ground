@@ -47,9 +47,9 @@ export const originalPlace = (
 ): string | null => {
 	if (map.sections) {
 		const section = map.sections.findLast(
-			({ offset }) =>
-				offset.line < line - 1 ||
-				(offset.line === line - 1 && offset.column <= column)
+			({ offset: start }) =>
+				start.line < line - 1 ||
+				(start.line === line - 1 && start.column <= column)
 		);
 		if (!section) {
 			return null;

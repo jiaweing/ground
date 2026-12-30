@@ -18,7 +18,8 @@ const QUOTED = [
 /** A quote that never closes: a message cut in the middle of page text. */
 const OPEN_QUOTE = /(?:["`\u201c]|(?<!\w)').*$/gm;
 /** Our own scripts keep their address: a stack needs it. */
-const ADDRESS = /\b(?!https?:\/\/[^\s/]+\/_next\/)[a-z][a-z\d+.-]*:\/\/[^\s)]+/gi;
+const ADDRESS =
+	/\b(?!https?:\/\/[^\s/]+\/_next\/)[a-z][a-z\d+.-]*:\/\/[^\s)]+/gi;
 const EMAIL = /[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/gi;
 /** Folders can have spaces in their names, so a path runs to the end of its line. */
 const WINDOWS_PATH = /(?:\b[a-z]:[\\/]|\\\\)[^\n]*/gi;

@@ -57,11 +57,7 @@ export function ReportDialog({
 					{isComputerApp() ? (
 						<CopyButton label="Copy app log" read={readLog} />
 					) : null}
-					<Button
-						className="tap-h"
-						onClick={() => openIssue(report)}
-						size="sm"
-					>
+					<Button className="tap-h" onClick={() => openIssue(report)} size="sm">
 						Open on GitHub
 					</Button>
 				</div>
