@@ -38,6 +38,10 @@ import { useViewPlace } from "@/lib/view-place";
 
 setWorkerUrl("/map/maplibre-gl-worker.js");
 
+/** The map's box. MapLibre has light credits only, so dark mode colours them here. */
+const MAP_BOX =
+	"relative isolate h-[min(70vh,640px)] min-h-96 overflow-hidden rounded-2xl bg-muted dark:[&_.maplibregl-ctrl-attrib]:bg-popover! dark:[&_.maplibregl-ctrl-attrib]:text-popover-foreground! dark:[&_.maplibregl-ctrl-attrib_a]:text-muted-foreground! dark:[&_.maplibregl-ctrl-attrib-button]:invert";
+
 const STYLE = {
 	dark: "https://tiles.openfreemap.org/styles/dark",
 	light: "https://tiles.openfreemap.org/styles/positron",
@@ -529,7 +533,7 @@ export function DatabaseMap({
 					</ul>
 				</div>
 			) : (
-				<div className="relative isolate h-[min(70vh,640px)] min-h-96 overflow-hidden rounded-2xl bg-muted">
+				<div className={MAP_BOX}>
 					<MapCanvas
 						camera={camera}
 						items={items}
