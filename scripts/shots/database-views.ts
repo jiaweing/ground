@@ -142,6 +142,54 @@ const TRIP_SCHEMA = {
 	],
 };
 
+/** What Photon answered on 30 Dec 2026, the fields the app reads. */
+const FOUND: Record<string, [name: string, at: number[], rest: object][]> = {
+	"Nyhavn Copenhagen": [
+		["Nyhavn", [12.590_885_5, 55.679_736], { city: "Copenhagen" }],
+		[
+			"The Memorial Anchor",
+			[12.587_528_5, 55.680_634_4],
+			{ city: "Copenhagen", street: "Nyhavn" },
+		],
+	],
+	Zakopane: [
+		[
+			"Zakopane",
+			[19.950_475_3, 49.296_911_4],
+			{ country: "Poland", state: "Lesser Poland Voivodeship" },
+		],
+		[
+			"Zakopane",
+			[19.963_039_6, 49.300_767_8],
+			{ city: "Zakopane", country: "Poland", street: "Smrekowa" },
+		],
+	],
+};
+
+/**
+ * The place search answers from the list above: it is a free service that
+ * turns build machines away.
+ */
+const answerSearch = (page: Page): Promise<unknown> =>
+	page.route("https://photon.komoot.io/api/**", (route) => {
+		const words = new URL(route.request().url()).searchParams.get("q") ?? "";
+		const features = (FOUND[words] ?? []).map(([name, coordinates, rest]) => ({
+			geometry: { coordinates, type: "Point" },
+			properties: { name, ...rest },
+			type: "Feature",
+		}));
+		return route.fulfill({
+			headers: { "access-control-allow-origin": "*" },
+			json: { features, type: "FeatureCollection" },
+		});
+	});
+
+const WRITTEN_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A value as the app writes it: a day has no quotes. */
+const written = (value = ""): string =>
+	WRITTEN_DAY.test(value) ? value : JSON.stringify(value);
+
 const tripPath = (title: string): string => `${TRIPS}/${title}.md`;
 
 const tripNote = (trip: Trip): WorkspaceFile => {
@@ -155,7 +203,7 @@ const tripNote = (trip: Trip): WorkspaceFile => {
 	};
 	const yaml = Object.entries(values)
 		.filter(([, value]) => value !== undefined)
-		.map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
+		.map(([key, value]) => `${key}: ${written(value)}`)
 		.join("\n");
 	return [tripPath(trip.title), `---\n${yaml}\n---\n${trip.text ?? ""}\n`];
 };
@@ -348,11 +396,14 @@ export const DATABASE_VIEW_SCENES: Scene[] = [
 		name: "db-timeline",
 	},
 	{
-		// The map opens where it was left.
-		act: async (page) => {
+		// The map opens where it was left. Closer in, a wide map has no marker in
+		// sight, so it goes the other way there.
+		act: async (page, { variant: { mobile } }) => {
 			await openTrips(page, "map");
 			await mapDrawn(page);
-			await dbArea(page).getByRole("button", { name: "Zoom in" }).click();
+			await dbArea(page)
+				.getByRole("button", { name: mobile ? "Zoom in" : "Zoom out" })
+				.click();
 			await page.waitForTimeout(1500);
 			const before = JSON.stringify(await markersOn(page));
 			await page.reload();
@@ -384,6 +435,7 @@ export const DATABASE_VIEW_SCENES: Scene[] = [
 	{
 		// A row without a place gets one from the search and keeps it.
 		act: async (page) => {
+			await answerSearch(page);
 			await openTrips(page, "map");
 			await mapDrawn(page);
 			const without = dbArea(page).getByRole("button", {
