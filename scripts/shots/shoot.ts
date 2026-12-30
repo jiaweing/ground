@@ -76,7 +76,10 @@ if (selected.length === 0) {
 	);
 }
 
-const browser = await chromium.launch();
+// The map view draws with WebGL, which a runner has no graphics card for.
+const browser = await chromium.launch({
+	args: ["--enable-unsafe-swiftshader"],
+});
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 let seedState: StorageState | undefined;
 let seed: SeedResult | undefined;

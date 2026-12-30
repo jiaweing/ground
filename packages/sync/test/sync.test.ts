@@ -25,14 +25,17 @@ const schema: DatabaseSchema = {
 
 const tableView: View = {
 	dateProperty: null,
+	endDateProperty: null,
 	filter: null,
 	groupBy: null,
 	id: "table",
 	name: "Table",
+	placeProperty: null,
 	properties: ["title", "status"],
 	sorts: [],
 	type: "table",
 	widths: {},
+	zoom: "month",
 };
 
 describe("two devices", () => {

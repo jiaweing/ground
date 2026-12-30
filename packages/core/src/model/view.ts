@@ -1,9 +1,22 @@
 import { z } from "zod";
 import { propertyValueSchema } from "./database";
 
-export const VIEW_TYPES = ["table", "board", "list", "calendar"] as const;
+export const VIEW_TYPES = [
+	"table",
+	"board",
+	"list",
+	"gallery",
+	"calendar",
+	"timeline",
+	"map",
+] as const;
 export const viewTypeSchema = z.enum(VIEW_TYPES);
 export type ViewType = z.infer<typeof viewTypeSchema>;
+
+/** How much of the year a timeline shows at once. */
+export const TIMELINE_ZOOMS = ["week", "month", "quarter"] as const;
+export const timelineZoomSchema = z.enum(TIMELINE_ZOOMS);
+export type TimelineZoom = z.infer<typeof timelineZoomSchema>;
 
 export const FILTER_OPERATORS = [
 	"equals",
@@ -66,19 +79,25 @@ export const sortSchema = z.object({
 export type Sort = z.infer<typeof sortSchema>;
 
 export const viewSchema = z.object({
-	/** Calendar: the date property that places rows on days. */
+	/** Calendar and timeline: the date property that places rows on days. */
 	dateProperty: z.string().nullable(),
+	/** Timeline: the date property each bar ends on; without one a bar is a day. */
+	endDateProperty: z.string().nullable().default(null),
 	filter: filterGroupSchema.nullable(),
 	/** Board: the select or status property that makes the columns. */
 	groupBy: z.string().nullable(),
 	id: z.string().min(1),
 	name: z.string().min(1),
+	/** Map: the place property that puts rows on the map. */
+	placeProperty: z.string().nullable().default(null),
 	/** Visible property ids in display order; the title is always shown. */
 	properties: z.array(z.string()),
 	sorts: z.array(sortSchema),
 	type: viewTypeSchema,
 	/** Table column widths in px, by property id. */
 	widths: z.record(z.string(), z.number().positive()),
+	/** Timeline: how much it shows at once. */
+	zoom: timelineZoomSchema.default("month"),
 });
 export type View = z.infer<typeof viewSchema>;
 
@@ -91,14 +110,17 @@ export type ViewInput = z.infer<typeof viewInputSchema>;
 /** A complete view from partial input, with defaults for missing fields. */
 export const normalizeView = (input: ViewInput, id: string): View => ({
 	dateProperty: input.dateProperty ?? null,
+	endDateProperty: input.endDateProperty ?? null,
 	filter: input.filter ?? null,
 	groupBy: input.groupBy ?? null,
 	id: input.id ?? id,
 	name: input.name,
+	placeProperty: input.placeProperty ?? null,
 	properties: input.properties ?? [],
 	sorts: input.sorts ?? [],
 	type: input.type,
 	widths: input.widths ?? {},
+	zoom: input.zoom ?? "month",
 });
 
 export const isFilterGroup = (
@@ -148,6 +170,15 @@ export const viewToFrontMatter = (view: View): ViewInput => {
 	}
 	if (view.dateProperty) {
 		out.dateProperty = view.dateProperty;
+	}
+	if (view.endDateProperty) {
+		out.endDateProperty = view.endDateProperty;
+	}
+	if (view.placeProperty) {
+		out.placeProperty = view.placeProperty;
+	}
+	if (view.zoom !== "month") {
+		out.zoom = view.zoom;
 	}
 	if (Object.keys(view.widths).length > 0) {
 		out.widths = view.widths;

@@ -6,6 +6,7 @@ import type {
 } from "@ground/core/model/database";
 import type { PageColor } from "@ground/core/model/page";
 import type { DatabaseRow } from "@/lib/pages";
+import { placeName } from "@/lib/places";
 
 /**
  * Database values as views read and show them: a row's value for a property,
@@ -58,6 +59,9 @@ export const valueText = (
 ): string => {
 	if (value === null || value === "") {
 		return "";
+	}
+	if (property.type === "place") {
+		return placeName(value);
 	}
 	if (Array.isArray(value)) {
 		return value.join(", ");

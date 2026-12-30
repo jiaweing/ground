@@ -12,6 +12,7 @@ export const PROPERTY_TYPES = [
 	"date",
 	"checkbox",
 	"url",
+	"place",
 	"relation",
 ] as const;
 export const propertyTypeSchema = z.enum(PROPERTY_TYPES);
@@ -69,6 +70,7 @@ export const propertyDefSchema = z.discriminatedUnion("type", [
 	}),
 	z.object({ ...base, type: z.literal("checkbox") }),
 	z.object({ ...base, type: z.literal("url") }),
+	z.object({ ...base, type: z.literal("place") }),
 	z.object({
 		...base,
 		/** Id of the database whose rows this property links to. */
@@ -110,7 +112,8 @@ export type DatabaseSchema = z.infer<typeof databaseSchemaSchema>;
 /**
  * A row value as it is stored in Yjs and in the row's front matter:
  * select and status are the option name, multi-select a list of names,
- * date `YYYY-MM-DD` or an ISO date time, relation a list of `[[wikilinks]]`.
+ * date `YYYY-MM-DD` or an ISO date time, place `Name (latitude, longitude)`,
+ * relation a list of `[[wikilinks]]`.
  */
 export const propertyValueSchema = z.union([
 	z.string(),

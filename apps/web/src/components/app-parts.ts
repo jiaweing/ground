@@ -44,12 +44,22 @@ export const pageView = part(() =>
 );
 /** The rows and views of a database page. */
 export const databaseView = part(async () => {
-	const [{ DatabaseView, databaseSchemaOf }, { viewsOf, viewToFrontMatter }] =
-		await Promise.all([
-			import("@/components/database-view"),
-			import("@ground/core/model/view"),
-		]);
-	return { DatabaseView, databaseSchemaOf, viewsOf, viewToFrontMatter };
+	const [
+		{ DatabaseView, databaseSchemaOf },
+		{ viewsOf, viewToFrontMatter },
+		{ syncBaseFile },
+	] = await Promise.all([
+		import("@/components/database-view"),
+		import("@ground/core/model/view"),
+		import("@/lib/base-file"),
+	]);
+	return {
+		DatabaseView,
+		databaseSchemaOf,
+		syncBaseFile,
+		viewsOf,
+		viewToFrontMatter,
+	};
 });
 
 /** What makes, moves, copies and trashes pages. */

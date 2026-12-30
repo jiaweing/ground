@@ -1,6 +1,6 @@
 ---
 title: Databases
-description: Show a folder of notes as a table, a board or a list, with filters and sorts saved in the note.
+description: Show a folder of notes as a table, a board, a list, a gallery, a calendar, a timeline or a map, with filters and sorts saved in the note.
 ---
 
 A database is a note whose child notes are its rows. `Reading list.md` holds the columns and views, and every note in `Reading list/` is one row, with its values in its front matter. The [file format](/docs/format#databases) page has the details.
@@ -14,10 +14,23 @@ Open the database note to see its rows. The bar above them lists the saved views
 | Table | One row per note, one column per property. Click a cell to change its value. **Add row** makes a new note. |
 | Board | A column for each option of a select or status property, with a card per row. Drag a card to another column, or use **Move to** in its menu. **New** at the bottom of a column makes a row with that value. |
 | List | The row titles only. Click one to open it. **New** makes a row. |
+| Gallery | A card per row with its cover on top. A row without a cover shows the start of its text, or its icon. |
+| Calendar | A month of days with the rows on their date. Drag a row to another day to change its date, or click an empty day to add one there. |
+| Timeline | A bar per row from its start date to its end date. Drag a bar to move it, or drag one of its edges to change that date. Show a **Week**, a **Month** or a **Quarter** at a time. |
+| Map | A marker per row on its place. Markers that are close together show as one with their number. Click a marker to open the row or change its place. |
 
-- **Add a view:** the **+** at the end of the view bar. Pick Table, Board or List. A board needs a select or status property to group by.
-- **View options:** the **...** button. **Show as** turns the view into another type, **Group by** picks the board's columns, **Duplicate view** copies it with its rules, and **Delete view** removes it (a database keeps at least one view).
+- **Add a view:** the **+** at the end of the view bar. A board goes by a select or status property, a calendar by a date, a timeline by a start and an end date, and a map by a place. When the database has none, Ground adds one with the view.
+- **View options:** the **...** button. **Show as** turns the view into another type. With more than one property to choose from, **Group by** picks the board's columns, **Date** the calendar's date, **Start date** and **End date** the timeline's, and **Place** the map's. **Duplicate view** copies it with its rules, and **Delete view** removes it (a database keeps at least one view).
 - Open a row from its menu, or move it to the trash there.
+- **Rows without a date or a place:** the calendar and the map count them above the view. Open that list to give each one its date or place. On the timeline, click a day in the row's line.
+- **With the keyboard:** hold Shift and press the arrow keys on a calendar row or a timeline bar to move it.
+- The month, the part of the timeline and the part of the map you were looking at are still there after a reload.
+
+## Places and the map
+
+A place is text with its coordinates, `Eiffel Tower, Paris (48.85826, 2.2945)`, so it reads well in any editor. To set one, open **New** on the map or **Change place** on a marker, then search by name or use the middle of the map.
+
+The map needs the internet. Its tiles come from [OpenFreeMap](https://openfreemap.org) and searches go to [Photon](https://photon.komoot.io), both free services on OpenStreetMap data. They see the part of the map you look at and what you type in the place search. Your notes are not sent. Offline, the map view shows its rows as a list.
 
 ## Filters and sorts
 
@@ -33,6 +46,8 @@ Rules show as chips under the view bar. Click a chip to change it. They belong t
 The open view is part of the page address (`?view=`), so Back and Forward step through the views you picked, and a link to a database can open a given view.
 
 ## On phones
+
+To drag a card, a calendar row or a timeline bar, hold it for a moment first; a swipe still scrolls. The calendar shows dots, and the day you tap lists its rows under the month. Move the map with two fingers.
 
 The view bar scrolls sideways and keeps the open view in sight. Filter, Sort and the view menus open as a drawer from the bottom of the screen, at most half its height, and scroll inside.
 

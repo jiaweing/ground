@@ -86,6 +86,12 @@ export const parentNotePathOf = (path: string): string | null => {
 export const baseFilePathOf = (notePath: string): string =>
 	`${childrenDirOf(notePath)}${BASE_EXT}`;
 
+/**
+ * How a `.base` file that Ground writes begins. Obsidian drops comments when
+ * it saves a base, so one changed there is no longer Ground's to rewrite.
+ */
+export const OWN_BASE = "# Written by Ground";
+
 /** Where an attachment added in Ground goes. */
 export const attachmentPath = (name: string): string =>
 	joinPath(ATTACHMENTS_DIR, name);

@@ -19,15 +19,16 @@ import {
 } from "@ground/ui/components/dropdown-menu";
 import { cn } from "@ground/ui/lib/utils";
 import { MoreHorizontal, Plus } from "lucide-react";
-import { type DragEvent, useState } from "react";
 import { OptionChip, PropertyValueView } from "@/components/database-value";
 import { isEmptyValue, optionsOf, rowValue } from "@/lib/database-values";
 import type { DatabaseRow } from "@/lib/pages";
+import { DRAG_CLASS, useRowDrag } from "@/lib/row-drag";
 
 /**
  * A board view (docs/design/app-ui.md, Board): one column per option of a
  * select or status property, rows as cards. Dragging a card to another
- * column, or Move to in its menu, writes the new value to the row's note.
+ * column, by mouse or by a finger that rests on it first, or Move to in its
+ * menu, writes the new value to the row's note.
  */
 
 /** A column: an option name, or null for rows with no value. */
@@ -36,7 +37,12 @@ interface Column {
 	rows: DatabaseRow[];
 }
 
-const DRAG_TYPE = "application/x-ground-row";
+/** A column as a place to drop: its option after a mark, so no name reads as "none". */
+const dropKey = (name: string | null): string =>
+	name === null ? "none" : `is:${name}`;
+
+const droppedOn = (key: string): string | null =>
+	key === "none" ? null : key.slice(3);
 
 /** Up to three properties a card shows under its title. */
 export const shownProperties = (
@@ -96,14 +102,12 @@ function Card({
 }) {
 	const current = rowValue(row, groupBy);
 	return (
-		// biome-ignore lint/a11y: the card's buttons are the keyboard path; dragging adds to "Move to" in its menu
 		<div
-			className="group/card relative flex flex-col gap-1.5 rounded-xl bg-background px-3 py-2 transition-colors has-[>button:hover]:bg-background/70"
-			draggable
-			onDragStart={(event) => {
-				event.dataTransfer.setData(DRAG_TYPE, row.path);
-				event.dataTransfer.effectAllowed = "move";
-			}}
+			className={cn(
+				"group/card relative flex flex-col gap-1.5 rounded-xl bg-background px-3 py-2 transition-colors has-[>button:hover]:bg-background/70",
+				DRAG_CLASS
+			)}
+			data-drag-row={row.path}
 		>
 			{/* The whole card opens the row; the menu sits above this button. */}
 			<button
@@ -125,6 +129,7 @@ function Card({
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					aria-label={`More for ${row.title}`}
+					data-no-drag
 					className="absolute top-1.5 right-1.5 z-1 flex size-6 items-center justify-center rounded-lg text-muted-foreground opacity-0 pointer-coarse:opacity-100 transition-opacity hover:bg-muted focus-visible:bg-muted focus-visible:opacity-100 group-hover/card:opacity-100 data-popup-open:opacity-100"
 				>
 					<MoreHorizontal className="size-4" />
@@ -197,39 +202,28 @@ export function DatabaseBoard({
 	schema: DatabaseSchema;
 	view: View;
 }) {
-	const [over, setOver] = useState<string | null>(null);
 	const columns = columnsOf(rows, groupBy);
 	const properties = shownProperties(schema, view, groupBy.id);
-	const drop = (event: DragEvent, name: string | null) => {
-		event.preventDefault();
-		setOver(null);
-		const path = event.dataTransfer.getData(DRAG_TYPE);
+	const area = useRowDrag((path, key) => {
+		const name = droppedOn(key);
 		const row = rows.find((item) => item.path === path);
 		if (row && (rowValue(row, groupBy) ?? null) !== name) {
 			onMove(path, name);
 		}
-	};
+	});
 	return (
-		<div className="-mx-5 mb-6 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 pb-2 md:-mx-24 md:snap-none md:px-24">
+		<div
+			className="-mx-5 mb-6 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 pb-2 data-dragging:snap-none md:-mx-24 md:snap-none md:px-24"
+			ref={area}
+		>
 			{columns.map((column) => {
-				const key = column.name ?? "\u0000none";
+				const key = dropKey(column.name);
 				return (
-					// biome-ignore lint/a11y: a drop target; "Move to" in each card's menu does the same by keyboard
 					<section
 						aria-label={column.name ?? `No ${groupBy.name}`}
-						className={cn(
-							"flex max-h-[70dvh] w-[85vw] shrink-0 snap-start flex-col gap-2 rounded-2xl bg-muted p-2 transition-colors md:w-68",
-							over === key && "bg-brand/12"
-						)}
+						className="flex max-h-[70dvh] w-[85vw] shrink-0 snap-start flex-col gap-2 rounded-2xl bg-muted p-2 transition-colors data-over:bg-brand/12 md:w-68"
+						data-drop={key}
 						key={key}
-						onDragLeave={() => setOver((at) => (at === key ? null : at))}
-						onDragOver={(event) => {
-							if (event.dataTransfer.types.includes(DRAG_TYPE)) {
-								event.preventDefault();
-								setOver(key);
-							}
-						}}
-						onDrop={(event) => drop(event, column.name)}
 					>
 						<header className="flex items-center gap-2 px-1 pt-0.5">
 							{column.name === null ? (

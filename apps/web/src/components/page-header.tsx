@@ -27,7 +27,7 @@ import { loadEmoji, randomEmoji, rememberEmoji, savedTone } from "@/lib/emoji";
 
 export type MetaEdit = (meta: NoteMeta) => NoteMeta;
 
-const COVER_FILL: Record<PageColor, string> = {
+export const COVER_FILL: Record<PageColor, string> = {
 	blue: "bg-page-blue-bg",
 	brand: "bg-brand",
 	gray: "bg-page-gray-bg",

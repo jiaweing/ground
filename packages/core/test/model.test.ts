@@ -11,6 +11,7 @@ import { applyView, type DatabaseRow, queryRows } from "../src/model/query";
 import { buildTree, flattenTree } from "../src/model/tree";
 import {
 	normalizeView,
+	VIEW_TYPES,
 	viewSchema,
 	viewsOf,
 	viewToFrontMatter,
@@ -227,7 +228,7 @@ describe("views in front matter", () => {
 		const views = viewsOf({
 			views: [
 				{ id: "a", name: "One", type: "table" },
-				{ id: "b", name: "Bad", type: "gallery" },
+				{ id: "b", name: "Bad", type: "chart" },
 				{ id: "a", name: "Two", type: "list" },
 				{ name: "Three", type: "board" },
 			],
@@ -264,6 +265,28 @@ describe("views in front matter", () => {
 			sorts: [{ direction: "asc", property: "title" }],
 			type: "board",
 		});
+	});
+
+	test("every kind of view reads back as it was written", () => {
+		const views = VIEW_TYPES.map((type) =>
+			normalizeView(
+				{
+					dateProperty: "start",
+					endDateProperty: "end",
+					name: type,
+					placeProperty: "where",
+					type,
+					zoom: "week",
+				},
+				type
+			)
+		);
+		expect(viewsOf({ views: views.map(viewToFrontMatter) })).toEqual(views);
+	});
+
+	test("a timeline shows a month unless it says otherwise", () => {
+		const [view] = viewsOf({ views: [{ name: "Plan", type: "timeline" }] });
+		expect(view).toMatchObject({ endDateProperty: null, zoom: "month" });
 	});
 });
 

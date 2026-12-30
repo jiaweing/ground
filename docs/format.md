@@ -107,9 +107,9 @@ database:
 ---
 ```
 
-Property types: `title`, `text`, `number` (`format`: `number`, `percent`, `currency`), `select` and `multi-select` (`options`), `status` (`options` with `group`: `todo`, `in-progress`, `done`), `date` (`includeTime`), `checkbox`, `url`, `relation` (`databaseId`). Exactly one `title` property; names are unique case-insensitively.
+Property types: `title`, `text`, `number` (`format`: `number`, `percent`, `currency`), `select` and `multi-select` (`options`), `status` (`options` with `group`: `todo`, `in-progress`, `done`), `date` (`includeTime`), `checkbox`, `url`, `place`, `relation` (`databaseId`). Exactly one `title` property; names are unique case-insensitively.
 
-Views: `id`, `name`, `type` (`table`, `board`, `list`, `calendar`), and optional `filter` (`{ op: and | or, conditions: [...] }`, nested groups allowed, conditions `{ property, operator, value }`), `sorts` (`[{ property, direction: asc | desc }]`), `properties` (visible property ids in order), `groupBy` (board), `dateProperty` (calendar), `widths` (column widths by property id). Missing view fields take their defaults on read.
+Views: `id`, `name`, `type` (`table`, `board`, `list`, `gallery`, `calendar`, `timeline`, `map`), and optional `filter` (`{ op: and | or, conditions: [...] }`, nested groups allowed, conditions `{ property, operator, value }`), `sorts` (`[{ property, direction: asc | desc }]`), `properties` (visible property ids in order), `groupBy` (board), `dateProperty` (calendar, and the start of a timeline's bars), `endDateProperty` (the end of a timeline's bars), `zoom` (timeline: `week`, `month` or `quarter`), `placeProperty` (map), `widths` (column widths by property id). Missing view fields take their defaults on read.
 
 Rows are notes whose front matter holds the values by property name:
 
@@ -122,13 +122,16 @@ Rows are notes whose front matter holds the values by property name:
 | multi-select | List of option names |
 | date | `YYYY-MM-DD`, or ISO 8601 date time when `includeTime` |
 | checkbox | `true` or `false` |
+| place | `Name (latitude, longitude)`, such as `Eiffel Tower, Paris (48.85826, 2.2945)`; plain `latitude, longitude` and a list of the two are read too |
 | relation | List of `[[wikilinks]]` to rows of the target database |
 
 A row's position comes from its own `order` key, like any page, so concurrent reorders on two devices merge per row instead of fighting over one list.
 
 ### `.base` file
 
-Next to each database note Ground writes `<Title>.base` so Obsidian Bases shows the rows as a table: a folder filter (`file.inFolder("<folder>")`), `properties` with display names, and one view per Ground view with its visible columns (`order`) and, for boards, `groupBy`. It is derived output: Ground rewrites it when the schema or views change and never reads it back.
+Next to a database note Ground writes `<Title>.base` so Obsidian Bases shows the same rows: a folder filter (`file.folder == "<folder>"`), `properties` with display names, and one view per Ground view with its visible columns (`order`), its sorts and, for boards, `groupBy`. A gallery is a `cards` view there and a list a `list` view; the other kinds are tables. It is derived output, and Ground never reads it back.
+
+The file is written the first time the views are changed in Ground, brought up to date when the views change or the database is opened, and moves with its note. It starts with the line `# Written by Ground`. A `.base` file without that line is yours, and one you save in Obsidian loses it: Ground leaves both as they are.
 
 CSV is an export format only (written by `@ground/export` on demand); the vault keeps no CSV copy.
 

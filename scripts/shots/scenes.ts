@@ -1,5 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 import { trace } from "../trace";
+import {
+	dbArea,
+	drag,
+	expectInFile,
+	expectView,
+	guideOpen,
+	middleOf,
+	openDatabaseFiles,
+	saved,
+	viewTab,
+	type WorkspaceFile,
+} from "./database";
+import { DATABASE_VIEW_SCENES } from "./database-views";
 import { sampleFiles, zip } from "./samples";
 
 export interface Variant {
@@ -95,11 +108,6 @@ async function newChildPage(page: Page, variant: Variant): Promise<void> {
 	}
 	await page.locator("aside").getByText(PARENT).hover();
 	await page.locator("aside").getByRole("button", { name }).click();
-}
-
-/** A new workspace opens on its Getting started page. */
-async function guideOpen(page: Page): Promise<void> {
-	await page.getByLabel("Page content").getByText("Try it").waitFor();
 }
 
 /** Create three pages through the app, the way a user would, and end on the first. */
@@ -678,7 +686,7 @@ const issueNote = (issue: Issue): [string, string] => {
 	return [`${DB_TITLE}/${stem}.md`, `---\n${yaml}\n---\n`];
 };
 
-const DB_FILES: [string, string][] = [
+const DB_FILES: WorkspaceFile[] = [
 	[
 		`${DB_TITLE}.md`,
 		`---\nid: groundissues\ndatabase: ${JSON.stringify(DB_SCHEMA)}\n---\nThe public issues of Ground on GitHub.\n`,
@@ -686,80 +694,8 @@ const DB_FILES: [string, string][] = [
 	...ISSUES.map(issueNote),
 ];
 
-/** The database URL, on one of its views. */
-const dbUrl = (view: string): string =>
-	`/?page=${encodeURIComponent(`${DB_TITLE}.md`)}&view=${view}`;
-
-/** The database part of the open page. */
-const dbArea = (page: Page) => page.locator("main article");
-
-/**
- * Write the database into the browser workspace (the origin private file
- * system, `Ground/`), the way an opened folder holds it, and open one view.
- */
-async function openDatabase(page: Page, view: string): Promise<void> {
-	await guideOpen(page);
-	await page.evaluate(async (files) => {
-		const origin = await navigator.storage.getDirectory();
-		const root = await origin.getDirectoryHandle("Ground", { create: true });
-		for (const [path, text] of files) {
-			const parts = path.split("/");
-			const name = parts.pop() as string;
-			let dir = root;
-			for (const part of parts) {
-				// biome-ignore lint/performance/noAwaitInLoops: each folder holds the next
-				dir = await dir.getDirectoryHandle(part, { create: true });
-			}
-			const file = await dir.getFileHandle(name, { create: true });
-			const writable = await file.createWritable();
-			await writable.write(text);
-			await writable.close();
-		}
-	}, DB_FILES);
-	await page.goto(new URL(dbUrl(view), page.url()).href);
-	await dbArea(page).getByRole("button", { name: "Add a view" }).waitFor();
-	await expectView(page, `${view.charAt(0).toUpperCase()}${view.slice(1)}`);
-	await page.mouse.move(2, 600);
-}
-
-/** The view tab marked as the open one. */
-const activeView = (page: Page): Promise<string[]> =>
-	dbArea(page)
-		.locator('button[aria-current="page"]')
-		.allTextContents()
-		.then((names) => names.map((name) => name.trim()));
-
-async function expectView(page: Page, name: string): Promise<void> {
-	await page.waitForTimeout(300);
-	const active = await activeView(page);
-	if (!active.includes(name)) {
-		throw new Error(`Expected the ${name} view, found ${active.join(", ")}`);
-	}
-	const inUrl = new URL(page.url()).searchParams.get("view");
-	if (inUrl !== name.toLowerCase()) {
-		throw new Error(`Expected ?view=${name.toLowerCase()}, found ${inUrl}`);
-	}
-	// On a phone the tabs scroll sideways: the open one must be in sight.
-	const hidden = await dbArea(page)
-		.locator('button[aria-current="page"][data-view-tab]')
-		.first()
-		.evaluate((tab) => {
-			const box = tab.parentElement?.getBoundingClientRect();
-			const rect = tab.getBoundingClientRect();
-			return box
-				? rect.left < box.left - 1 || rect.right > box.right + 1
-				: true;
-		});
-	if (hidden) {
-		throw new Error(`The ${name} tab is scrolled out of sight`);
-	}
-}
-
-/** A view tab by its name. */
-const viewTab = (page: Page, name: string) =>
-	dbArea(page)
-		.locator("div.overflow-x-auto > button[type=button]")
-		.filter({ hasText: new RegExp(`^${name}$`) });
+const openDatabase = (page: Page, view: string): Promise<void> =>
+	openDatabaseFiles(page, DB_TITLE, DB_FILES, view);
 
 const chip = (page: Page, text: string) =>
 	dbArea(page).getByRole("button", { exact: true, name: text });
@@ -990,6 +926,54 @@ const DATABASE_SCENES: Scene[] = [
 		},
 		fresh: true,
 		name: "db-view-menu",
+	},
+	{
+		// A card dragged to another column has that column's value, in its file
+		// and after a reload.
+		act: async (page, { variant: { mobile } }) => {
+			await openDatabase(page, "board");
+			const column = (name: string) =>
+				dbArea(page).locator(`section[aria-label="${name}"]`);
+			const path = `${DB_TITLE}/Move Ground to Azure.md`;
+			const card = `[data-drag-row="${path}"]`;
+			await column("Open").locator(card).scrollIntoViewIfNeeded();
+			const from = await middleOf(column("Open").locator(card));
+			await drag(page, mobile, from, () => middleOf(column("In progress")));
+			await column("In progress").locator(card).waitFor();
+			await saved(page);
+			await expectInFile(page, path, "State: In progress");
+			await page.reload();
+			await column("In progress").locator(card).scrollIntoViewIfNeeded();
+		},
+		fresh: true,
+		name: "db-board-drag",
+	},
+	{
+		// Every kind of view works on a database that was not made for it: what
+		// it goes by is added, and all of it is there after a reload.
+		act: async (page) => {
+			await openDatabase(page, "all");
+			const names = ["Gallery", "Calendar", "Timeline", "Map"];
+			for (const name of names) {
+				// biome-ignore lint/performance/noAwaitInLoops: one view after another
+				await dbArea(page).getByRole("button", { name: "Add a view" }).click();
+				await page.getByRole("menuitem", { exact: true, name }).click();
+				await viewTab(page, name).waitFor();
+				await saved(page);
+			}
+			await page.reload();
+			for (const name of names) {
+				// biome-ignore lint/performance/noAwaitInLoops: one view after another
+				await viewTab(page, name).waitFor();
+			}
+			await expectInFile(page, `${DB_TITLE}.md`, "End date");
+			await expectInFile(page, `${DB_TITLE}.md`, "place");
+			await expectInFile(page, `${DB_TITLE}.base`, "# Written by Ground");
+			await viewTab(page, "Timeline").click();
+			await dbArea(page).locator("[data-bar]").first().waitFor();
+		},
+		fresh: true,
+		name: "db-add-views",
 	},
 ];
 
@@ -2195,6 +2179,7 @@ export const SCENES: Scene[] = [
 	...LANDING_SCENES,
 	...WORKSPACE_SCENES,
 	...DATABASE_SCENES,
+	...DATABASE_VIEW_SCENES,
 	{
 		act: (page) => guideOpen(page),
 		fresh: true,

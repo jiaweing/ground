@@ -13,40 +13,24 @@ import {
 	isFilterGroup,
 	normalizeView,
 	type Sort,
+	type TimelineZoom,
 	type View,
 	type ViewType,
 	viewsOf,
 	viewToFrontMatter,
 } from "@ground/core/model/view";
 import { Button } from "@ground/ui/components/button";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuRadioGroup,
-	DropdownMenuRadioItem,
-	DropdownMenuSeparator,
-	DropdownMenuSub,
-	DropdownMenuSubContent,
-	DropdownMenuSubTrigger,
-	DropdownMenuTrigger,
-} from "@ground/ui/components/dropdown-menu";
-import { cn } from "@ground/ui/lib/utils";
-import {
-	CalendarDays,
-	List,
-	MoreHorizontal,
-	Plus,
-	SquareKanban,
-	Table2,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DatabaseBoard } from "@/components/database-board";
+import { DatabaseCalendar } from "@/components/database-calendar";
+import { DatabaseGallery } from "@/components/database-gallery";
 import { DatabaseList } from "@/components/database-list";
 import { FilterMenu, RuleChips, SortMenu } from "@/components/database-rules";
 import { DatabaseTable, type RowEdit } from "@/components/database-table";
-import { canGroupBy, rowValue } from "@/lib/database-values";
+import { DatabaseTimeline } from "@/components/database-timeline";
+import { VIEW_NAME, ViewMenu, ViewTabs } from "@/components/database-view-bar";
+import { rowValue } from "@/lib/database-values";
 import {
 	createPage,
 	type DatabaseRow,
@@ -56,6 +40,10 @@ import {
 	setRowValues,
 	trashPage,
 } from "@/lib/pages";
+import { part, usePart } from "@/lib/parts";
+import { placePropertyOf } from "@/lib/places";
+import { datePropertyOf, endPropertyOf } from "@/lib/view-dates";
+import { groupPropertyOf, setUpView } from "@/lib/view-setup";
 import type { Workspace } from "@/lib/workspace";
 
 /**
@@ -76,20 +64,6 @@ const viewInUrl = (): string | null =>
 
 /** How long view edits wait before they are written to the note. */
 const SAVE_DELAY = 400;
-
-const VIEW_ICON: Record<ViewType, typeof Table2> = {
-	board: SquareKanban,
-	calendar: CalendarDays,
-	list: List,
-	table: Table2,
-};
-
-const VIEW_NAME: Record<ViewType, string> = {
-	board: "Board",
-	calendar: "Calendar",
-	list: "List",
-	table: "Table",
-};
 
 /** The view a database without views shows; written once it changes. */
 const DEFAULT_VIEW = normalizeView({ name: "All", type: "table" }, "all");
@@ -113,22 +87,6 @@ const freshName = (views: View[], base: string): string => {
 		name = `${base} ${n}`;
 	}
 	return name;
-};
-
-/** The property a board groups by: its own, else the first status or select. */
-const groupPropertyOf = (
-	schema: DatabaseSchema,
-	view: View
-): PropertyDef | null => {
-	const own = schema.properties.find((p) => p.id === view.groupBy);
-	if (own && canGroupBy(own)) {
-		return own;
-	}
-	return (
-		schema.properties.find((p) => p.type === "status") ??
-		schema.properties.find(canGroupBy) ??
-		null
-	);
 };
 
 /** Values a new row takes so it shows in the view: each "is" rule of an all-rules filter. */
@@ -166,184 +124,224 @@ const withValues = (row: DatabaseRow, changes: Props): DatabaseRow => {
 	return { ...row, values };
 };
 
-function ViewTabs({
-	active,
-	onAdd,
-	onPick,
-	schema,
-	views,
-}: {
-	active: View;
-	onAdd: (type: ViewType) => void;
-	onPick: (id: string) => void;
+/** The map brings a megabyte of its own, so it comes with the first map. */
+const mapPart = part(() =>
+	import("@/components/database-map").then((file) => file.DatabaseMap)
+);
+
+interface BodyProps {
+	onCreate: (values?: Props) => void;
+	onEdit: (edits: RowEdit[]) => void;
+	onOpenRow: (path: string) => void;
+	/** Gives the view the property it goes by, which this database lacks. */
+	onSetUp: () => void;
+	onTrash: (path: string) => void;
+	onZoom: (zoom: TimelineZoom) => void;
+	rows: DatabaseRow[];
 	schema: DatabaseSchema;
-	views: View[];
+	storageKey: string;
+	view: View;
+}
+
+/** A line of text in place of a view, with what can be done about it. */
+function ViewNote({
+	action,
+	children,
+	onAction,
+}: {
+	action: string;
+	children: string;
+	onAction: () => void;
 }) {
-	const canBoard = schema.properties.some(canGroupBy);
-	const strip = useRef<HTMLDivElement>(null);
-	// On a narrow screen the tabs scroll sideways: keep the open view in sight.
-	useEffect(() => {
-		const box = strip.current;
-		const tab = box?.querySelector<HTMLElement>(
-			`[data-view-tab="${CSS.escape(active.id)}"]`
-		);
-		if (!(box && tab)) {
-			return;
-		}
-		const left = tab.offsetLeft;
-		const right = left + tab.offsetWidth;
-		if (left < box.scrollLeft) {
-			box.scrollLeft = left;
-		} else if (right > box.scrollLeft + box.clientWidth) {
-			box.scrollLeft = right - box.clientWidth;
-		}
-	}, [active.id]);
 	return (
-		<div
-			className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
-			ref={strip}
-		>
-			{views.map((view) => {
-				const Icon = VIEW_ICON[view.type];
-				const current = view.id === active.id;
-				return (
-					<button
-						aria-current={current ? "page" : undefined}
-						className={cn(
-							"flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted",
-							current && "bg-accent font-medium text-foreground"
-						)}
-						data-view-tab={view.id}
-						key={view.id}
-						onClick={() => onPick(view.id)}
-						type="button"
-					>
-						<Icon aria-hidden className="size-4" />
-						{view.name}
-					</button>
-				);
-			})}
-			<DropdownMenu>
-				<DropdownMenuTrigger
-					aria-label="Add a view"
-					className="flex size-8 shrink-0 items-center justify-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted data-popup-open:bg-muted"
-				>
-					<Plus className="size-4" />
-				</DropdownMenuTrigger>
-				<DropdownMenuContent className="w-44">
-					{(["table", "board", "list"] as const)
-						.filter((type) => type !== "board" || canBoard)
-						.map((type) => {
-							const Icon = VIEW_ICON[type];
-							return (
-								<DropdownMenuItem key={type} onClick={() => onAdd(type)}>
-									<Icon />
-									{VIEW_NAME[type]}
-								</DropdownMenuItem>
-							);
-						})}
-				</DropdownMenuContent>
-			</DropdownMenu>
+		<div className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-muted/60 py-3 pr-3 pl-4">
+			<p className="text-muted-foreground text-sm">{children}</p>
+			<Button onClick={onAction} size="sm" variant="secondary">
+				{action}
+			</Button>
 		</div>
 	);
 }
 
-function ViewMenu({
-	onChange,
-	onDelete,
-	onDuplicate,
-	schema,
-	view,
-	views,
-}: {
-	onChange: (patch: Partial<View>) => void;
-	onDelete: () => void;
-	onDuplicate: () => void;
-	schema: DatabaseSchema;
-	view: View;
-	views: View[];
-}) {
-	const groupable = schema.properties.filter(canGroupBy);
-	const groupBy = groupPropertyOf(schema, view);
-	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
-				aria-label="View options"
-				className="flex size-8 shrink-0 items-center justify-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted data-popup-open:bg-muted"
-			>
-				<MoreHorizontal className="size-4" />
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="w-52">
-				{view.type === "board" && groupable.length > 1 ? (
-					<DropdownMenuSub>
-						<DropdownMenuSubTrigger>Group by</DropdownMenuSubTrigger>
-						<DropdownMenuSubContent className="w-52">
-							<DropdownMenuRadioGroup
-								onValueChange={(id: string) => onChange({ groupBy: id })}
-								value={groupBy?.id ?? ""}
-							>
-								{groupable.map((property) => (
-									<DropdownMenuRadioItem key={property.id} value={property.id}>
-										{property.name}
-									</DropdownMenuRadioItem>
-								))}
-							</DropdownMenuRadioGroup>
-						</DropdownMenuSubContent>
-					</DropdownMenuSub>
-				) : null}
-				<DropdownMenuSub>
-					<DropdownMenuSubTrigger>Show as</DropdownMenuSubTrigger>
-					<DropdownMenuSubContent className="w-44">
-						<DropdownMenuRadioGroup
-							onValueChange={(type: ViewType) =>
-								onChange(
-									type === "board" && !view.groupBy
-										? { groupBy: groupable[0]?.id ?? null, type }
-										: { type }
-								)
-							}
-							value={view.type}
-						>
-							{(["table", "board", "list"] as const)
-								.filter((type) => type !== "board" || groupable.length > 0)
-								.map((type) => (
-									<DropdownMenuRadioItem key={type} value={type}>
-										{VIEW_NAME[type]}
-									</DropdownMenuRadioItem>
-								))}
-						</DropdownMenuRadioGroup>
-					</DropdownMenuSubContent>
-				</DropdownMenuSub>
-				<DropdownMenuItem onClick={onDuplicate}>
-					Duplicate view
-				</DropdownMenuItem>
-				{views.length > 1 ? (
-					<>
-						<DropdownMenuSeparator />
-						<DropdownMenuItem onClick={onDelete} variant="destructive">
-							Delete view
-						</DropdownMenuItem>
-					</>
-				) : null}
-			</DropdownMenuContent>
-		</DropdownMenu>
-	);
+function MapBody({
+	onCreate,
+	onEdit,
+	onOpenRow,
+	place,
+	rows,
+	storageKey,
+}: Pick<
+	BodyProps,
+	"onCreate" | "onEdit" | "onOpenRow" | "rows" | "storageKey"
+> & { place: PropertyDef }) {
+	const { failed, part: DatabaseMap, retry } = usePart(mapPart, true);
+	if (failed) {
+		return (
+			<ViewNote action="Try again" onAction={retry}>
+				The map did not load. Check the connection.
+			</ViewNote>
+		);
+	}
+	return DatabaseMap ? (
+		<DatabaseMap
+			onCreate={(value) => onCreate({ [place.name]: value })}
+			onOpenRow={onOpenRow}
+			onSetPlace={(path, value) =>
+				onEdit([{ path, values: { [place.name]: value } }])
+			}
+			place={place}
+			rows={rows}
+			storageKey={storageKey}
+		/>
+	) : null;
 }
+
+/** Every view but the table, which keeps its own state for the grid. */
+function ViewBody({
+	onCreate,
+	onEdit,
+	onOpenRow,
+	onSetUp,
+	onTrash,
+	onZoom,
+	rows,
+	schema,
+	storageKey,
+	view,
+}: BodyProps) {
+	const { properties } = schema;
+	const lacks = (what: string) => (
+		<ViewNote action="Add one" onAction={onSetUp}>
+			{`This view needs a ${what} property.`}
+		</ViewNote>
+	);
+	switch (view.type) {
+		case "board": {
+			const groupBy = groupPropertyOf(schema, view);
+			return groupBy ? (
+				<DatabaseBoard
+					groupBy={groupBy}
+					onCreate={(value) =>
+						onCreate(value === null ? {} : { [groupBy.name]: value })
+					}
+					onMove={(path, value) =>
+						onEdit([{ path, values: { [groupBy.name]: value } }])
+					}
+					onOpenRow={onOpenRow}
+					onTrash={onTrash}
+					rows={rows}
+					schema={schema}
+					view={view}
+				/>
+			) : (
+				lacks("status")
+			);
+		}
+		case "calendar": {
+			const date = datePropertyOf(properties, view.dateProperty);
+			return date ? (
+				<DatabaseCalendar
+					date={date}
+					onCreate={(day) => onCreate({ [date.name]: day })}
+					onOpenRow={onOpenRow}
+					onSetDate={(path, value) =>
+						onEdit([{ path, values: { [date.name]: value } }])
+					}
+					rows={rows}
+					schema={schema}
+					storageKey={storageKey}
+				/>
+			) : (
+				lacks("date")
+			);
+		}
+		case "timeline": {
+			const start = datePropertyOf(properties, view.dateProperty);
+			return start ? (
+				<DatabaseTimeline
+					end={endPropertyOf(properties, view.endDateProperty, start)}
+					onCreate={(day) => onCreate({ [start.name]: day })}
+					onOpenRow={onOpenRow}
+					onSetValues={(path, values) => onEdit([{ path, values }])}
+					onZoom={onZoom}
+					rows={rows}
+					schema={schema}
+					start={start}
+					storageKey={storageKey}
+					zoom={view.zoom}
+				/>
+			) : (
+				lacks("date")
+			);
+		}
+		case "map": {
+			const place = placePropertyOf(properties, view.placeProperty);
+			return place ? (
+				<MapBody
+					onCreate={onCreate}
+					onEdit={onEdit}
+					onOpenRow={onOpenRow}
+					place={place}
+					rows={rows}
+					storageKey={storageKey}
+				/>
+			) : (
+				lacks("place")
+			);
+		}
+		case "gallery":
+			return (
+				<DatabaseGallery
+					onCreate={() => onCreate()}
+					onOpenRow={onOpenRow}
+					onTrash={onTrash}
+					rows={rows}
+					schema={schema}
+					view={view}
+				/>
+			);
+		default:
+			return (
+				<DatabaseList
+					onCreate={() => onCreate()}
+					onOpenRow={onOpenRow}
+					rows={rows}
+					schema={schema}
+					view={view}
+				/>
+			);
+	}
+}
+
+/** The view's own sorts; the calendar and the timeline go by date without any. */
+const sortsFor = (schema: DatabaseSchema, view: View): Sort[] => {
+	if (view.type === "table") {
+		// The grid sorts by itself.
+		return [];
+	}
+	const date =
+		view.type === "calendar" || view.type === "timeline"
+			? datePropertyOf(schema.properties, view.dateProperty)
+			: null;
+	return date && view.sorts.length === 0
+		? [{ direction: "asc", property: date.id }]
+		: view.sorts;
+};
 
 export function DatabaseView({
 	onChanged,
 	onOpenRow,
 	onViewsChange,
 	path,
-	schema,
+	schema: savedSchema,
 	views: savedViews,
 	workspace,
 }: {
 	/** After rows are added, renamed or trashed, so the sidebar can catch up. */
 	onChanged: () => void;
 	onOpenRow: (path: string) => void;
-	/** Writes the views to the database note's front matter. */
-	onViewsChange: (views: View[]) => void;
+	/** Writes the views, and properties added for them, to the database note. */
+	onViewsChange: (views: View[], added: PropertyDef[]) => void;
 	path: string;
 	schema: DatabaseSchema;
 	views: View[];
@@ -355,6 +353,15 @@ export function DatabaseView({
 	);
 	const [activeId, setActiveId] = useState<string | null>(viewInUrl);
 	const [open, setOpen] = useState<"filter" | "sort" | null>(null);
+	// Properties a new view brought, here until the note reads back with them.
+	const [extra, setExtra] = useState<PropertyDef[]>([]);
+	const schema = useMemo(() => {
+		const known = new Set(savedSchema.properties.map((p) => p.id));
+		const fresh = extra.filter((p) => !known.has(p.id));
+		return fresh.length > 0
+			? { ...savedSchema, properties: [...savedSchema.properties, ...fresh] }
+			: savedSchema;
+	}, [savedSchema, extra]);
 
 	// The note changed outside this view (another device, a reload): take its views.
 	const written = useRef(JSON.stringify(savedViews));
@@ -369,6 +376,7 @@ export function DatabaseView({
 
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const pending = useRef<View[] | null>(null);
+	const pendingAdded = useRef<PropertyDef[]>([]);
 	const writeViews = useRef(onViewsChange);
 	useEffect(() => {
 		writeViews.current = onViewsChange;
@@ -383,8 +391,9 @@ export function DatabaseView({
 			written.current = JSON.stringify(
 				viewsOf({ views: pending.current.map(viewToFrontMatter) })
 			);
-			writeViews.current(pending.current);
+			writeViews.current(pending.current, pendingAdded.current);
 			pending.current = null;
+			pendingAdded.current = [];
 		}
 	}, []);
 	// Leaving the page, reloading or hiding the window writes what is still waiting.
@@ -403,9 +412,16 @@ export function DatabaseView({
 		};
 	}, [flush]);
 
-	const saveViews = (next: View[]) => {
+	const saveViews = (next: View[], added: PropertyDef[] = []) => {
 		setViews(next);
 		pending.current = next;
+		if (added.length > 0) {
+			// Rows can get a value for it right away, so it is written first.
+			setExtra((list) => [...list, ...added]);
+			pendingAdded.current = [...pendingAdded.current, ...added];
+			flush();
+			return;
+		}
 		if (timer.current) {
 			clearTimeout(timer.current);
 		}
@@ -436,19 +452,25 @@ export function DatabaseView({
 		return () => window.removeEventListener("popstate", onPopState);
 	}, []);
 
-	const changeView = (patch: Partial<View>) =>
+	const changeView = (patch: Partial<View>, added?: PropertyDef[]) =>
 		saveViews(
-			views.map((item) => (item.id === view.id ? { ...item, ...patch } : item))
+			views.map((item) => (item.id === view.id ? { ...item, ...patch } : item)),
+			added
 		);
 
+	/** Shows this view as another kind, with the property that kind goes by. */
+	const showAs = (type: ViewType) => {
+		const { added, patch } = setUpView(schema, type, view);
+		changeView({ ...patch, type }, added);
+	};
+
 	const addView = (type: ViewType) => {
-		const groupBy =
-			type === "board" ? (groupPropertyOf(schema, view)?.id ?? null) : null;
+		const { added, patch } = setUpView(schema, type, view);
 		const made = normalizeView(
-			{ groupBy, name: freshName(views, VIEW_NAME[type]), type },
+			{ ...patch, name: freshName(views, VIEW_NAME[type]), type },
 			newId()
 		);
-		saveViews([...views, made]);
+		saveViews([...views, made], added);
 		pick(made.id);
 	};
 
@@ -572,7 +594,14 @@ export function DatabaseView({
 			if (Object.keys(values).length > 0) {
 				await setRowValues(workspace, made.path, values);
 			}
-			const row: DatabaseRow = { path: made.path, title: made.title, values };
+			const row: DatabaseRow = {
+				cover: null,
+				icon: null,
+				intro: "",
+				path: made.path,
+				title: made.title,
+				values,
+			};
 			setRows((list) => [...(list ?? []), row]);
 			onChanged();
 			return row;
@@ -607,18 +636,10 @@ export function DatabaseView({
 		return null;
 	}
 
-	const groupBy = view.type === "board" ? groupPropertyOf(schema, view) : null;
-	const table = view.type === "table" || (view.type === "board" && !groupBy);
-	// The table sorts in the grid; the other views sort here, a calendar
-	// shown as a list by its date.
-	const byDate: Sort[] =
-		view.type === "calendar" && view.dateProperty && view.sorts.length === 0
-			? [{ direction: "asc", property: view.dateProperty }]
-			: view.sorts;
 	const shown = applyView(
 		rows,
 		schema,
-		{ filter: view.filter, sorts: table ? [] : byDate },
+		{ filter: view.filter, sorts: sortsFor(schema, view) },
 		rowValue
 	);
 
@@ -629,7 +650,6 @@ export function DatabaseView({
 					active={view}
 					onAdd={addView}
 					onPick={pick}
-					schema={schema}
 					views={views}
 				/>
 				<FilterMenu
@@ -650,6 +670,7 @@ export function DatabaseView({
 					onChange={changeView}
 					onDelete={remove}
 					onDuplicate={duplicate}
+					onType={showAs}
 					schema={schema}
 					view={view}
 					views={views}
@@ -666,7 +687,7 @@ export function DatabaseView({
 					view={view}
 				/>
 			</div>
-			{table ? (
+			{view.type === "table" ? (
 				<DatabaseTable
 					key={view.id}
 					onCreate={() => create(valuesForView(schema, view))}
@@ -680,32 +701,21 @@ export function DatabaseView({
 					storageKey={`ground:grid-view:${workspace.id}:${path}:${view.id}`}
 					view={view}
 				/>
-			) : null}
-			{groupBy && !table ? (
-				<DatabaseBoard
-					groupBy={groupBy}
-					onCreate={(value) =>
-						newRow(value === null ? {} : { [groupBy.name]: value })
-					}
-					onMove={(rowPath, value) =>
-						edit([{ path: rowPath, values: { [groupBy.name]: value } }])
-					}
+			) : (
+				<ViewBody
+					key={view.id}
+					onCreate={newRow}
+					onEdit={edit}
 					onOpenRow={onOpenRow}
+					onSetUp={() => showAs(view.type)}
 					onTrash={(rowPath) => trash([rowPath])}
+					onZoom={(zoom) => changeView({ zoom })}
 					rows={shown}
 					schema={schema}
+					storageKey={`ground:view-place:${workspace.id}:${path}:${view.id}:${view.type}`}
 					view={view}
 				/>
-			) : null}
-			{view.type === "list" || view.type === "calendar" ? (
-				<DatabaseList
-					onCreate={() => newRow()}
-					onOpenRow={onOpenRow}
-					rows={shown}
-					schema={schema}
-					view={view}
-				/>
-			) : null}
+			)}
 		</div>
 	);
 }

@@ -393,6 +393,27 @@ export function PageView({
 	);
 	const views = useMemo(() => database?.viewsOf(rows) ?? [], [database, rows]);
 
+	// The `.base` file beside a database follows a rename, or a schema that
+	// changed elsewhere, when the database is opened.
+	const shownPath = page?.path ?? null;
+	useEffect(() => {
+		if (database && shownPath) {
+			saving.current = saving.current
+				.then(() => {
+					const { current } = pageRef;
+					return current?.path === shownPath
+						? database.syncBaseFile(
+								workspace,
+								shownPath,
+								current.file.frontMatter.meta.database,
+								false
+							)
+						: undefined;
+				})
+				.catch(() => undefined);
+		}
+	}, [database, shownPath, workspace]);
+
 	useEffect(() => {
 		if (page || error) {
 			pageShown();
@@ -465,21 +486,35 @@ export function PageView({
 	// A database's views live next to its properties in the `database` key.
 	// `forPath` is the database they belong to: edits still waiting when that
 	// page is left are written to its file, not to the page opened next.
-	const changeViews = (next: unknown, forPath: string) => {
+	// Views that needed a property the database had not, bring it in `added`.
+	const changeViews = (next: unknown, added: unknown[], forPath: string) => {
+		let changed: JsonValue = null;
 		const edit = (before: NoteMeta): NoteMeta => {
 			const old = before.database;
 			const kept =
 				old && typeof old === "object" && !Array.isArray(old) ? old : {};
-			const saved = JSON.parse(JSON.stringify(next)) as JsonValue;
-			return { ...before, database: { ...kept, views: saved } };
+			const saved = JSON.parse(JSON.stringify({ added, next })) as {
+				added: JsonValue[];
+				next: JsonValue;
+			};
+			const properties = Array.isArray(kept.properties) ? kept.properties : [];
+			changed = {
+				...kept,
+				properties: [...properties, ...saved.added],
+				views: saved.next,
+			};
+			return { ...before, database: changed };
 		};
 		if (pageRef.current?.path === forPath) {
 			changeMeta(edit);
-			return;
+		} else {
+			saving.current = saving.current
+				.then(() => setNoteMeta(workspace, forPath, edit))
+				.catch(() => onSaveState("error"));
 		}
 		saving.current = saving.current
-			.then(() => setNoteMeta(workspace, forPath, edit))
-			.catch(() => onSaveState("error"));
+			.then(() => database?.syncBaseFile(workspace, forPath, changed, true))
+			.catch(() => undefined);
 	};
 
 	if (error) {
@@ -533,8 +568,12 @@ export function PageView({
 						key={page.path}
 						onChanged={onTreeChange}
 						onOpenRow={onOpenPath}
-						onViewsChange={(next) =>
-							changeViews(next.map(database.viewToFrontMatter), page.path)
+						onViewsChange={(next, added) =>
+							changeViews(
+								next.map(database.viewToFrontMatter),
+								added,
+								page.path
+							)
 						}
 						path={page.path}
 						schema={schema}

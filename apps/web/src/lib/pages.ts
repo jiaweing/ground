@@ -16,10 +16,12 @@ import {
 import { noteHeader } from "@ground/core/files/note-header";
 import { splitFrontMatter } from "@ground/core/files/note-text";
 import {
+	BASE_EXT,
 	childrenDirOf,
 	dirname,
 	joinPath,
 	NOTE_EXT,
+	OWN_BASE,
 	stemOf,
 	TRASH_DIR,
 } from "@ground/core/files/paths";
@@ -353,6 +355,31 @@ const copyDir = async (
 };
 
 /**
+ * Takes the `.base` file Ground wrote for a database along when its note
+ * moves. One the user made stays where it is.
+ */
+const moveOwnBase = async (
+	from: FileSystemDirectoryHandle,
+	stem: string,
+	to: FileSystemDirectoryHandle,
+	name: string
+): Promise<void> => {
+	const base = await from
+		.getFileHandle(`${stem}${BASE_EXT}`)
+		.catch(() => null);
+	const text = base ? await (await base.getFile()).text() : "";
+	if (!text.startsWith(OWN_BASE)) {
+		return;
+	}
+	await from.removeEntry(`${stem}${BASE_EXT}`);
+	const target = `${name}${BASE_EXT}`;
+	const taken = await to.getFileHandle(target).catch(() => null);
+	if (!taken) {
+		await writeText(to, target, text);
+	}
+};
+
+/**
  * Renames a page: the file, its `title:` when the name cannot hold the title,
  * and its folder of subpages. Returns the new path.
  */
@@ -387,6 +414,7 @@ export const renamePage = async (
 		await dir.removeEntry(`${oldStem}${NOTE_EXT}`);
 		await writeText(workspace.root, path, text);
 		await dir.removeEntry(temp);
+		await moveOwnBase(dir, oldStem, dir, stem).catch(() => undefined);
 		// A change of case only keeps the folder: it is the same folder on Windows and macOS.
 		if (children && nameKey(stem) !== nameKey(oldStem)) {
 			await copyDir(
@@ -438,6 +466,7 @@ const moveNote = async (
 	if (children) {
 		await from.removeEntry(stem, { recursive: true });
 	}
+	await moveOwnBase(from, stem, to, name).catch(() => undefined);
 };
 
 const isEmptyDir = async (dir: FileSystemDirectoryHandle): Promise<boolean> => {
@@ -542,15 +571,23 @@ export const deleteForever = async (
 	const dir = await dirAt(workspace.root, joinPath(TRASH_DIR, dirPath));
 	await dir.removeEntry(`${stem}${NOTE_EXT}`);
 	await dir.removeEntry(stem, { recursive: true }).catch(() => undefined);
+	await dir.removeEntry(`${stem}${BASE_EXT}`).catch(() => undefined);
 	await pruneTrash(workspace.root, dirPath);
 };
 
 /** One row of a database: a child note and its values by property name. */
 export interface DatabaseRow {
+	cover: NoteMeta["cover"];
+	icon: NoteMeta["icon"];
+	/** The start of its text, as written: what a gallery card without a cover shows. */
+	intro: string;
 	path: string;
 	title: string;
 	values: Props;
 }
+
+/** How much of a row's text is kept for its card. */
+const INTRO = 600;
 
 const CRLF = /\r\n/g;
 const LF = /\n/g;
@@ -616,10 +653,12 @@ export const readRows = async (
 		notes.map(async ([name, handle]): Promise<DatabaseRow> => {
 			const text = (await (await handle.getFile()).text()).replace(BOM, "");
 			const stem = name.slice(0, -NOTE_EXT.length);
-			const { meta, props } = parseFrontMatter(
-				splitFrontMatter(text.replace(CRLF, "\n")).yaml
-			);
+			const { body, yaml } = splitFrontMatter(text.replace(CRLF, "\n"));
+			const { meta, props } = parseFrontMatter(yaml);
 			return {
+				cover: meta.cover,
+				icon: meta.icon,
+				intro: body.slice(0, INTRO),
 				path: joinPath(dirPath, name),
 				title: titleFromFile(stem, meta.title),
 				values: props,
