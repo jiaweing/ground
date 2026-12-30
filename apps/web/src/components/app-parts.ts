@@ -1,6 +1,5 @@
 import { later } from "@/components/later";
 import { loadAll, part } from "@/lib/parts";
-import { problemScreen } from "@/lib/problem-parts";
 
 /**
  * What the window does not need to show a page, each in a file of its own.
@@ -28,6 +27,8 @@ const notionImportDialog = part(() =>
 		(file) => file.NotionImportDialog
 	)
 );
+/** Fetched here so the error screen also shows without a connection. */
+const problemScreen = part(() => import("@/components/problem-screen"));
 const reportDialog = part(() =>
 	import("@/components/report-dialog").then((file) => file.ReportDialog)
 );
