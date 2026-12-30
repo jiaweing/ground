@@ -61,6 +61,15 @@ const toggleFull = (frame: HTMLElement, video: PhoneVideo) => {
 	}
 };
 
+const toggleSound = (video: HTMLVideoElement): void => {
+	if (video.muted || video.volume === 0) {
+		video.muted = false;
+		video.volume ||= 1;
+	} else {
+		video.muted = true;
+	}
+};
+
 /** What a key does, or null when the player leaves it alone. */
 const keyAction = (
 	key: string,
@@ -84,9 +93,7 @@ const keyAction = (
 		case "end":
 			return () => seekTo(video, video.duration);
 		case "m":
-			return () => {
-				video.muted = !video.muted;
-			};
+			return () => toggleSound(video);
 		case "f":
 			return () => toggleFull(frame, video);
 		default:
@@ -320,14 +327,7 @@ export function VideoPlayer({
 						aria-label={silent ? "Sound on" : "Mute"}
 						className={BUTTON}
 						data-control="button"
-						onClick={withVideo((element) => {
-							if (silent) {
-								element.muted = false;
-								element.volume ||= 1;
-							} else {
-								element.muted = true;
-							}
-						})}
+						onClick={withVideo(toggleSound)}
 						type="button"
 					>
 						{silent ? (
