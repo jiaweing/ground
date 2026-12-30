@@ -102,6 +102,19 @@ FunctionEnd
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x0000, p 0, p 0)'
 !macroend
 
+; Finish starts the app and then makes the desktop shortcut, and the setup window
+; stays over the app until both are done, seconds on a slow PC (jiaweing/ground#17).
+; MUI calls this before either, so the window goes as soon as Finish is pressed.
+!macro NSIS_HOOK_PREFINISHPAGE
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE GroundFinishLeave
+!macroend
+
+Function GroundFinishLeave
+  ; Only the window in front may pass that on (ASFW_ANY), so before it hides.
+  System::Call 'user32::AllowSetForegroundWindow(i -1)'
+  HideWindow
+FunctionEnd
+
 ; The welcome and finish pages' sidebar art (bundle.windows.nsis.sidebarImage,
 ; installer-sidebar.bmp, 164x314). MUI stretches that one bitmap to the page's
 ; size, so at 125%, 150% or 200% display scale it would come out blocky. MUI's

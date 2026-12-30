@@ -192,7 +192,7 @@ const BLOCKS_MD = [
 	"",
 ].join("\n");
 
-async function importPage(
+export async function importPage(
 	page: Page,
 	variant: Variant,
 	{ markdown, name, text }: { markdown: string; name: string; text: string }
@@ -218,7 +218,7 @@ const importBlocks = (page: Page, variant: Variant): Promise<void> =>
 	});
 
 /** A page longer than the window, so it scrolls under the desktop title bar. */
-const LONG_MD = [
+export const LONG_MD = [
 	"# Field notes",
 	"",
 	...Array.from({ length: 12 }, (_, index) => [
@@ -1740,28 +1740,35 @@ const notionExport = (): Record<string, string> => {
 	};
 };
 
+/**
+ * The Ask AI panel with an answer, in one of the sidebar styles. The answer is
+ * MOCKED (see mockChatModel): no AI provider is called.
+ */
+const askAi =
+	(style: "standard" | "inset" | "floating"): Scene["act"] =>
+	async (page, { variant }) => {
+		await mockChatModel(page);
+		await importCoast(page, variant);
+		await page.evaluate((value) => {
+			localStorage.setItem("ground:sidebar-style", value);
+			window.dispatchEvent(new Event("ground:sidebar-style"));
+		}, style);
+		await page.getByRole("button", { exact: true, name: "Ask AI" }).click();
+		const question = page.getByRole("textbox", { name: "Question" });
+		await question.fill(ASK_QUESTION);
+		await question.press("Enter");
+		const panel = variant.mobile
+			? page.getByRole("dialog")
+			: page.locator('[data-slot="ask-panel"]');
+		await panel.getByText("Sources", { exact: true }).waitFor();
+		await panel.getByRole("button", { name: "Send" }).waitFor();
+		await page.mouse.move(120, 900);
+		await page.waitForTimeout(400);
+	};
+
 /** The new landing page set (issue #41): shoot with SHOTS_DESKTOP=1600x1000. */
 const LANDING_SCENES: Scene[] = [
-	{
-		// The answer is MOCKED (see mockChatModel): no AI provider is called.
-		act: async (page, { variant }) => {
-			await mockChatModel(page);
-			await importCoast(page, variant);
-			await page.getByRole("button", { exact: true, name: "Ask AI" }).click();
-			const question = page.getByRole("textbox", { name: "Question" });
-			await question.fill(ASK_QUESTION);
-			await question.press("Enter");
-			const panel = variant.mobile
-				? page.getByRole("dialog")
-				: page.locator('[data-slot="ask-panel"]');
-			await panel.getByText("Sources", { exact: true }).waitFor();
-			await panel.getByRole("button", { name: "Send" }).waitFor();
-			await page.mouse.move(120, 900);
-			await page.waitForTimeout(400);
-		},
-		fresh: true,
-		name: "ask-ai",
-	},
+	{ act: askAi("standard"), fresh: true, name: "ask-ai" },
 	{
 		act: async (page, { variant }) => {
 			await guideOpen(page);
@@ -1848,6 +1855,18 @@ export const SCENES: Scene[] = [
 	},
 	{ act: styled("inset"), fresh: true, name: "inset", only: "desktop" },
 	{ act: styled("floating"), fresh: true, name: "floating", only: "desktop" },
+	{
+		act: askAi("inset"),
+		fresh: true,
+		name: "ask-ai-inset",
+		only: "desktop",
+	},
+	{
+		act: askAi("floating"),
+		fresh: true,
+		name: "ask-ai-floating",
+		only: "desktop",
+	},
 	{
 		act: titleBar("standard"),
 		fresh: true,

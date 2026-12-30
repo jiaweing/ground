@@ -6,7 +6,8 @@
 # both in the default folder and in a folder of its own; the others through the wizard.
 # Fails on any error box, when the setup does not end, when the app in the folder it was in
 # is not the new version, when the old Software\amajor\Ground key is left, when the notes
-# folder setting or the notes change, or when the new version does not start.
+# folder setting or the notes change, or when the new version does not start. In the wizard also
+# when the setup window stays after Finish or the app does not come to the front (jiaweing/ground#17).
 #
 # It removes the Ground that is on the machine, with its settings, so it runs only in CI
 # or with -Disposable.
@@ -244,13 +245,20 @@ function Test-Upgrade([string]$Old, [string]$How, [string]$Folder) {
 	}
 	if (-not $app) { throw "Ground did not start after the setup" }
 	if ($app.Path -ne $exe) { throw "the running app is $($app.Path)" }
-	$front = [Win]::Pid([Win]::GetForegroundWindow()) -eq $app.Id
+	$front = $false
+	foreach ($i in 1..10) {
+		$front = [Win]::Pid([Win]::GetForegroundWindow()) -eq $app.Id
+		if ($front) { break }
+		Start-Sleep -Milliseconds 500
+	}
 	Start-Sleep 8
 	Save-Shot $app.MainWindowHandle "$case-app"
 	Stop-Ground
 	$saved = Get-ChildItem $appData -Filter "folder*" | ForEach-Object { [IO.File]::ReadAllText($_.FullName).Replace("\\", "\") }
 	if (-not ("$saved".Contains($notes))) { throw "the notes folder setting is now: $saved" }
 	if ([IO.File]::ReadAllText("$notes\Kept.md") -ne $page) { throw "the page changed" }
+	if ($How -eq "wizard" -and $finishMs -gt 1000) { throw "the setup window stayed $finishMs ms after Finish" }
+	if ($How -eq "wizard" -and -not $front) { throw "the app did not come to the front after Finish" }
 	$finish = if ($null -ne $finishMs) { "; setup window gone $finishMs ms after Finish" }
 	Write-Output "  PASS: $now in $at, notes folder kept, app started$(if ($front) { ' in front' })$finish"
 }

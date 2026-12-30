@@ -35,6 +35,8 @@ jobs:
         working-directory: apps/web
       - name: First load size
         run: bun scripts/checks/first-load.ts
+      - name: Print a long page
+        run: bun scripts/checks/print.ts
 
   # Rust check for the desktop app on every push (20 Dec 2026, Infra: replaces the Azure ryu-build-ground image,
   # since public repos build on GitHub Actions only). Full installers still build in release.yml.

@@ -35,11 +35,13 @@
 	display: none;
 }
 
-/* The page column is a card in Inset: the buttons follow its top bar. */
+/*
+ * The buttons follow the top bar of a card at the right edge: the page column
+ * or Ask AI in Inset, Ask AI in Floating.
+ */
 @media (min-width: 48rem) {
-	:root[data-window]:has([data-sidebar-style="inset"]):not(
-			:has([data-slot="ask-panel"])
-		)
+	[data-window]:has([data-sidebar-style="inset"]) [data-tauri-decorum-tb],
+	[data-window]:has([data-sidebar-style="floating"] [data-slot="ask-panel"])
 		[data-tauri-decorum-tb] {
 		top: calc(0.5rem + (var(--window-bar) - 2rem) / 2) !important;
 		right: 1rem !important;
@@ -202,4 +204,35 @@
 /* Side drawers open below the window buttons. */
 :root[data-window] [data-slot="drawer"] > [role="dialog"] {
 	top: calc(var(--window-bar) + var(--drawer-gap));
+}
+
+/*
+ * On paper: the page alone, on as many sheets as it needs. On screen it scrolls
+ * inside a frame as tall as the window, which would print as one sheet. A file
+ * keeps its frame, as its viewer lays it out to fit.
+ */
+@media print {
+	[data-slot="sidebar"],
+	[data-slot="ask-panel"],
+	[data-slot="ask-ai-selection"],
+	[data-slot="bar-veil"],
+	[data-slot="seasonal-bar"],
+	[data-slot="page-column"] > header,
+	[data-sonner-toaster],
+	[data-tauri-decorum-tb] {
+		display: none !important;
+	}
+
+	[data-sidebar-style]:not(:has([data-slot="file-view"])),
+	[data-sidebar-style]:not(:has([data-slot="file-view"]))
+		:is([data-slot="page-column"], [data-slot="page-scroll"]) {
+		display: block;
+		height: auto;
+		padding: 0 !important;
+		margin: 0;
+		overflow: visible;
+		background: none;
+		border-radius: 0;
+		box-shadow: none;
+	}
 }

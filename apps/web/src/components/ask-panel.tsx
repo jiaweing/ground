@@ -43,6 +43,8 @@ import {
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { useLocalChat } from "@/lib/local-chat";
 import { askShortcut } from "@/lib/shortcuts";
+import { askPanelClass } from "@/lib/sidebar-layout";
+import { useSidebarStyle } from "@/lib/sidebar-style";
 import type { TreeNode, Workspace } from "@/lib/workspace";
 
 const HIGHLIGHT_MS = 1000;
@@ -111,6 +113,7 @@ export function AskPanel({
 }) {
 	const wide = useMedia("(min-width: 1100px)");
 	const phone = usePhone();
+	const sidebarStyle = useSidebarStyle();
 	const saved = useChatModel();
 	const { settings } = saved;
 	const ready = chatReady(saved);
@@ -442,7 +445,7 @@ export function AskPanel({
 	return (
 		<aside
 			aria-label="Ask AI"
-			className="flex h-svh w-[400px] shrink-0 flex-col bg-sidebar"
+			className={askPanelClass(sidebarStyle)}
 			data-slot="ask-panel"
 		>
 			{header}

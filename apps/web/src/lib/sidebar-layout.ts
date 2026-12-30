@@ -135,6 +135,12 @@ export function useSidebarLayout() {
 
 export type SidebarLayout = ReturnType<typeof useSidebarLayout>;
 
+/** The card of Floating: the sidebar, its peek and the Ask AI panel. */
+const FLOATING_CARD = "md:overflow-hidden md:rounded-2xl md:shadow-float";
+/** The card of Inset: the page column and the Ask AI panel. */
+const INSET_CARD =
+	"md:my-2 md:mr-2 md:overflow-hidden md:rounded-2xl md:shadow-sm";
+
 /** Classes of the desktop sidebar for its style, and whether it is hidden or peeking. */
 export const asideClass = (
 	style: SidebarStyle,
@@ -146,8 +152,7 @@ export const asideClass = (
 		// Standard shares the page's surface; a card (Floating, peek) and the
 		// Inset window take the sidebar fill.
 		style === "standard" && !hidden ? "bg-background" : "bg-sidebar",
-		(style === "floating" || hidden) &&
-			"md:overflow-hidden md:rounded-2xl md:shadow-float",
+		(style === "floating" || hidden) && FLOATING_CARD,
 		style === "floating" && !hidden && "md:my-2 md:ml-2",
 		// Hidden: the sidebar leaves the layout and slides in over the page
 		// while the pointer is at the left edge.
@@ -160,7 +165,19 @@ export const asideClass = (
 export const pageColumnClass = (style: SidebarStyle, hidden: boolean): string =>
 	cn(
 		"flex min-w-0 flex-1 flex-col bg-background",
-		style === "inset" &&
-			"md:my-2 md:mr-2 md:overflow-hidden md:rounded-2xl md:shadow-sm",
+		style === "inset" && INSET_CARD,
 		style === "inset" && hidden && "md:ml-2"
+	);
+
+/**
+ * Classes of the Ask AI panel on the right: on the page's surface, a second
+ * page card in Inset, and the sidebar's card on the other side in Floating.
+ */
+export const askPanelClass = (style: SidebarStyle): string =>
+	cn(
+		"flex w-[400px] shrink-0 flex-col",
+		style === "floating" ? "bg-sidebar" : "bg-background",
+		style === "inset" && INSET_CARD,
+		style === "floating" && FLOATING_CARD,
+		style === "floating" && "md:my-2 md:mr-2"
 	);

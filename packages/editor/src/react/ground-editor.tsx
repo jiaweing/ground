@@ -540,7 +540,7 @@ export function GroundEditor({
 					>
 						<PlateContent
 							aria-label="Page content"
-							className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none [&_strong]:font-medium"
+							className="min-h-[30vh] pb-[30vh] text-base leading-[1.6] outline-none print:min-h-0 print:pb-0 [&_strong]:font-medium"
 							renderChunk={renderChunk}
 						/>
 					</PlateContainer>
