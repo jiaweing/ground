@@ -364,9 +364,7 @@ const moveOwnBase = async (
 	to: FileSystemDirectoryHandle,
 	name: string
 ): Promise<void> => {
-	const base = await from
-		.getFileHandle(`${stem}${BASE_EXT}`)
-		.catch(() => null);
+	const base = await from.getFileHandle(`${stem}${BASE_EXT}`).catch(() => null);
 	const text = base ? await (await base.getFile()).text() : "";
 	if (!text.startsWith(OWN_BASE)) {
 		return;

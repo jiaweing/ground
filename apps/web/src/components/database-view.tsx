@@ -609,8 +609,8 @@ export function DatabaseView({
 		[workspace, path, onChanged]
 	);
 
-	const newRow = (extra: Props = {}) =>
-		create({ ...valuesForView(schema, view), ...extra }).then(
+	const newRow = (values: Props = {}) =>
+		create({ ...valuesForView(schema, view), ...values }).then(
 			(row) => onOpenRow(row.path),
 			() => toast.error("The row could not be added to the folder.")
 		);
@@ -646,12 +646,7 @@ export function DatabaseView({
 	return (
 		<div className="mb-2 flex flex-col">
 			<div className="flex h-9 items-center gap-1">
-				<ViewTabs
-					active={view}
-					onAdd={addView}
-					onPick={pick}
-					views={views}
-				/>
+				<ViewTabs active={view} onAdd={addView} onPick={pick} views={views} />
 				<FilterMenu
 					onChange={(filter: FilterGroup | null) => changeView({ filter })}
 					onOpenChange={(next) => setOpen(next ? "filter" : null)}

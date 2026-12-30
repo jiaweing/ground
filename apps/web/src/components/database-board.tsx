@@ -129,8 +129,8 @@ function Card({
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					aria-label={`More for ${row.title}`}
-					data-no-drag
 					className="absolute top-1.5 right-1.5 z-1 flex size-6 items-center justify-center rounded-lg text-muted-foreground opacity-0 pointer-coarse:opacity-100 transition-opacity hover:bg-muted focus-visible:bg-muted focus-visible:opacity-100 group-hover/card:opacity-100 data-popup-open:opacity-100"
+					data-no-drag
 				>
 					<MoreHorizontal className="size-4" />
 				</DropdownMenuTrigger>

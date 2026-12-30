@@ -34,12 +34,19 @@ export const dayOf = (value: PropertyValue | undefined): number | null => {
 		const at = new Date(text);
 		return Number.isNaN(at.getTime()) ? null : localDay(at);
 	}
-	const day = numberOf(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+	const day = numberOf(
+		Number(match[1]),
+		Number(match[2]) - 1,
+		Number(match[3])
+	);
 	return dayKey(day) === match[0] ? day : null;
 };
 
 /** The same value on another day: a time of day stays as it is. */
-export const onDay = (value: PropertyValue | undefined, day: number): string => {
+export const onDay = (
+	value: PropertyValue | undefined,
+	day: number
+): string => {
 	if (
 		typeof value !== "string" ||
 		DATE_ONLY.test(value) ||
@@ -73,10 +80,10 @@ export const dateOf = (day: number): number =>
 	new Date(day * DAY_MS).getUTCDate();
 
 /** The days a month's grid shows: whole weeks, from the week of the first. */
-export const monthGrid = (month: number, weekStart: number): number[] => {
+export const monthGrid = (month: number, startsOn: number): number[] => {
 	const first = firstOfMonth(month);
 	const last = firstOfMonth(month + 1) - 1;
-	const from = first - ((weekdayOf(first) - weekStart + 7) % 7);
+	const from = first - ((weekdayOf(first) - startsOn + 7) % 7);
 	const weeks = Math.ceil((last - from + 1) / 7);
 	return Array.from({ length: weeks * 7 }, (_, at) => from + at);
 };

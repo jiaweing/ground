@@ -152,10 +152,7 @@ function PropertyChoice({
 		<DropdownMenuSub>
 			<DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
 			<DropdownMenuSubContent className="w-52">
-				<DropdownMenuRadioGroup
-					onValueChange={onPick}
-					value={chosen?.id ?? ""}
-				>
+				<DropdownMenuRadioGroup onValueChange={onPick} value={chosen?.id ?? ""}>
 					{children}
 					{properties.map((property) => (
 						<DropdownMenuRadioItem key={property.id} value={property.id}>

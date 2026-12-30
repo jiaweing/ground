@@ -115,7 +115,9 @@ export const setUpView = (
 		const end =
 			properties.find(
 				(p) =>
-					p.id === view.endDateProperty && p.type === "date" && p.id !== start.id
+					p.id === view.endDateProperty &&
+					p.type === "date" &&
+					p.id !== start.id
 			) ??
 			likelyEnd(properties, start) ??
 			date("End date");

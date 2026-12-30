@@ -31,9 +31,9 @@ describe("setUpView", () => {
 			const properties = [TITLE, ...setup.added];
 			expect(databaseSchemaSchema.safeParse({ properties }).success).toBe(true);
 			const ids = new Set(setup.added.map((property) => property.id));
-			expect(Object.values(setup.patch).every((id) => ids.has(String(id)))).toBe(
-				true
-			);
+			expect(
+				Object.values(setup.patch).every((id) => ids.has(String(id)))
+			).toBe(true);
 			return [type, setup.added.map((property) => property.name)];
 		});
 		expect(Object.fromEntries(added)).toEqual({

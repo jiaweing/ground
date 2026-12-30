@@ -25,7 +25,12 @@ const span = (start: string, end: string) => ({
 
 describe("days", () => {
 	test("a day reads back, also before 1970 and on leap days", () => {
-		for (const text of ["2026-12-30", "2024-02-29", "1969-12-31", "1900-03-01"]) {
+		for (const text of [
+			"2026-12-30",
+			"2024-02-29",
+			"1969-12-31",
+			"1900-03-01",
+		]) {
 			expect(dayKey(day(text))).toBe(text);
 		}
 	});
@@ -48,7 +53,10 @@ describe("days", () => {
 		const month = monthOf(day("2026-12-30"));
 		const monday = monthGrid(month, 1);
 		expect(monday.length % 7).toBe(0);
-		expect(monday.map(dayKey).slice(0, 2)).toEqual(["2026-11-30", "2026-12-01"]);
+		expect(monday.map(dayKey).slice(0, 2)).toEqual([
+			"2026-11-30",
+			"2026-12-01",
+		]);
 		expect(dayKey(monday.at(-1) ?? 0)).toBe("2027-01-03");
 		expect(weekdayOf(monthGrid(month, 0)[0] ?? -1)).toBe(0);
 	});

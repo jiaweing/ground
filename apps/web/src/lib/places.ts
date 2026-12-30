@@ -15,7 +15,9 @@ export interface Place {
 
 const NUMBER = "([+-]?\\d{1,3}(?:\\.\\d+)?)";
 const PAIR = new RegExp(`^\\s*${NUMBER}\\s*,\\s*${NUMBER}\\s*$`);
-const NAMED = new RegExp(`^(.*?)\\s*\\(\\s*${NUMBER}\\s*,\\s*${NUMBER}\\s*\\)$`);
+const NAMED = new RegExp(
+	`^(.*?)\\s*\\(\\s*${NUMBER}\\s*,\\s*${NUMBER}\\s*\\)$`
+);
 
 /** About a metre, so a file does not carry digits that mean nothing. */
 const DIGITS = 5;
@@ -39,7 +41,8 @@ export const placeOf = (value: PropertyValue): Place | null => {
 		: null;
 };
 
-const degrees = (value: number): string => String(Number(value.toFixed(DIGITS)));
+const degrees = (value: number): string =>
+	String(Number(value.toFixed(DIGITS)));
 
 /** A place as its property value. */
 export const placeText = ({ lat, lng, name }: Place): string => {
@@ -93,7 +96,10 @@ export const groupPlaces = <T extends { place: Place }>(
 	reach = 40
 ): PlaceGroup<T>[] => {
 	const size = WORLD * 2 ** zoom;
-	const cells = new Map<string, { at: [number, number]; group: PlaceGroup<T> }>();
+	const cells = new Map<
+		string,
+		{ at: [number, number]; group: PlaceGroup<T> }
+	>();
 	const groups: PlaceGroup<T>[] = [];
 	for (const item of items) {
 		const [x, y] = onMap(item.place).map((part) => part * size) as [
@@ -106,7 +112,9 @@ export const groupPlaces = <T extends { place: Place }>(
 			.flatMap((dx) =>
 				[-1, 0, 1].map((dy) => cells.get(`${column + dx}:${row + dy}`))
 			)
-			.find((cell) => cell && Math.hypot(cell.at[0] - x, cell.at[1] - y) < reach);
+			.find(
+				(cell) => cell && Math.hypot(cell.at[0] - x, cell.at[1] - y) < reach
+			);
 		if (near) {
 			near.group.items.push(item);
 			continue;

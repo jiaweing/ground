@@ -43,9 +43,7 @@ const push = (at: number, low: number, high: number): number => {
 	if (at < low + EDGE) {
 		return -Math.min(1, (low + EDGE - at) / EDGE) * SPEED;
 	}
-	return at > high - EDGE
-		? Math.min(1, (at - high + EDGE) / EDGE) * SPEED
-		: 0;
+	return at > high - EDGE ? Math.min(1, (at - high + EDGE) / EDGE) * SPEED : 0;
 };
 
 /** Scrolls what lies under the pointer when it is near an edge of it. */
@@ -151,7 +149,10 @@ export const watchDrags = <T>(
 			on.move(press.item, press.at);
 			return;
 		}
-		const far = Math.hypot(press.at.x - press.from.x, press.at.y - press.from.y);
+		const far = Math.hypot(
+			press.at.x - press.from.x,
+			press.at.y - press.from.y
+		);
 		if (press.touch && far > TOUCH_SLOP) {
 			drop(null);
 		} else if (!press.touch && far > MOUSE_SLOP) {

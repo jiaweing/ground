@@ -113,11 +113,11 @@ interface HeldBar {
 	bar: HTMLElement;
 	days: number;
 	edge: SpanMove;
+	/** Where the pointer went down. */
+	from: number;
 	left: string;
 	path: string;
 	scroll: number;
-	/** Where the pointer went down. */
-	from: number;
 	width: string;
 }
 
@@ -212,7 +212,7 @@ const ticksOf = (from: number, to: number, zoom: TimelineZoom): Tick[] => {
 const isWeekend = (day: number): boolean => weekdayOf(day) % 6 === 0;
 
 /** The months and days above the chart, and the lines behind it. */
-const Days = memo(function Days({
+const Days = memo(function DaysBehind({
 	dayWidth,
 	from,
 	now,
@@ -291,7 +291,7 @@ const Days = memo(function Days({
 	);
 });
 
-const Bar = memo(function Bar({
+const Bar = memo(function RowBar({
 	color,
 	left,
 	onKeyMove,
@@ -620,7 +620,9 @@ export function DatabaseTimeline({
 											aria-label={`Show ${row.title} on the timeline`}
 											className="sticky z-1 my-1 flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
 											onClick={() => showDay(span.start)}
-											style={{ left: side < 0 ? titles + 4 : titles + seen - 32 }}
+											style={{
+												left: side < 0 ? titles + 4 : titles + seen - 32,
+											}}
 											type="button"
 										>
 											{side < 0 ? (

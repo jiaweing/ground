@@ -75,7 +75,11 @@ describe("the .base file", () => {
 
 	test("a database without views gets one table", () => {
 		const base = parse(
-			baseFileText("Tasks.md", { properties: schema.properties.slice(0, 1) }, [])
+			baseFileText(
+				"Tasks.md",
+				{ properties: schema.properties.slice(0, 1) },
+				[]
+			)
 		);
 		expect(base).toEqual({
 			filters: { and: ['file.folder == "Tasks"', 'file.ext == "md"'] },

@@ -336,7 +336,9 @@ export const DATABASE_VIEW_SCENES: Scene[] = [
 				.getByRole("button")
 				.getAttribute("aria-label");
 			if (zoom !== "week" || again !== label) {
-				throw new Error(`After the reload: ${zoom}, "${again}", not "${label}"`);
+				throw new Error(
+					`After the reload: ${zoom}, "${again}", not "${label}"`
+				);
 			}
 			await dbArea(page)
 				.getByRole("button", { exact: true, name: "Month" })

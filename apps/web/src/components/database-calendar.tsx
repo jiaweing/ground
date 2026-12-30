@@ -200,7 +200,7 @@ function SmallDay({
 				{rows.slice(0, MOST).map((row) => (
 					<span className="flex rounded-full bg-foreground/40" key={row.path}>
 						<StatusDot row={row} status={status} />
-						<span className="size-1.5 rounded-full only:block not-only:hidden" />
+						<span className="not-only:hidden size-1.5 rounded-full only:block" />
 					</span>
 				))}
 			</span>
@@ -285,7 +285,7 @@ export function DatabaseCalendar({
 		setMonth(next);
 		setPicked(next === monthOf(now) ? now : firstOfMonth(next));
 	};
-	const row = { onKeyMove, onOpenRow, status };
+	const chip = { onKeyMove, onOpenRow, status };
 	const list = days.get(picked) ?? [];
 
 	return (
@@ -352,7 +352,7 @@ export function DatabaseCalendar({
 						<Day
 							key={day}
 							{...shared}
-							{...row}
+							{...chip}
 							onCreate={() => onCreate(dayKey(day))}
 						/>
 					);
@@ -368,7 +368,7 @@ export function DatabaseCalendar({
 							className="h-10 rounded-xl px-3 text-sm"
 							key={item.path}
 							row={item}
-							{...row}
+							{...chip}
 						/>
 					))}
 					<Button
