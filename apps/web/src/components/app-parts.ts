@@ -1,5 +1,6 @@
 import { later } from "@/components/later";
 import { loadAll, part } from "@/lib/parts";
+import { problemScreen } from "@/lib/problem-parts";
 
 /**
  * What the window does not need to show a page, each in a file of its own.
@@ -83,4 +84,5 @@ export const loadParts = (): Promise<void> =>
 		exportDialog,
 		notionImportDialog,
 		reportDialog,
+		problemScreen,
 	]);

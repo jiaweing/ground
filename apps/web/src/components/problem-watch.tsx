@@ -2,14 +2,38 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { ReportDialog } from "@/components/app-parts";
-import { watchProblems } from "@/lib/problems";
+import { problems } from "@/lib/problem-parts";
 import { setReportOpen, useReportOpen } from "@/lib/report-dialog";
 import { TEST_HASH } from "@/lib/test-problem";
+
+/** Collects errors until what keeps them is there, then hands over to it. */
+const watch = (): (() => void) => {
+	const waiting = new AbortController();
+	const { signal } = waiting;
+	const early: (ErrorEvent | PromiseRejectionEvent)[] = [];
+	const keep = (event: ErrorEvent | PromiseRejectionEvent): void => {
+		early.push(event);
+	};
+	window.addEventListener("error", keep, { signal });
+	window.addEventListener("unhandledrejection", keep, { signal });
+	let stop = () => waiting.abort();
+	problems.load().then(
+		({ watchProblems }) => {
+			if (!signal.aborted) {
+				waiting.abort();
+				stop = watchProblems(early);
+			}
+		},
+		// Without a connection the error screen still shows.
+		() => undefined
+	);
+	return () => stop();
+};
 
 /** Keeps uncaught errors on this device, and holds the "Report a problem" dialog. */
 export function ProblemWatch() {
 	const open = useReportOpen();
-	useEffect(watchProblems, []);
+	useEffect(watch, []);
 	return <ReportDialog onOpenChange={setReportOpen} open={open} />;
 }
 

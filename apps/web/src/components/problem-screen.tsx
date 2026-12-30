@@ -4,7 +4,13 @@ import { Button } from "@ground/ui/components/button";
 import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { GroundMark } from "@/components/ground-mark";
-import { APP_BUILD, APP_VERSION, keepProblem } from "@/lib/problems";
+import {
+	APP_BUILD,
+	APP_VERSION,
+	currentReport,
+	keepProblem,
+	openIssue,
+} from "@/lib/problems";
 import { reloadApp } from "@/lib/test-problem";
 
 /**
@@ -16,7 +22,8 @@ export function ProblemScreen({
 	onReport,
 }: {
 	error: Error;
-	onReport: (id: string) => void;
+	/** Opens the report dialog. Without it the report goes straight to GitHub. */
+	onReport?: () => void;
 }) {
 	const [id, setId] = useState("");
 	useEffect(() => {
@@ -54,7 +61,7 @@ export function ProblemScreen({
 					</Button>
 					<Button
 						className="tap-h"
-						onClick={() => onReport(id)}
+						onClick={onReport ?? (() => openIssue(currentReport(), id))}
 						variant="secondary"
 					>
 						Report a problem

@@ -206,15 +206,24 @@ const onRejection = (event: PromiseRejectionEvent): void => {
 	}
 };
 
-/** Watches for errors until the returned function runs. */
-export const watchProblems = (): (() => void) => {
+/** Watches for errors until the returned function runs. `early` came in before this file did. */
+export const watchProblems = (
+	early: readonly (ErrorEvent | PromiseRejectionEvent)[]
+): (() => void) => {
+	for (const event of early) {
+		if (event instanceof ErrorEvent) {
+			onError(event);
+		} else {
+			onRejection(event);
+		}
+	}
 	const controller = new AbortController();
 	const { signal } = controller;
 	window.addEventListener("error", onError, { signal });
 	window.addEventListener("unhandledrejection", onRejection, { signal });
-	const early = { capture: true, passive: true, signal };
-	window.addEventListener("click", onClick, early);
-	window.addEventListener("keydown", onKeyDown, early);
+	const first = { capture: true, passive: true, signal };
+	window.addEventListener("click", onClick, first);
+	window.addEventListener("keydown", onKeyDown, first);
 	return () => controller.abort();
 };
 
