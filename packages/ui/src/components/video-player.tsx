@@ -103,6 +103,28 @@ const SLIDER =
 	"h-8 min-w-0 cursor-pointer appearance-none rounded-full bg-[length:100%_4px] bg-center bg-no-repeat outline-none [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-foreground [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-foreground focus-visible:[&::-moz-range-thumb]:scale-150 focus-visible:[&::-webkit-slider-thumb]:scale-150";
 
 /**
+ * How long the video is, and `measuring` while that is being found out: a
+ * recording says it only once its end was looked for.
+ */
+function useLength() {
+	const measuring = useRef<boolean>(false);
+	const [duration, setDuration] = useState(0);
+	const onLength = (element: HTMLVideoElement) => {
+		if (Number.isFinite(element.duration)) {
+			setDuration(element.duration);
+			if (measuring.current) {
+				measuring.current = false;
+				element.currentTime = 0;
+			}
+		} else if (!measuring.current) {
+			measuring.current = true;
+			element.currentTime = PAST_THE_END;
+		}
+	};
+	return { duration, measuring, onLength };
+}
+
+/**
  * A video with Ground's own controls (docs/design/app-ui.md, Pictures and
  * videos in a page). Keys work while the focus is in it: space plays, the
  * arrows seek and set the volume, M mutes and F goes full screen.
@@ -119,12 +141,10 @@ export function VideoPlayer({
 }) {
 	const frame = useRef<HTMLDivElement | null>(null);
 	const video = useRef<HTMLVideoElement>(null);
-	/** A recording says how long it is only once its end was looked for. */
-	const measuring = useRef(false);
+	const { duration, measuring, onLength } = useLength();
 	const [playing, setPlaying] = useState(false);
 	const [started, setStarted] = useState(false);
 	const [time, setTime] = useState(0);
-	const [duration, setDuration] = useState(0);
 	const [sound, setSound] = useState({ muted: false, volume: 1 });
 	const [speed, setSpeed] = useState(1);
 	const [full, setFull] = useState(false);
@@ -183,19 +203,6 @@ export function VideoPlayer({
 			frame.current = null;
 		};
 	}, []);
-
-	const onLength = (element: HTMLVideoElement) => {
-		if (Number.isFinite(element.duration)) {
-			setDuration(element.duration);
-			if (measuring.current) {
-				measuring.current = false;
-				element.currentTime = 0;
-			}
-		} else if (!measuring.current) {
-			measuring.current = true;
-			element.currentTime = PAST_THE_END;
-		}
-	};
 
 	const silent = sound.muted || sound.volume === 0;
 	const hidden = playing && idle;

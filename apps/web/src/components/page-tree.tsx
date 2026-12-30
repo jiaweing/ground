@@ -483,8 +483,28 @@ export function PageTree({
 		}
 	};
 
+	const onStep = (
+		event: KeyboardEvent<HTMLDivElement>,
+		current: string,
+		to: Line | undefined
+	) => {
+		event.preventDefault();
+		if (to) {
+			moveTo(to.node.path, current, event.shiftKey);
+		} else if (event.key === "ArrowUp") {
+			// Above the first row is the one that goes back up.
+			rootRef.current?.querySelector<HTMLElement>("[data-level-up]")?.focus();
+		}
+	};
+
 	// The row back up: Left goes up as from any row, Down to the first one.
-	const onLevelKey = (event: KeyboardEvent<HTMLDivElement>) => {
+	const onLevelKey = (
+		event: KeyboardEvent<HTMLDivElement>,
+		target: HTMLElement
+	) => {
+		if (!target.closest("[data-level-up]")) {
+			return;
+		}
 		if (event.key === "ArrowLeft") {
 			event.preventDefault();
 			goUp();
@@ -507,9 +527,7 @@ export function PageTree({
 		const index = rows.findIndex((entry) => entry.node.path === path);
 		const row = rows[index];
 		if (!row) {
-			if (target.closest("[data-level-up]")) {
-				onLevelKey(event);
-			}
+			onLevelKey(event, target);
 			return;
 		}
 		const list =
@@ -521,15 +539,7 @@ export function PageTree({
 			view === "grid" ? Number(list?.dataset.columns) : null
 		);
 		if (step) {
-			event.preventDefault();
-			if (step.to) {
-				moveTo(step.to.node.path, row.node.path, event.shiftKey);
-			} else if (event.key === "ArrowUp") {
-				// Above the first row is the one that goes back up.
-				rootRef.current
-					?.querySelector<HTMLElement>("[data-level-up]")
-					?.focus();
-			}
+			onStep(event, row.node.path, step.to);
 			return;
 		}
 		if (event.key === "ArrowRight" || event.key === "ArrowLeft") {

@@ -422,9 +422,7 @@ export function MediaFileElement(props: PlateElementProps) {
 					// biome-ignore lint/a11y/useMediaCaption: user files carry no caption track
 					<audio className="w-full" controls src={href} />
 				) : null}
-				{asFile ? (
-					<FileRow href={href} label={label} url={url} />
-				) : null}
+				{asFile ? <FileRow href={href} label={label} url={url} /> : null}
 			</div>
 			{props.children}
 		</PlateElement>

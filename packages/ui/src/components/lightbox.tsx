@@ -67,7 +67,7 @@ export function Lightbox({
 	const area = useRef<HTMLDivElement | null>(null);
 	const drag = useRef<Drag | null>(null);
 	/** The press that ends now moved the picture, so it is not a click. */
-	const dragged = useRef(false);
+	const dragged = useRef<boolean>(false);
 	const [open, setOpen] = useState(true);
 	const [room, setRoom] = useState<Size>({ height: 0, width: 0 });
 	const [image, setImage] = useState<Size | null>(null);
@@ -229,7 +229,6 @@ export function Lightbox({
 						<div className="flex min-h-full w-max min-w-full items-center justify-center">
 							{src && !failed ? (
 								// biome-ignore lint/performance/noImgElement: a file from the user's folder
-								// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the bar has the same zoom as buttons
 								<img
 									alt={caption || "Image"}
 									className={cn(
