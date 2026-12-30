@@ -249,6 +249,13 @@
 		0 1px 4px oklch(0 0 0 / 40%), 0 12px 32px -6px oklch(0 0 0 / 60%);
 }
 
+/* The green branch of the sidebar tree, drawn from the top down. */
+@keyframes branch-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+
 @theme inline {
 	--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -262,6 +269,11 @@
 	--color-brand-foreground: var(--brand-foreground);
 	--color-selection: var(--selection);
 	--color-drop-line: var(--drop-line);
+	--color-tree-line: color-mix(
+		in oklab,
+		var(--muted-foreground) 35%,
+		var(--background)
+	);
 	--color-page-gray: var(--page-gray);
 	--color-page-gray-bg: var(--page-gray-bg);
 	--color-page-red: var(--page-red);

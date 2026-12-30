@@ -11,7 +11,7 @@ import {
 import { cn } from "@ground/ui/lib/utils";
 import { FileTextIcon, RotateCcwIcon, Trash2Icon, XIcon } from "lucide-react";
 import { type MouseEvent, useState } from "react";
-import { type MenuAnchor, pointAnchor } from "@/components/page-tree";
+import { type MenuAnchor, pointAnchor } from "@/components/page-menu";
 import type { TreeNode } from "@/lib/workspace";
 
 const ROW_BUTTON =

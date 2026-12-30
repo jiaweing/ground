@@ -3,6 +3,7 @@ import { ATTACHMENTS_DIR } from "@ground/core/files/paths";
 import { fileNode } from "@ground/core/files/tree";
 import type { ScanOptions } from "@/lib/desktop-folder";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
+import { findPath } from "@/lib/page-rows";
 import { rememberedPages } from "@/lib/remembered-pages";
 import {
 	hasFile,
@@ -57,22 +58,6 @@ export const isRenamed = (id: string, from: string, to: string): boolean => {
 		last !== undefined &&
 		movedPath(from, last.from, last.to) === to
 	);
-};
-
-export const findPath = (
-	nodes: TreeNode[],
-	path: string
-): TreeNode[] | null => {
-	for (const node of nodes) {
-		if (node.path === path) {
-			return [node];
-		}
-		const inner = findPath(node.children, path);
-		if (inner) {
-			return [node, ...inner];
-		}
-	}
-	return null;
 };
 
 /**

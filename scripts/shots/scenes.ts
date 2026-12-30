@@ -152,6 +152,8 @@ async function openWorkspaceMenu(
 	}
 	await sidebar(page, variant)
 		.getByRole("button", { exact: true, name: workspace })
+		// With several workspaces the list below has a row with the same name.
+		.first()
 		.click();
 	await page.getByRole("menuitem", { name: "Settings" }).waitFor();
 }
@@ -1294,6 +1296,254 @@ const WORKSPACE_SCENES: Scene[] = [
 	},
 ];
 
+/** The workspaces in the sidebar: switching, taking one off the list and closing the part. */
+async function sidebarWorkspaces(
+	page: Page,
+	variant: Variant,
+	style: "standard" | "inset" | "floating" = "standard"
+): Promise<void> {
+	await severalWorkspaces(page, variant);
+	await page.evaluate((value) => {
+		localStorage.setItem("ground:sidebar-style", value);
+	}, style);
+	await page.reload();
+	await expectPage(page, { ...BREAD, text: "strong flour, sifted" });
+	const list = sidebar(page, variant).getByRole("list", { name: "Workspaces" });
+	// Each workspace comes back on the page it had open.
+	await openDrawer(page, variant);
+	await list.getByRole("button", { exact: true, name: "Field notes" }).click();
+	await expectPage(page, RIDGE);
+	await openDrawer(page, variant);
+	await list.getByRole("button", { exact: true, name: "Recipes" }).click();
+	await expectPage(page, { ...BREAD, text: "strong flour, sifted" });
+	await openDrawer(page, variant);
+	await list.locator('[aria-current="true"]').getByText("Recipes").waitFor();
+	const header = sidebar(page, variant).getByRole("button", {
+		exact: true,
+		name: "Workspaces",
+	});
+	await header.click();
+	await list.waitFor({ state: "detached" });
+	await header.click();
+	await list.waitFor();
+	await page.mouse.move(900, 700);
+}
+
+const SIDEBAR_WORKSPACE_SCENES: Scene[] = [
+	{
+		act: (page, { variant }) => sidebarWorkspaces(page, variant),
+		fresh: true,
+		name: "sidebar-workspaces",
+	},
+	{
+		act: (page, { variant }) => sidebarWorkspaces(page, variant, "inset"),
+		fresh: true,
+		name: "sidebar-workspaces-inset",
+	},
+	{
+		act: (page, { variant }) => sidebarWorkspaces(page, variant, "floating"),
+		fresh: true,
+		name: "sidebar-workspaces-floating",
+	},
+	{
+		act: async (page, { variant }) => {
+			await sidebarWorkspaces(page, variant);
+			const pages = sidebar(page, variant);
+			await pages
+				.getByRole("button", { name: "More for the workspace Field notes" })
+				.click();
+			await page.getByRole("menuitem", { name: "Remove from list" }).click();
+			await page.getByText("Field notes is off the list.").waitFor();
+			await pages
+				.getByRole("button", { exact: true, name: "Field notes" })
+				.waitFor({ state: "detached" });
+		},
+		fresh: true,
+		name: "sidebar-workspace-removed",
+	},
+];
+
+/** A folder with a few levels of pages, for the sidebar's tree, list and grid. */
+const HANDBOOK: [string, string][] = [
+	["Design.md", "---\nicon: 🎨\n---\nColour belongs to content.\n"],
+	["Design/Colour.md", "One green, used sparingly.\n"],
+	["Design/Type.md", "Two weights, regular and medium.\n"],
+	["Engineering.md", "How the parts fit together.\n"],
+	["Engineering/Architecture.md", "Files first, then the index.\n"],
+	["Engineering/Architecture/File format.md", "Plain Markdown.\n"],
+	["Engineering/Architecture/Sync engine.md", "Each note is a document.\n"],
+	["Engineering/On call.md", "One week each.\n"],
+	["Engineering/Release checklist.md", "Build, test, publish.\n"],
+	["People/Onboarding.md", "---\nicon: 👋\n---\nThe first week.\n"],
+	["People/Time off.md", "Ask a week ahead.\n"],
+	["Roadmap.md", "---\nicon: 🧭\n---\nWhat comes next.\n"],
+];
+const SYNC = {
+	path: "Engineering/Architecture/Sync engine.md",
+	text: "Each note",
+	workspace: "Handbook",
+};
+
+const openDrawer = async (page: Page, variant: Variant): Promise<void> => {
+	if (variant.mobile) {
+		await page.getByRole("button", { name: "Open pages" }).click();
+	}
+};
+
+/** The Handbook folder in its tree, open on a page three levels down. */
+async function openHandbook(page: Page, variant: Variant): Promise<void> {
+	await withFolders(page);
+	await writeFolder(page, "Handbook", HANDBOOK);
+	await openFolder(page, variant, "Handbook");
+	await page.getByLabel("Page content").getByText("Colour belongs").waitFor();
+	await openDrawer(page, variant);
+	const pages = sidebar(page, variant);
+	await pages.getByRole("button", { name: "Expand Engineering" }).click();
+	await pages.getByRole("button", { name: "Expand Architecture" }).click();
+	await pages.getByRole("button", { exact: true, name: "Sync engine" }).click();
+	await expectPage(page, SYNC);
+	await openDrawer(page, variant);
+	await page.mouse.move(900, 600);
+	await page.waitForTimeout(600);
+}
+
+async function chooseView(
+	page: Page,
+	variant: Variant,
+	view: "Grid" | "List" | "Tree"
+): Promise<void> {
+	await sidebar(page, variant)
+		.getByRole("button", { name: "Page view" })
+		.click();
+	await page.getByRole("menuitemradio", { name: view }).click();
+	await page.getByRole("menuitemradio", { name: view }).waitFor({
+		state: "detached",
+	});
+}
+
+/** Waits until the sidebar row with the focus is `title`. */
+const expectFocus = async (page: Page, title: string): Promise<void> => {
+	await page.waitForFunction(
+		(wanted) =>
+			document.activeElement
+				?.closest("[data-tree-path]")
+				?.querySelector("[data-row-main]")?.textContent === wanted,
+		title,
+		{ timeout: 3000 }
+	);
+};
+
+/** In and out of pages in the list and the grid, by keyboard, click and drag. */
+async function walkViews(page: Page, variant: Variant): Promise<void> {
+	await openHandbook(page, variant);
+	const pages = sidebar(page, variant);
+	const row = (title: string) =>
+		pages.locator("[data-row-main]").filter({ hasText: title });
+	const inside = (title: string) =>
+		pages.getByRole("button", { name: `Show what is inside ${title}` });
+	await chooseView(page, variant, "List");
+	await row("File format").waitFor();
+	await row("Sync engine").focus();
+	await page.keyboard.press("ArrowLeft");
+	await expectFocus(page, "Architecture");
+	await page.keyboard.press("ArrowRight");
+	await expectFocus(page, "File format");
+	await page.keyboard.press("ArrowLeft");
+	await page.keyboard.press("ArrowLeft");
+	await expectFocus(page, "Engineering");
+	await chooseView(page, variant, "Grid");
+	await row("Design").focus();
+	await page.keyboard.press("ArrowRight");
+	await expectFocus(page, "Engineering");
+	await page.keyboard.press("End");
+	await expectFocus(page, "Roadmap");
+	await page.keyboard.press("Home");
+	await expectFocus(page, "Design");
+	await page.keyboard.press("ArrowDown");
+	await expectFocus(page, variant.mobile ? "Design" : "People");
+	if (!variant.mobile) {
+		// Onto a tile goes inside it; onto the back row comes out again.
+		await row("Roadmap").dragTo(row("Design"));
+		await inside("Design").getByText("3").waitFor();
+		await inside("Design").click();
+		await row("Colour").waitFor();
+		await row("Roadmap").dragTo(
+			pages.getByRole("button", { name: "Back to all pages" })
+		);
+		await row("Roadmap").waitFor({ state: "detached" });
+		await pages.getByRole("button", { name: "Back to all pages" }).click();
+		await inside("Design").getByText("2").waitFor();
+	}
+	// Opening a page shows the level it is in, also after a reload.
+	await inside("People").click();
+	await row("Time off").click();
+	await page.getByLabel("Page content").getByText("Ask a week").waitFor();
+	await page.reload();
+	await page.getByLabel("Page content").getByText("Ask a week").waitFor();
+	await openDrawer(page, variant);
+	await row("Onboarding").waitFor();
+	await pages.getByRole("button", { name: "Back to all pages" }).waitFor();
+	await page.mouse.move(900, 600);
+}
+
+const VIEW_SCENES: Scene[] = [
+	{
+		act: (page, { variant }) => openHandbook(page, variant),
+		fresh: true,
+		name: "pages-tree",
+	},
+	{
+		act: async (page, { variant }) => {
+			await openHandbook(page, variant);
+			await sidebar(page, variant)
+				.getByRole("button", { name: "Page view" })
+				.click();
+			await page.getByRole("menuitemradio", { name: "Grid" }).waitFor();
+		},
+		fresh: true,
+		name: "pages-view-menu",
+	},
+	{
+		act: async (page, { variant }) => {
+			await openHandbook(page, variant);
+			await chooseView(page, variant, "List");
+			await sidebar(page, variant)
+				.getByRole("button", { name: "Back to Engineering" })
+				.click();
+			await page.mouse.move(900, 600);
+		},
+		fresh: true,
+		name: "pages-list",
+	},
+	{
+		act: async (page, { variant }) => {
+			await openHandbook(page, variant);
+			await chooseView(page, variant, "Grid");
+			const pages = sidebar(page, variant);
+			await pages.getByRole("button", { name: "Back to Engineering" }).click();
+			await pages.getByRole("button", { name: "Back to all pages" }).click();
+			await page.mouse.move(900, 600);
+		},
+		fresh: true,
+		name: "pages-grid",
+	},
+	{
+		act: (page, { variant }) => walkViews(page, variant),
+		fresh: true,
+		name: "pages-walk",
+	},
+	{
+		act: async (page, { variant }) => {
+			await page.evaluate(() =>
+				localStorage.setItem("ground:pages-view", "grid")
+			);
+			await longList(page, variant);
+		},
+		fresh: true,
+		name: "long-grid",
+	},
+];
+
 /** The folder of the file scenes: one page, and a file of each kind beside it. */
 const TRIP: [string, string][] = [
 	[
@@ -1799,6 +2049,8 @@ const LANDING_SCENES: Scene[] = [
 
 export const SCENES: Scene[] = [
 	...FILE_SCENES,
+	...SIDEBAR_WORKSPACE_SCENES,
+	...VIEW_SCENES,
 	...LANDING_SCENES,
 	...WORKSPACE_SCENES,
 	...DATABASE_SCENES,

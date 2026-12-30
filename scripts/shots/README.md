@@ -7,6 +7,7 @@ bash scripts/shots/run.sh all > shots.log 2>&1
 bash scripts/shots/pull.sh shots.log shots
 ```
 
+- On GitHub, run the Screenshots workflow by hand with `all` or a comma list of scene names; the pictures are in its `screenshots` artifact.
 - `run.sh [scenes]` installs, builds `apps/web`, installs Chromium, serves `apps/web/out` with `serve.ts` and runs `shoot.ts`. Pass `all` or a comma list of scene names. It runs on Linux; a fresh machine also needs Chromium's system libraries (`bunx playwright install-deps chromium`).
 - `scenes.ts` holds the seed step (pages typed in through the UI) and the scenes. Add a scene there to shoot a new screen.
 - `shoot.ts` prints each PNG as base64 between `@@SHOT-BEGIN <name>.png` and `@@SHOT-END <name>.png` lines, so the job can run on a remote machine and send everything back in its log.

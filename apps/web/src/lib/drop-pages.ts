@@ -1,6 +1,6 @@
 import { placeAt } from "@ground/core/files/order";
-import { findPath } from "@/lib/open-pages";
 import { canDrop, type DropPlace } from "@/lib/page-moves";
+import { findPath } from "@/lib/page-rows";
 import { movePage, setPageOrder } from "@/lib/pages";
 import { scanWorkspace, type TreeNode, type Workspace } from "@/lib/workspace";
 

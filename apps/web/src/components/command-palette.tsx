@@ -37,10 +37,12 @@ import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toggleDictation } from "@/components/dictation";
 import { PageIconGlyph } from "@/components/page-icon";
+import { VIEW_LOOKS } from "@/components/pages-view-menu";
 import { WorkspaceIcon } from "@/components/workspace-name";
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { openDocs } from "@/lib/help";
 import { limited } from "@/lib/limit";
+import { PAGES_VIEWS, setPagesView, usePagesView } from "@/lib/pages-view";
 import { readRecent } from "@/lib/recent";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
 import { askShortcut, createShortcut, settingsShortcut } from "@/lib/shortcuts";
@@ -242,6 +244,7 @@ export function CommandPalette({
 		.filter((page): page is PageEntry => page !== undefined)
 		.slice(0, RECENT_SHOWN);
 
+	const pagesView = usePagesView();
 	const run = (action: () => void) => {
 		onOpenChange(false);
 		action();
@@ -271,6 +274,10 @@ export function CommandPalette({
 			};
 		});
 
+	const views = PAGES_VIEWS.filter((choice) => choice !== pagesView).map(
+		(choice) => ({ choice, label: `Show pages as a ${choice}` })
+	);
+
 	// A typed action name runs that action on Enter: New page then goes last
 	// and keeps its own shortcut.
 	const actionNamed = namesAction(trimmed, [
@@ -280,6 +287,7 @@ export function CommandPalette({
 		[dictateLabel, dictate],
 		...switches.map(({ label }): [string, boolean] => [label, true]),
 		[OPEN_FOLDER, onOpenFolder],
+		...views.map(({ label }): [string, boolean] => [label, true]),
 		["Import Markdown", true],
 		["Import from Notion", true],
 		["Export workspace", true],
@@ -442,6 +450,20 @@ export function CommandPalette({
 							run={run}
 							value="action:open-folder"
 						/>
+						{views.map(({ choice, label }) => {
+							const Icon = VIEW_LOOKS[choice].icon;
+							return (
+								<WorkspaceAction
+									action={() => setPagesView(choice)}
+									icon={<Icon />}
+									key={choice}
+									label={label}
+									query={trimmed}
+									run={run}
+									value={`action:view:${choice}`}
+								/>
+							);
+						})}
 						{showImport ? (
 							<CommandItem onSelect={() => run(onImport)} value="action:import">
 								<UploadIcon />

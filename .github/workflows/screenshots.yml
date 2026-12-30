@@ -1,0 +1,50 @@
+# Takes the review pictures of the app (scripts/shots) at 1440 and 390 px wide,
+# light and dark, from a build of the commit it runs on. A scene also checks
+# that what it does works, so a broken one turns the run red. Run it by hand
+# with the scenes a change touches.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenes:
+        description: Scene names with commas between them, or all
+        default: all
+      desktop:
+        description: Desktop size
+        default: 1440x900
+
+permissions:
+  contents: read
+
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TURBO_UI: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Browser libraries
+        run: bunx playwright install-deps chromium
+      - name: Shoot
+        env:
+          SCENES: ${{ inputs.scenes }}
+          SHOTS_DESKTOP: ${{ inputs.desktop }}
+        run: |
+          set -o pipefail
+          bash scripts/shots/run.sh "$SCENES" > "$RUNNER_TEMP/shots.log" 2>&1 || failed=1
+          bash scripts/shots/pull.sh "$RUNNER_TEMP/shots.log" "$RUNNER_TEMP/shots"
+          awk '/^@@SHOT-BEGIN/ { hide = 1 } !hide { print } /^@@SHOT-END/ { hide = 0; print $2 }' "$RUNNER_TEMP/shots.log"
+          exit "${failed:-0}"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 30

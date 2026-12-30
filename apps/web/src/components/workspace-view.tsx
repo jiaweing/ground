@@ -78,13 +78,11 @@ import { GithubMark } from "@/components/github-mark";
 import { GroundMark } from "@/components/ground-mark";
 import { PageArea } from "@/components/page-area";
 import { PageIconGlyph, PageIconProvider } from "@/components/page-icon";
-import {
-	type MenuAnchor,
-	PageMenu,
-	PageTree,
-	pointAnchor,
-} from "@/components/page-tree";
+import { type MenuAnchor, PageMenu, pointAnchor } from "@/components/page-menu";
+import { PageTree } from "@/components/page-tree";
 import type { SaveState } from "@/components/page-view";
+import { PagesViewMenu } from "@/components/pages-view-menu";
+import { SidebarSections } from "@/components/sidebar-sections";
 import { WorkspaceIcon, WorkspaceName } from "@/components/workspace-name";
 import { entryInUrl, pageInUrl, showInUrl } from "@/lib/address";
 import { afterStart, pageShown } from "@/lib/after-start";
@@ -93,7 +91,6 @@ import { openDocs, openLink, openSource } from "@/lib/help";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
 import {
 	EXPANDED_KEY,
-	findPath,
 	isRenamed,
 	LAST_PAGE_KEY,
 	movedPath,
@@ -106,6 +103,7 @@ import {
 	storageKey,
 } from "@/lib/open-pages";
 import type { DropPlace } from "@/lib/page-moves";
+import { findPath } from "@/lib/page-rows";
 import { rememberRecent } from "@/lib/recent";
 import { rememberPages } from "@/lib/remembered-pages";
 import { autoStartModel, indexPage, syncIndex } from "@/lib/semantic";
@@ -1002,42 +1000,65 @@ export function WorkspaceView({
 	};
 
 	const sidebarTree = (touch: boolean) => (
-		<div className="flex min-h-full flex-col px-2 pb-2">
-			{tree.length > 0 ? null : (
-				<p
-					className={cn(
-						"m-0 flex items-center pl-8 text-[13px] text-muted-foreground/70",
-						touch ? "h-9" : "h-7"
-					)}
-				>
-					No pages yet
-				</p>
+		<div
+			className={cn(
+				"flex min-h-full flex-col px-2 pb-2",
+				touch ? "bg-popover" : "bg-inherit"
 			)}
-			<PageTree
-				currentPath={currentPath}
-				expanded={expanded}
-				nodes={tree}
-				onCreate={(parent) => {
-					newPage(parent).catch(() => undefined);
+		>
+			<SidebarSections
+				entries={entries}
+				entry={entry}
+				onOpenFolder={
+					onOpenFolder &&
+					(() => {
+						setDrawer(false);
+						onOpenFolder();
+					})
+				}
+				onRemove={onRemoveWorkspace}
+				onSwitch={(next) => {
+					setDrawer(false);
+					onSwitchWorkspace(next);
 				}}
-				onDropBlocks={(target, blocks) => {
-					moveBlocks(target, blocks).catch(() => undefined);
-				}}
-				onDuplicate={(nodes) => {
-					duplicateFromTree(nodes).catch(() => undefined);
-				}}
-				onMove={(nodes, target, place) => {
-					moveFromTree(nodes, target, place).catch(() => undefined);
-				}}
-				onOpen={(node) => open(node.path)}
-				onRename={(node) => {
-					renameFromTree(node).catch(() => undefined);
-				}}
-				onToggle={toggle}
-				onTrash={trashFromTree}
 				touch={touch}
-				workspace={workspace}
-			/>
+			>
+				{tree.length > 0 ? null : (
+					<p
+						className={cn(
+							"m-0 flex items-center pl-8 text-[13px] text-muted-foreground/70",
+							touch ? "h-9" : "h-7"
+						)}
+					>
+						No pages yet
+					</p>
+				)}
+				<PageTree
+					currentPath={currentPath}
+					expanded={expanded}
+					nodes={tree}
+					onCreate={(parent) => {
+						newPage(parent).catch(() => undefined);
+					}}
+					onDropBlocks={(target, blocks) => {
+						moveBlocks(target, blocks).catch(() => undefined);
+					}}
+					onDuplicate={(nodes) => {
+						duplicateFromTree(nodes).catch(() => undefined);
+					}}
+					onMove={(nodes, target, place) => {
+						moveFromTree(nodes, target, place).catch(() => undefined);
+					}}
+					onOpen={(node) => open(node.path)}
+					onRename={(node) => {
+						renameFromTree(node).catch(() => undefined);
+					}}
+					onToggle={toggle}
+					onTrash={trashFromTree}
+					touch={touch}
+					workspace={workspace}
+				/>
+			</SidebarSections>
 		</div>
 	);
 
@@ -1067,7 +1088,7 @@ export function WorkspaceView({
 					onPointerLeave={leavePeek}
 				>
 					{sidebarTop(false)}
-					<div className="min-h-0 flex-1 overflow-y-auto">
+					<div className="min-h-0 flex-1 overflow-y-auto bg-inherit">
 						{sidebarTree(false)}
 					</div>
 					{sidebarHidden && !peek ? null : (
@@ -1332,7 +1353,8 @@ const BAR_BUTTON =
 
 /**
  * The top of the sidebar: the workspace name, which opens the workspace menu,
- * then Search and New page as icon buttons. Everything else lives in the menu.
+ * then the page view, Search and New page as icon buttons. Everything else
+ * lives in the menu.
  */
 function SidebarHeader({
 	entries,
@@ -1472,6 +1494,7 @@ function SidebarHeader({
 				</DropdownMenuContent>
 			</DropdownMenu>
 			<span className="ml-auto flex shrink-0 items-center">
+				<PagesViewMenu className={button} />
 				<button
 					aria-label="Search"
 					className={button}

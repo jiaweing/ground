@@ -12,7 +12,7 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { MenuAnchor } from "@/components/page-tree";
+import type { MenuAnchor } from "@/components/page-menu";
 import {
 	isComputerApp,
 	isMobileApp,
