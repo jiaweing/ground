@@ -24,10 +24,9 @@ $wanted = [ordered]@{
 	"the panic has its place and text" = "Panic in Ground .+ at .*problem\.rs:\d+: a test problem, made on purpose"
 }
 $text = ""
-# The first start on a new machine waits for WebView2, which took over 30 seconds on a runner.
 foreach ($try in 1..240) {
 	Start-Sleep -Milliseconds 750
-	if (Test-Path $log) { $text = Get-Content $log -Raw }
+	if (Test-Path $log) { $text = "$(Get-Content $log -Raw)" } # An empty file reads as nothing, not as "".
 	if (-not ($wanted.Values | Where-Object { $text -notmatch $_ })) { break }
 }
 Start-Sleep -Seconds 1
