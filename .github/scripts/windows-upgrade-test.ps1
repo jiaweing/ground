@@ -111,12 +111,22 @@ function Remove-MsiCopies {
 	}
 }
 
+# The app's web view processes end a moment after the app and hold their cache files until then.
+function Remove-Path([string]$Path) {
+	for ($try = 1; $try -le 20 -and (Test-Path $Path); $try++) {
+		try { Remove-Item $Path -Recurse -Force -ErrorAction Stop } catch {
+			if ($try -eq 20) { throw }
+			Start-Sleep -Milliseconds 500
+		}
+	}
+}
+
 function Remove-Ground {
 	Stop-Ground
 	$at = if (Test-Path $appsKey) { "$((Get-ItemProperty $appsKey).InstallLocation)".Trim('"') }
 	if ($at -and (Test-Path "$at\uninstall.exe")) { Start-Process "$at\uninstall.exe" -ArgumentList "/S _?=$at" -Wait }
 	foreach ($path in $at, "$env:LOCALAPPDATA\Ground", $appsKey, $oldKey, $newKey, $appData, "$env:LOCALAPPDATA\ai.amajor.ground", $notes) {
-		if ($path -and (Test-Path $path)) { Remove-Item $path -Recurse -Force }
+		if ($path) { Remove-Path $path }
 	}
 }
 
