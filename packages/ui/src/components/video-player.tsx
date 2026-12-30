@@ -131,6 +131,27 @@ function useLength() {
 	return { duration, measuring, onLength };
 }
 
+function PlayButton({
+	onClick,
+	playing,
+}: {
+	onClick: () => void;
+	playing: boolean;
+}) {
+	const Icon = playing ? PauseIcon : PlayIcon;
+	return (
+		<button
+			aria-label={playing ? "Pause" : "Play"}
+			className={BUTTON}
+			data-control="button"
+			onClick={onClick}
+			type="button"
+		>
+			<Icon className="size-4 fill-current" />
+		</button>
+	);
+}
+
 /**
  * A video with Ground's own controls (docs/design/app-ui.md, Pictures and
  * videos in a page). Keys work while the focus is in it: space plays, the
@@ -287,19 +308,7 @@ export function VideoPlayer({
 				data-slot="video-bar"
 			>
 				<div className="flex h-11 items-center gap-1 rounded-full bg-popover px-1.5 text-popover-foreground text-sm shadow-float">
-					<button
-						aria-label={playing ? "Pause" : "Play"}
-						className={BUTTON}
-						data-control="button"
-						onClick={withVideo(togglePlay)}
-						type="button"
-					>
-						{playing ? (
-							<PauseIcon className="size-4 fill-current" />
-						) : (
-							<PlayIcon className="size-4 fill-current" />
-						)}
-					</button>
+					<PlayButton onClick={withVideo(togglePlay)} playing={playing} />
 					<span className="whitespace-nowrap px-1 text-xs tabular-nums">
 						{playTime(time)}
 						<span className="@md:inline hidden text-muted-foreground">
