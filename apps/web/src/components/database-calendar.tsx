@@ -30,6 +30,7 @@ import {
 	monthName,
 	monthOf,
 	onDay,
+	shortMonthName,
 	today,
 	weekdayName,
 	weekStart,
@@ -292,7 +293,7 @@ export function DatabaseCalendar({
 		<div className="mb-6 flex flex-col gap-1" ref={area}>
 			<div className="flex h-9 items-center gap-0.5">
 				<h2 className="mr-1 min-w-0 truncate pl-1 font-medium text-base">
-					{monthName(month)}
+					{phone ? shortMonthName(month) : monthName(month)}
 				</h2>
 				<button
 					aria-label="Previous month"

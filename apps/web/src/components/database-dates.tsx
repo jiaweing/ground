@@ -17,7 +17,7 @@ import { dayOf } from "@/lib/view-dates";
 
 /** The button of a header: previous, next, today. */
 export const HEAD_BUTTON =
-	"flex h-8 items-center justify-center rounded-xl px-2 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted data-popup-open:bg-muted";
+	"flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-2 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted data-popup-open:bg-muted";
 
 /** The dot of a row's status before its title; nothing without a status. */
 export function StatusDot({

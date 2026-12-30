@@ -98,6 +98,10 @@ const written = (day: number, options: Intl.DateTimeFormatOptions): string =>
 export const monthName = (month: number): string =>
 	written(firstOfMonth(month), { month: "long", year: "numeric" });
 
+/** "Dec 2026", for a narrow header */
+export const shortMonthName = (month: number): string =>
+	written(firstOfMonth(month), { month: "short", year: "numeric" });
+
 /** "Wednesday 30 December" */
 export const dayName = (day: number): string =>
 	written(day, { day: "numeric", month: "long", weekday: "long" });
