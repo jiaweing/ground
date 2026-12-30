@@ -110,7 +110,8 @@ export const shortDay = (day: number): string =>
 export const weekdayName = (day: number): string =>
 	written(day, { weekday: "short" });
 
-interface WeekLocale extends Intl.Locale {
+/** Not every browser has either, and older ones have only the second. */
+interface WeekLocale {
 	getWeekInfo?: () => { firstDay: number };
 	weekInfo?: { firstDay: number };
 }
@@ -118,7 +119,7 @@ interface WeekLocale extends Intl.Locale {
 /** The day a week starts on where the reader is; Monday when that is unknown. */
 export const weekStart = (): number => {
 	try {
-		const here = new Intl.Locale(navigator.language) as WeekLocale;
+		const here: WeekLocale = new Intl.Locale(navigator.language);
 		const info = here.getWeekInfo?.() ?? here.weekInfo;
 		return (info?.firstDay ?? 1) % 7;
 	} catch {
