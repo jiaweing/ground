@@ -1,0 +1,37 @@
+# Installs an older released macOS app on a Mac and checks that it updates itself to the latest
+# release, with screenshots of each step. Run it by hand after a release, with the older tag.
+name: Mac update
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Released tag to start from, for example v0.2.4.
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Download the older DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: |
+          gh release download "$FROM" --pattern "*.dmg" --dir "$RUNNER_TEMP/dmg"
+          gh release view --json tagName --jq '.tagName | ltrimstr("v")' > "$RUNNER_TEMP/latest"
+      - name: Let the app update itself
+        run: bash .github/scripts/mac-update-proof.sh "$RUNNER_TEMP"/dmg/*.dmg "$(cat "$RUNNER_TEMP/latest")" "$RUNNER_TEMP/mac-update"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: mac-update
+          retention-days: 30
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/mac-update
