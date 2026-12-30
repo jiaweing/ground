@@ -1427,7 +1427,9 @@ const expectFocus = async (page: Page, title: string): Promise<void> => {
 		(wanted) =>
 			document.activeElement
 				?.closest("[data-tree-path]")
-				?.querySelector("[data-row-main]")?.textContent === wanted,
+				?.querySelector("[data-row-main]")
+				// An emoji icon is text before the title.
+				?.textContent?.endsWith(wanted) === true,
 		title,
 		{ timeout: 3000 }
 	);
