@@ -1,30 +1,12 @@
 "use client";
 
+import { fitOf, type Size, zoomStep } from "@ground/ui/lib/zoom";
 import { useEffect, useRef, useState } from "react";
 import { FileBar } from "@/components/file-view/file-bar";
-import {
-	barRoom,
-	type ViewerProps,
-	zoomStep,
-} from "@/components/file-view/viewer";
+import { barRoom, type ViewerProps } from "@/components/file-view/viewer";
 
 /** The room around a picture that fits the window. */
-const MARGIN = 48;
-
-interface Size {
-	height: number;
-	width: number;
-}
-
-/** The scale at which the whole picture is in view; never above its own size. */
-const fitOf = (image: Size, area: Size): number =>
-	image.width > 0 && area.width > MARGIN
-		? Math.min(
-				1,
-				(area.width - MARGIN) / image.width,
-				(area.height - MARGIN) / image.height
-			)
-		: 1;
+const MARGIN: Size = { height: 48, width: 48 };
 
 /** A picture that fits the window; the bar or a double click shows it larger. */
 export function ImageView({ handle, name, onFail, onReady }: ViewerProps) {
@@ -76,7 +58,7 @@ export function ImageView({ handle, name, onFail, onReady }: ViewerProps) {
 		return () => observer.disconnect();
 	}, []);
 
-	const scale = zoom ?? (image ? fitOf(image, room) : 1);
+	const scale = zoom ?? (image ? fitOf(image, room, MARGIN) : 1);
 	return (
 		<>
 			<div

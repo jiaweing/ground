@@ -1460,7 +1460,10 @@ async function walkViews(page: Page, variant: Variant): Promise<void> {
 	await page.keyboard.press("Home");
 	await expectFocus(page, "Design");
 	await page.keyboard.press("ArrowDown");
-	await expectFocus(page, variant.mobile ? "Design" : "People");
+	// Two tiles side by side, or three in the phone's drawer.
+	await expectFocus(page, variant.mobile ? "Roadmap" : "People");
+	await page.keyboard.press("Home");
+	await expectFocus(page, "Design");
 	if (!variant.mobile) {
 		// Onto a tile goes inside it; onto the back row comes out again.
 		await row("Roadmap").dragTo(row("Design"));
@@ -1703,6 +1706,63 @@ async function startsAtBar(target: Locator): Promise<void> {
 	}
 }
 
+const MEDIA_PLAN = {
+	path: "Photos.md",
+	text: "The harbour",
+	workspace: "Trip",
+};
+
+/** The Trip folder open on a page with two pictures and a video. */
+const media = (
+	name: string,
+	after: (page: Page, variant: Variant) => Promise<void>
+): Scene => ({
+	act: async (page, { variant }) => {
+		await withFolders(page);
+		await writeFolder(page, "Trip", [
+			[
+				"Photos.md",
+				`The harbour on the first evening.
+
+![First evening](Harbour.png)
+
+![The same evening](Harbour.png)
+
+![Crossing.webm](Crossing.webm)
+`,
+			],
+		]);
+		await writeSamples(page, "Trip");
+		await openFolder(page, variant, "Trip");
+		await expectPage(page, MEDIA_PLAN);
+		await after(page, variant);
+	},
+	fresh: true,
+	name,
+});
+
+/** Clicks the page's first picture and gives the view that opens. */
+async function openLightbox(page: Page): Promise<Locator> {
+	await page.getByRole("button", { name: "Enlarge First evening" }).click();
+	const box = page.locator('[data-slot="lightbox"]');
+	await box.locator('img[alt="First evening"]').waitFor();
+	await page.waitForTimeout(300);
+	return box;
+}
+
+/** The page's video, in view and with its length known. */
+async function showPlayer(page: Page): Promise<Locator> {
+	const player = page.locator('[data-slot="video-player"]');
+	await player.scrollIntoViewIfNeeded();
+	await page.waitForFunction(() => {
+		const video = document.querySelector("video");
+		return Boolean(
+			video && Number.isFinite(video.duration) && video.currentTime === 0
+		);
+	});
+	return player;
+}
+
 const FILE_SCENES: Scene[] = [
 	{
 		act: async (page, { variant }) => {
@@ -1741,6 +1801,64 @@ const FILE_SCENES: Scene[] = [
 		fresh: true,
 		name: "files-in-page",
 	},
+	media("page-lightbox", async (page) => {
+		const box = await openLightbox(page);
+		await box.getByText("1 of 2").waitFor();
+		await page.keyboard.press("ArrowRight");
+		await box.getByText("2 of 2").waitFor();
+		await box.locator('img[alt="The same evening"]').waitFor();
+		await page.waitForTimeout(400);
+	}),
+	media("page-lightbox-zoom", async (page) => {
+		const box = await openLightbox(page);
+		await page.keyboard.press("+");
+		await page.keyboard.press("+");
+		await page.waitForTimeout(400);
+		const wider = await box
+			.locator('[data-slot="lightbox-area"]')
+			.evaluate((area) => area.scrollWidth > area.clientWidth);
+		if (!wider) {
+			throw new Error("The picture did not grow past the window");
+		}
+	}),
+	media("page-lightbox-closed", async (page) => {
+		const box = await openLightbox(page);
+		await page.keyboard.press("Escape");
+		await box.waitFor({ state: "detached" });
+		await openLightbox(page);
+		await page.mouse.click(8, 300);
+		await box.waitFor({ state: "detached" });
+		await expectPage(page, MEDIA_PLAN);
+	}),
+	media("page-video", async (page) => {
+		const player = await showPlayer(page);
+		await player.getByText("0:00", { exact: false }).first().waitFor();
+	}),
+	media("page-video-playing", async (page) => {
+		const player = await showPlayer(page);
+		await player.getByRole("button", { exact: true, name: "Play" }).focus();
+		await page.keyboard.press("Space");
+		await page
+			.locator('[data-slot="video-player"][data-state="playing"]')
+			.waitFor();
+		await page.keyboard.press("k");
+		await page
+			.locator('[data-slot="video-player"][data-state="paused"]')
+			.waitFor();
+		await page.keyboard.press("m");
+		await player.getByRole("button", { name: "Sound on" }).waitFor();
+		await player.getByRole("button", { name: "Speed" }).click();
+		await player.getByText("1.25×").waitFor();
+		await page.keyboard.press("Home");
+		await page.keyboard.press("ArrowRight");
+		// Two seconds long, so five seconds on is its end.
+		const at = await player
+			.locator("video")
+			.evaluate((video: HTMLVideoElement) => video.currentTime);
+		if (!(at > 1)) {
+			throw new Error(`The arrow key went to ${at} s`);
+		}
+	}),
 	{
 		act: async (page, { variant }) => {
 			await openTrip(page, variant);

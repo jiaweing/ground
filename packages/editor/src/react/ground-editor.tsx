@@ -66,12 +66,19 @@ import {
 	PlateContent,
 	usePlateEditor,
 } from "platejs/react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { type AIAction, type EditorAI, WRITE_ACTIONS } from "../lib/ai";
 import { BLOCK_ITEMS } from "../lib/blocks";
 import { type DictationHandle, dictationHandle } from "../lib/dictation";
+import { pageImages } from "../lib/page-images";
 import {
 	AIPanel,
 	type AITarget,
@@ -125,6 +132,7 @@ import { KeyboardBar } from "./keyboard-bar";
 import { LeaveBlockPlugin } from "./leave-block";
 import { CHUNK_SIZE, PageChunksPlugin, usePageChunks } from "./page-chunks";
 import { type LinkPage, PageDropPlugin, watchBlockDrags } from "./page-drag";
+import { PageLightbox } from "./page-lightbox";
 import {
 	SlashInputElement,
 	SlashMenuContext,
@@ -457,9 +465,23 @@ export function GroundEditor({
 		value,
 	});
 	const renderChunk = usePageChunks(editor);
+	const [lightbox, setLightbox] = useState<{
+		images: TElement[];
+		start: number;
+	} | null>(null);
+	const openImage = useCallback(
+		(element: TElement) => {
+			const images = pageImages(editor.children);
+			const start = images.indexOf(element);
+			if (start !== -1) {
+				setLightbox({ images, start });
+			}
+		},
+		[editor]
+	);
 	const links = useMemo(
-		() => ({ openPage, openUrl, resolveFile }),
-		[openPage, openUrl, resolveFile]
+		() => ({ openImage, openPage, openUrl, resolveFile }),
+		[openImage, openPage, openUrl, resolveFile]
 	);
 	useEffect(() => onEditor?.(dictationHandle(editor)), [editor, onEditor]);
 	useEffect(() => {
@@ -556,6 +578,9 @@ export function GroundEditor({
 								}
 							}}
 						/>
+					) : null}
+					{lightbox ? (
+						<PageLightbox {...lightbox} onClosed={() => setLightbox(null)} />
 					) : null}
 					<KeyboardBar />
 					{ai && !panel ? <AskAISelection onOpen={openOnSelection} /> : null}

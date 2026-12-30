@@ -2,6 +2,7 @@
 
 import { fileKindOf } from "@ground/core/files/kinds";
 import { Checkbox } from "@ground/ui/components/checkbox";
+import { VideoPlayer } from "@ground/ui/components/video-player";
 import { cn } from "@ground/ui/lib/utils";
 import { isOrderedList } from "@platejs/list";
 import {
@@ -21,6 +22,7 @@ import {
 } from "platejs/react";
 import {
 	createContext,
+	type KeyboardEvent,
 	type MouseEvent,
 	type ReactNode,
 	use,
@@ -28,6 +30,7 @@ import {
 	useLayoutEffect,
 	useState,
 } from "react";
+import { captionOf } from "../lib/page-images";
 import { FileIcon } from "./file-icon";
 
 /**
@@ -39,6 +42,8 @@ import { FileIcon } from "./file-icon";
 export type ResolveFile = (url: string) => Promise<string | null>;
 
 export interface EditorLinks {
+	/** Shows a picture of the page over the whole window. */
+	openImage?: (element: TElement) => void;
 	/** Opens a page from a mention or a subpage block: by its link when it has one, else by title. */
 	openPage?: (title: string, url?: string) => void;
 	/** Follows a link: to a page, a file in the workspace or a web address. */
@@ -252,23 +257,26 @@ export function TableHeaderCellElement(props: PlateElementProps) {
 }
 
 /** Resolves a local file link through the workspace; external links load as they are. */
-const useFileUrl = (url: string | undefined): string | null => {
+export const useFileUrl = (url: string | undefined): string | null => {
 	const { resolveFile } = use(EditorLinksContext);
-	const [resolved, setResolved] = useState<string | null>(null);
+	const [resolved, setResolved] = useState<{
+		src: string | null;
+		url: string;
+	} | null>(null);
 	useEffect(() => {
 		if (!url) {
 			setResolved(null);
 			return;
 		}
 		if (LOADABLE_URL.test(url) || !resolveFile) {
-			setResolved(url);
+			setResolved({ src: url, url });
 			return;
 		}
 		let live = true;
 		resolveFile(url).then(
 			(next) => {
 				if (live) {
-					setResolved(next);
+					setResolved({ src: next, url });
 				}
 			},
 			() => {
@@ -281,21 +289,8 @@ const useFileUrl = (url: string | undefined): string | null => {
 			live = false;
 		};
 	}, [url, resolveFile]);
-	return resolved;
-};
-
-const captionOf = (element: TElement): string => {
-	const { caption } = element;
-	if (!Array.isArray(caption)) {
-		return "";
-	}
-	return caption
-		.map((node) =>
-			typeof node === "object" && node && "text" in node
-				? String(node.text)
-				: ""
-		)
-		.join("");
+	// Never the address of the link before this one.
+	return resolved && resolved.url === url ? resolved.src : null;
 };
 
 export function ImageElement(props: PlateElementProps) {
@@ -303,18 +298,44 @@ export function ImageElement(props: PlateElementProps) {
 	const src = useFileUrl(url);
 	const caption = captionOf(props.element);
 	const { width } = props.element;
+	const { openImage } = use(EditorLinksContext);
+	const readOnly = useReadOnly();
+	const onKeyDown = (event: KeyboardEvent) => {
+		const erase = event.key === "Delete" || event.key === "Backspace";
+		if (erase && !readOnly) {
+			event.preventDefault();
+			event.stopPropagation();
+			const at = props.editor.api.findPath(props.element);
+			if (at) {
+				props.editor.tf.removeNodes({ at });
+				props.editor.tf.focus();
+			}
+		} else if (event.key === "Enter" || event.key === " ") {
+			// The button's own press, not a new line in the page.
+			event.stopPropagation();
+		}
+	};
 	return (
 		<PlateElement {...props} className="py-2">
 			<figure className="m-0" contentEditable={false}>
 				{src ? (
-					// biome-ignore lint/performance/noImgElement: workspace files load from blob URLs
-					// biome-ignore lint/correctness/useImageSize: the size comes from the file, or from the page's width
-					<img
-						alt={caption}
-						className="max-w-full rounded-xl"
-						src={src}
-						style={typeof width === "number" ? { width } : undefined}
-					/>
+					<button
+						aria-label={caption ? `Enlarge ${caption}` : "Enlarge the image"}
+						className="relative block max-w-full cursor-zoom-in rounded-xl outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:bg-foreground/15"
+						onClick={() => openImage?.(props.element)}
+						onKeyDown={onKeyDown}
+						type="button"
+					>
+						{/* biome-ignore lint/performance/noImgElement: workspace files load from blob URLs */}
+						{/* biome-ignore lint/correctness/useImageSize: the size comes from the file, or from the page's width */}
+						<img
+							alt={caption}
+							className="max-w-full rounded-xl"
+							draggable={false}
+							src={src}
+							style={typeof width === "number" ? { width } : undefined}
+						/>
+					</button>
 				) : (
 					<FileRow label={url ?? ""} />
 				)}
@@ -383,18 +404,25 @@ export function MediaFileElement(props: PlateElementProps) {
 		stringOf(props.element, "name") ??
 		(captionOf(props.element) || (url?.split("/").pop() ?? ""));
 	const { type } = props.element;
+	/** The address of a video the browser cannot play: that one is a file row. */
+	const [broken, setBroken] = useState<string | null>(null);
+	const asFile = type === "file" || !href || broken === href;
 	return (
 		<PlateElement {...props} className="py-1">
 			<div contentEditable={false}>
-				{type === "video" && href ? (
-					// biome-ignore lint/a11y/useMediaCaption: user files carry no caption track
-					<video className="max-w-full rounded-xl" controls src={href} />
+				{type === "video" && !asFile ? (
+					<VideoPlayer
+						key={href}
+						label={label}
+						onFail={() => setBroken(href)}
+						src={href}
+					/>
 				) : null}
 				{type === "audio" && href ? (
 					// biome-ignore lint/a11y/useMediaCaption: user files carry no caption track
 					<audio className="w-full" controls src={href} />
 				) : null}
-				{type === "file" || !href ? (
+				{asFile ? (
 					<FileRow href={href} label={label} url={url} />
 				) : null}
 			</div>

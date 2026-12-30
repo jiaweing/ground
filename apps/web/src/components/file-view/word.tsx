@@ -1,9 +1,10 @@
 "use client";
 
+import { zoomStep } from "@ground/ui/lib/zoom";
 import { renderAsync } from "docx-preview";
 import { useEffect, useRef, useState } from "react";
 import { FileBar } from "@/components/file-view/file-bar";
-import { type ViewerProps, zoomStep } from "@/components/file-view/viewer";
+import type { ViewerProps } from "@/components/file-view/viewer";
 import { openLink } from "@/lib/help";
 
 /**

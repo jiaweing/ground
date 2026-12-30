@@ -1,9 +1,10 @@
 "use client";
 
 import { PptxViewer, RECOMMENDED_ZIP_LIMITS } from "@aiden0z/pptx-renderer";
+import { zoomStep } from "@ground/ui/lib/zoom";
 import { useEffect, useRef, useState } from "react";
 import { FileBar } from "@/components/file-view/file-bar";
-import { type ViewerProps, zoomStep } from "@/components/file-view/viewer";
+import type { ViewerProps } from "@/components/file-view/viewer";
 import { openLink } from "@/lib/help";
 
 /** The widest a slide gets at 100%. */
