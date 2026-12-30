@@ -201,10 +201,15 @@ No system title bar: the window is one surface. The top bar, the sidebar header 
 ## Settings dialog
 
 - Desktop: 960 x 640 px (max 90vw x 85vh), `rounded-4xl`, laid out like the Inset sidebar: the whole dialog is `--sidebar`, the left nav (220 px, 28 px rows like the sidebar) sits on it with no fill of its own, and the right pane is an inset `--background` card (8 px from the top, right and bottom edges, `rounded-2xl`, `shadow-sm`, no ring), 32 px padding, content max 560 px.
-- Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only; Seasonal effects, desktop app only: a switch, on by default, and under it a list of the seasons with a Preview button that shows the picked one for 5 seconds; Source code, a GitHub button to the repository), Workspaces (where a folder can be opened: each workspace with where it is, Open or "Open now", and Remove from list for a folder, then the button Open a Markdown folder), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
+- Sections, each shown only when it works: General (theme light, dark or system; sidebar style Standard, Inset or Floating as three small preview tiles, desktop only; Seasonal effects, desktop app only: a switch, on by default, and under it a list of the seasons with a Preview button that shows the picked one for 5 seconds; Source code, a GitHub button to the repository; Report a problem), Workspaces (where a folder can be opened: each workspace with where it is, Open or "Open now", and Remove from list for a folder, then the button Open a Markdown folder), AI (see AI settings), Sync (see Sync), Import and export (see Import Markdown, Import from Notion and Export), Agents and Plugins (see their sections), Shortcuts (the table at the end of this file, read only).
 - Row pattern: label 14 px weight 500 and an optional one-line note in 13 px muted on the left, control on the right. Rows are 20 px apart with no dividers. Group headings 13 px weight 500.
 - Changes save on change, no Save button. Destructive actions (remove device, reset index) use a confirm dialog with the `--destructive` button.
 - Phone: a floating sheet (see Drawers and sheets) that keeps its full height on every step. It opens on the list of sections: 44 px rows with a chevron on the right. Tapping a section pushes it; the header then shows a back button and the section name.
+
+## Problem reports
+
+- **Error screen**, when the app cannot go on: laid out like the first run screen, 320 px wide. The mark, "Ground stopped working" and one line that saved pages are safe, a `--muted` box with the error id (mono) and the version and a Copy button, then Reload (primary) and Report a problem.
+- **Report a problem** opens from the workspace menu, the palette, Settings (General) and the error screen: a 520 px dialog, a drawer on phones. It shows the whole report in a `--muted` box before anything leaves the device, then Copy details, Copy app log (desktop app only) and Open on GitHub (primary).
 
 ## Files
 

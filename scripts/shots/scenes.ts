@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { trace } from "../trace";
 import { sampleFiles, zip } from "./samples";
 
 export interface Variant {
@@ -157,6 +158,26 @@ async function openWorkspaceMenu(
 		.click();
 	await page.getByRole("menuitem", { name: "Settings" }).waitFor();
 }
+
+const ERROR_ID = /^Error [2-9A-Z]{6}$/;
+
+/** The error screen, after an error made on purpose. */
+const problemScreen = async (page: Page): Promise<void> => {
+	await page.getByRole("heading", { name: "Ground stopped working" }).waitFor();
+	await page.getByText(ERROR_ID).waitFor();
+};
+
+/** The report of that error, and the file its stack leads back to. */
+const problemReport = async (page: Page): Promise<void> => {
+	await problemScreen(page);
+	await page.getByRole("button", { name: "Report a problem" }).click();
+	const report = await page.getByRole("dialog").locator("pre").innerText();
+	const places = await trace("apps/web/out", report);
+	process.stdout.write(`${report}\n\n${places.join("\n")}\n`);
+	if (!places[0]?.includes("problem-watch.tsx")) {
+		throw new Error("The stack does not lead back to problem-watch.tsx");
+	}
+};
 
 const styled =
 	(style: "inset" | "floating"): Scene["act"] =>
@@ -2224,6 +2245,18 @@ export const SCENES: Scene[] = [
 		},
 		fresh: true,
 		name: "page-menu",
+	},
+	{
+		act: problemScreen,
+		fresh: true,
+		name: "problem",
+		path: () => "/#test-problem",
+	},
+	{
+		act: problemReport,
+		fresh: true,
+		name: "problem-report",
+		path: () => "/#test-problem",
 	},
 	{ act: styled("inset"), fresh: true, name: "inset", only: "desktop" },
 	{ act: styled("floating"), fresh: true, name: "floating", only: "desktop" },

@@ -38,6 +38,7 @@ import {
 import { isDesktop } from "@/lib/desktop-folder";
 import { useDesktopWindow } from "@/lib/desktop-window";
 import { openDownload, openSource } from "@/lib/help";
+import { openReport } from "@/lib/report-dialog";
 import {
 	previewSeason,
 	setSeasonalEffects,
@@ -236,6 +237,19 @@ export function SettingsDialog({
 									>
 										<GithubMark className="size-4" />
 										GitHub
+									</SecondaryButton>
+								</Row>
+								<Row
+									label="Report a problem"
+									note="Opens an issue with the version and the last errors"
+								>
+									<SecondaryButton
+										onClick={() => {
+											onOpenChange(false);
+											openReport();
+										}}
+									>
+										Report
 									</SecondaryButton>
 								</Row>
 								<VersionRow />

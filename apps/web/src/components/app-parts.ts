@@ -27,6 +27,9 @@ const notionImportDialog = part(() =>
 		(file) => file.NotionImportDialog
 	)
 );
+const reportDialog = part(() =>
+	import("@/components/report-dialog").then((file) => file.ReportDialog)
+);
 const settingsDialog = part(() =>
 	import("@/components/settings-dialog").then((file) => file.SettingsDialog)
 );
@@ -63,6 +66,7 @@ export const ExportDialog = later(exportDialog);
 export const ImportDialog = later(importDialog);
 export const MovePicker = later(movePicker);
 export const NotionImportDialog = later(notionImportDialog);
+export const ReportDialog = later(reportDialog);
 export const SettingsDialog = later(settingsDialog);
 export const TrashDialog = later(trashDialog);
 
@@ -78,4 +82,5 @@ export const loadParts = (): Promise<void> =>
 		importDialog,
 		exportDialog,
 		notionImportDialog,
+		reportDialog,
 	]);

@@ -33,30 +33,54 @@ settings() {
 }
 version() { defaults read "$APP/Contents/Info" CFBundleShortVersionString; }
 
-# element <name> <find|press> <tries>: waits for a control with that name in
-# Ground's window, and presses it with "press".
+# The web view tells System Events nothing about its buttons, so this reads the
+# screen instead: screen <picture> <text> [click] prints where the text is.
+SCREEN="$(mktemp -d)/screen"
+cat >"$SCREEN.swift" <<'EOF_SWIFT'
+import AppKit
+import Vision
+
+let args = CommandLine.arguments
+guard let data = NSImage(contentsOfFile: args[1])?.tiffRepresentation,
+  let picture = NSBitmapImageRep(data: data)?.cgImage, let display = NSScreen.main
+else { exit(2) }
+let request = VNRecognizeTextRequest()
+request.recognitionLevel = .accurate
+try VNImageRequestHandler(cgImage: picture).perform([request])
+for line in request.results ?? [] {
+  guard let text = line.topCandidates(1).first, let range = text.string.range(of: args[2]),
+    let box = try? text.boundingBox(for: range)?.boundingBox
+  else { continue }
+  let point = CGPoint(x: box.midX * display.frame.width, y: (1 - box.midY) * display.frame.height)
+  print("\(args[2]) at \(Int(point.x)), \(Int(point.y))")
+  if args.count > 3 {
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+      CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!
+        .post(tap: .cghidEventTap)
+      usleep(100_000)
+    }
+  }
+  exit(0)
+}
+exit(1)
+EOF_SWIFT
+swiftc -o "$SCREEN" "$SCREEN.swift"
+
+# element <text> <find|press> <tries>: waits for a text on the screen, and
+# clicks it with "press".
 element() {
-  local answer=""
+  local look="$OUT/look.png"
   for _ in $(seq 1 "$3"); do
-    answer="$(
-      osascript 2>&1 <<EOF_SCRIPT || true
-tell application "System Events" to tell (first process whose bundle identifier is "ai.amajor.ground")
-  repeat with e in (entire contents of window 1)
-    try
-      if (role of e is in {"AXButton", "AXRadioButton", "AXCheckBox"}) and ((name of e is "$1") or (description of e is "$1") or (title of e is "$1")) then
-        if "$2" is "press" then click e
-        return "found"
-      end if
-    end try
-  end repeat
-end tell
-return "none"
-EOF_SCRIPT
-    )"
-    [ "$answer" = found ] && return 0
+    screencapture -x "$look"
+    if [ "$2" = press ]; then
+      "$SCREEN" "$look" "$1" click && rm "$look" && return 0
+    else
+      "$SCREEN" "$look" "$1" && rm "$look" && return 0
+    fi
     sleep 1
   done
-  log "no '$1' in the window: $answer"
+  rm -f "$look"
+  log "no '$1' on the screen"
   return 1
 }
 

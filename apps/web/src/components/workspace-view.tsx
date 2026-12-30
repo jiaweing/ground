@@ -27,6 +27,7 @@ import { usePhone } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import {
 	BookOpenIcon,
+	BugIcon,
 	ChevronDownIcon,
 	DownloadIcon,
 	FileArchiveIcon,
@@ -106,6 +107,7 @@ import type { DropPlace } from "@/lib/page-moves";
 import { findPath } from "@/lib/page-rows";
 import { rememberRecent } from "@/lib/recent";
 import { rememberPages } from "@/lib/remembered-pages";
+import { openReport } from "@/lib/report-dialog";
 import { autoStartModel, indexPage, syncIndex } from "@/lib/semantic";
 import {
 	paletteShortcut,
@@ -1477,6 +1479,10 @@ function SidebarHeader({
 					<DropdownMenuItem onClick={openDocs}>
 						<BookOpenIcon />
 						Help and docs
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={openReport}>
+						<BugIcon />
+						Report a problem
 					</DropdownMenuItem>
 					<DropdownMenuItem onClick={openSource}>
 						<GithubMark />

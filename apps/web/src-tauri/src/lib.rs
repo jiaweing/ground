@@ -2,12 +2,14 @@ mod file;
 mod folder;
 mod help;
 mod llm;
+mod problem;
 #[cfg(desktop)]
 mod update;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default()
+    .plugin(problem::plugin())
     .plugin(tauri_plugin_dialog::init())
     // The app opens its links itself (src/help.rs), so the plugin leaves clicks alone.
     .plugin(
@@ -57,6 +59,8 @@ pub fn run() {
       llm::llm_cancel,
       llm::llm_start,
       llm::llm_delete,
+      problem::problem_log,
+      problem::problem_note,
       #[cfg(desktop)]
       update::update_status,
       #[cfg(desktop)]
@@ -65,13 +69,9 @@ pub fn run() {
       update::update_install,
     ])
     .setup(|app| {
-      if cfg!(debug_assertions) {
-        app.handle().plugin(
-          tauri_plugin_log::Builder::default()
-            .level(log::LevelFilter::Info)
-            .build(),
-        )?;
-      }
+      problem::start();
+      #[cfg(desktop)]
+      problem::test_problem(app.handle());
       // macOS keeps its traffic lights over the page (titleBarStyle Overlay).
       #[cfg(any(target_os = "windows", target_os = "linux"))]
       {

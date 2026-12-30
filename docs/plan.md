@@ -143,6 +143,17 @@ How the design gets there:
 - **Load on demand.** Code highlighting, math, tables, import, export and settings sections are dynamic imports. A new dependency over 50 kB gzip needs a reason in the commit message.
 - **Fast writes.** Edits are Yjs updates appended to SQLite in one transaction. Snapshots compact them in the background, so a page opens from one snapshot plus a short tail.
 
+## Problem reports
+
+Ground has no server that could collect errors, so the app keeps them itself and the person decides what to send.
+
+- **Kept on the device.** An error that nothing caught is saved for 30 days, 50 at most: an id, the message and stack, version and commit, the kind of screen, browser or app, system, size, and the last steps. Page text, page and file names, addresses, emails and keys are taken out before it is saved (`packages/core/src/problems/scrub.ts`), and a step names a button only when the label is one of the app's own.
+- **Error screen.** When the app cannot go on it shows the id and the version with Copy, Reload and Report a problem.
+- **Report a problem** (workspace menu, palette, Settings, error screen) shows the report, then opens a GitHub issue with it filled in. Nothing is posted by the app.
+- **Desktop log.** `ground.log` in the system's log folder of the app: each start with version and commit, panics with a backtrace, and the errors of the page. Copy app log in the report puts it on the clipboard.
+- **Reading a stack.** The web build has source maps, the desktop and phone apps do not carry them. `bun scripts/trace.ts <site or out folder> < report.txt` names the file and line of each frame, from a web build of the same commit.
+- **Checking all of it.** An address that ends in `#test-problem` makes the app fail on purpose; so does starting the desktop app with `GROUND_TEST_PROBLEM=1`, which also makes a panic. The `problem` and `problem-report` scenes do this on every full set of screenshots.
+
 ## Milestones
 
 | Milestone | Contents |

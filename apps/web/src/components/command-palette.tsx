@@ -19,6 +19,7 @@ import {
 } from "@ground/ui/components/command";
 import {
 	BookOpenIcon,
+	BugIcon,
 	DownloadIcon,
 	FileArchiveIcon,
 	FileTextIcon,
@@ -44,6 +45,7 @@ import { openDocs } from "@/lib/help";
 import { limited } from "@/lib/limit";
 import { PAGES_VIEWS, setPagesView, usePagesView } from "@/lib/pages-view";
 import { readRecent } from "@/lib/recent";
+import { openReport } from "@/lib/report-dialog";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
 import { askShortcut, createShortcut, settingsShortcut } from "@/lib/shortcuts";
 import { useVoice } from "@/lib/voice";
@@ -262,6 +264,7 @@ export function CommandPalette({
 	const showDictate = dictate && offered(dictateLabel);
 	const showAsk = askReady && offered("Ask AI");
 	const showHelp = offered("Help and docs");
+	const showReport = offered("Report a problem");
 	const showGuide = offered("Getting started");
 
 	const switches = entries
@@ -294,6 +297,7 @@ export function CommandPalette({
 		["Trash", onTrash],
 		["Getting started", true],
 		["Help and docs", true],
+		["Report a problem", true],
 	]);
 
 	return (
@@ -503,6 +507,15 @@ export function CommandPalette({
 							<CommandItem onSelect={() => run(openDocs)} value="action:help">
 								<BookOpenIcon />
 								Help and docs
+							</CommandItem>
+						) : null}
+						{showReport ? (
+							<CommandItem
+								onSelect={() => run(openReport)}
+								value="action:report"
+							>
+								<BugIcon />
+								Report a problem
 							</CommandItem>
 						) : null}
 						<NewPageAction

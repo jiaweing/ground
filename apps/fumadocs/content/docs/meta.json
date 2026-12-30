@@ -12,6 +12,7 @@
     "files",
     "notion-import",
     "format",
-    "agents"
+    "agents",
+    "report-a-problem"
   ]
 }
