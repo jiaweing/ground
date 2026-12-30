@@ -381,13 +381,13 @@ export function TreeRow({
 	const { menu, more, onClick, open, place, rowProps, tone, tree } =
 		useRow(node);
 	return (
+		// biome-ignore lint/a11y/useAriaPropsSupportedByRole: a list item may say its level (ARIA 1.2, listitem)
 		<li
 			aria-level={depth + 1}
 			className={style && "absolute inset-x-0"}
 			data-tree-path={node.path}
 			style={style}
 		>
-			{/* biome-ignore lint/a11y: the row's buttons are the keyboard path; drag, right-click and a long press add to them */}
 			<div
 				{...rowProps}
 				className={cn(
@@ -445,7 +445,6 @@ export function ListRow({
 			data-tree-path={node.path}
 			style={style}
 		>
-			{/* biome-ignore lint/a11y: the row's buttons are the keyboard path; drag, right-click and a long press add to them */}
 			<div
 				{...rowProps}
 				className={cn(
@@ -489,13 +488,12 @@ export function GridTile({
 			data-tree-path={node.path}
 			style={style}
 		>
-			{/* biome-ignore lint/a11y: the tile's buttons are the keyboard path; drag, right-click and a long press add to them */}
 			<div
 				{...rowProps}
 				className={cn(tone, "h-24 pointer-coarse:h-28 text-xs")}
 			>
 				<button
-					className="flex size-full flex-col items-center gap-1.5 px-2 pt-6 pointer-coarse:pt-9 text-center outline-none"
+					className="flex size-full flex-col items-center gap-1.5 px-2 pointer-coarse:pt-9 pt-6 text-center outline-none"
 					data-row-main
 					onClick={onClick}
 					title={node.title}
@@ -660,7 +658,7 @@ function InsideButton({ node }: { node: TreeNode }) {
 			className={cn(
 				ROW_BUTTON,
 				ACTION_TAP,
-				"w-auto pointer-coarse:w-auto gap-0.5 pr-0.5 pl-1.5 text-xs tabular-nums"
+				"pointer-coarse:w-auto w-auto gap-0.5 pr-0.5 pl-1.5 text-xs tabular-nums"
 			)}
 			onClick={() => onToggle(node.path)}
 			type="button"

@@ -473,6 +473,14 @@ export function PageTree({
 			: null;
 	};
 
+	const moveTo = (path: string, current: string, select: boolean) => {
+		focusRow(path);
+		if (select) {
+			const anchor = selection.anchor ?? current;
+			setSelection({ anchor, paths: new Set(rangeOf(rows, anchor, path)) });
+		}
+	};
+
 	// The rows' keys, as in a file list: arrows move, Shift arrows select,
 	// right and left open and close, F2 renames, Delete trashes.
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -498,16 +506,8 @@ export function PageTree({
 		);
 		if (step) {
 			event.preventDefault();
-			const { to } = step;
-			if (to) {
-				focusRow(to.node.path);
-			}
-			if (to && event.shiftKey) {
-				const from = selection.anchor ?? row.node.path;
-				setSelection({
-					anchor: from,
-					paths: new Set(rangeOf(rows, from, to.node.path)),
-				});
+			if (step.to) {
+				moveTo(step.to.node.path, row.node.path, event.shiftKey);
 			}
 			return;
 		}

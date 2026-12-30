@@ -79,7 +79,7 @@ export const wayPath = (
 	let above = -1;
 	for (const step of trail) {
 		const index = lines.findIndex(
-			(line) => !line.empty && line.node.path === step
+			(each) => !each.empty && each.node.path === step
 		);
 		const line = lines[index];
 		if (!line) {
