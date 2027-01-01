@@ -121,6 +121,29 @@ interface Drag {
 	y0: number;
 }
 
+/** Whether a drag is the drawer's: up while it can grow, down always. */
+const movesDrawer = (dx: number, dy: number, grows: boolean): boolean =>
+	Math.abs(dy) > Math.abs(dx) && (dy >= 0 || grows);
+
+/** Stops the browser from scrolling with this finger too. */
+const keepFromBrowser = (event: TouchEvent) => {
+	if (event.cancelable) {
+		event.preventDefault();
+	}
+};
+
+/** Notes where the finger is now and how fast it got there. */
+const follow = (drag: Drag, y: number) => {
+	const now = performance.now();
+	if (now > drag.t) {
+		// Smoothed, so one jittery reading does not decide a flick.
+		drag.vy = 0.6 * ((y - drag.y) / (now - drag.t)) + 0.4 * drag.vy;
+	}
+	drag.t = now;
+	drag.y = y;
+	drag.height = Math.min(drag.full ?? drag.half, drag.start - (y - drag.y0));
+};
+
 /** Sets a ref of any kind. */
 const assign = <T>(ref: Ref<T> | undefined, value: T | null) => {
 	if (typeof ref === "function") {
@@ -276,52 +299,57 @@ export function usePhoneDrawer<T extends HTMLElement>(
 				};
 			};
 
-			const onMove = (event: TouchEvent) => {
-				const { 0: touch } = event.touches;
-				if (!(drag && touch)) {
-					return;
-				}
-				const dx = touch.clientX - drag.x0;
-				const dy = touch.clientY - drag.y0;
-				if (!drag.taken) {
-					const far = Math.hypot(dx, dy) > SWIPE_SLOP;
-					const up = dy < 0;
-					// Up grows a drawer that can, until it is full. Down is always its own.
-					const ours =
-						Math.abs(dy) > Math.abs(dx) &&
-						!(up && (drag.full === null || isFull(panel)));
-					if (far && !ours) {
+			/** Takes hold of the drawer once the finger clearly moves it. */
+			const take = (
+				from: Drag,
+				event: TouchEvent,
+				dx: number,
+				dy: number
+			): boolean => {
+				const far = Math.hypot(dx, dy) > SWIPE_SLOP;
+				if (!movesDrawer(dx, dy, from.full !== null && !isFull(panel))) {
+					if (far) {
 						drag = null;
-						return;
 					}
-					if (ours && event.cancelable) {
-						// Before the browser starts to scroll: then it is too late.
-						event.preventDefault();
-					}
-					if (!far) {
-						return;
-					}
-					drag.taken = true;
+					return false;
+				}
+				// Before the browser starts to scroll: then it is too late.
+				keepFromBrowser(event);
+				if (far) {
+					from.taken = true;
 					window.clearTimeout(settle);
 					transition(0);
 				}
-				if (event.cancelable) {
-					// The drawer moves, not the list inside it or the page.
-					event.preventDefault();
+				return far;
+			};
+
+			const onMove = (event: TouchEvent) => {
+				const held = drag;
+				const { 0: touch } = event.touches;
+				if (!(held && touch)) {
+					return;
 				}
-				const now = performance.now();
-				if (now > drag.t) {
-					// Smoothed, so one jittery reading does not decide a flick.
-					drag.vy =
-						0.6 * ((touch.clientY - drag.y) / (now - drag.t)) + 0.4 * drag.vy;
+				const dx = touch.clientX - held.x0;
+				const dy = touch.clientY - held.y0;
+				if (!(held.taken || take(held, event, dx, dy))) {
+					return;
 				}
-				drag.t = now;
-				drag.y = touch.clientY;
-				drag.height = Math.min(drag.full ?? drag.half, drag.start - dy);
+				// The drawer moves, not the list inside it or the page.
+				keepFromBrowser(event);
+				follow(held, touch.clientY);
 				place(
-					Math.max(drag.height, drag.half),
-					Math.max(0, drag.half - drag.height)
+					Math.max(held.height, held.half),
+					Math.max(0, held.half - held.height)
 				);
+			};
+
+			/** Slides the rest of the way out from under the finger, then closes. */
+			const slideOut = (done: Drag) => {
+				transition(reducedMotion() ? 0 : SLIDE_MS);
+				const { top } = panel.getBoundingClientRect();
+				const down = Math.max(0, done.half - done.height);
+				place(done.half, down + Math.max(0, window.innerHeight - top));
+				closeRef.current();
 			};
 
 			const onEnd = (event: TouchEvent) => {
@@ -336,12 +364,7 @@ export function usePhoneDrawer<T extends HTMLElement>(
 				const to =
 					event.type === "touchcancel" ? was : drawerRest({ ...done, speed });
 				if (to === "closed") {
-					// Slide the rest of the way out from under the finger, then close.
-					transition(reducedMotion() ? 0 : SLIDE_MS);
-					const { top } = panel.getBoundingClientRect();
-					const down = Math.max(0, done.half - done.height);
-					place(done.half, down + Math.max(0, window.innerHeight - top));
-					closeRef.current();
+					slideOut(done);
 					return;
 				}
 				if (to !== was) {

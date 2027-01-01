@@ -137,7 +137,6 @@
 		max-width: none !important;
 	}
 	[data-phone-drawer~="panel"] {
-		box-sizing: border-box;
 		--drawer-room: calc(
 			var(--visual-height, 100dvh) -
 			2 *
@@ -146,13 +145,14 @@
 		);
 		--drawer-half: min(var(--bottom-drawer-max-height), var(--drawer-room));
 		--drawer-full: min(var(--bottom-drawer-full-height), var(--drawer-room));
+		box-sizing: border-box;
 		max-height: var(--drawer-half) !important;
 		padding-top: 0 !important;
-		scroll-padding-top: 1.5rem;
 		overflow-x: hidden;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		color: var(--popover-foreground);
+		scroll-padding-top: 1.5rem;
 		background-color: var(--popover);
 		border-radius: var(--drawer-radius) !important;
 		box-shadow: var(--float-shadow);

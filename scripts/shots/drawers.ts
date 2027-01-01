@@ -99,7 +99,7 @@ async function glide(
 			(window as unknown as { shotsFinger: [number, number, number][] })
 				.shotsFinger
 	);
-	const first = seen[0];
+	const [first] = seen;
 	const last = seen.at(-1);
 	if (!(first && last) || last[0] <= first[0]) {
 		throw new Error("The page saw no finger move");
@@ -213,11 +213,7 @@ async function expectSize(
 	return drawer;
 }
 
-async function expectClosed(
-	page: Page,
-	what: string,
-	left = 0
-): Promise<void> {
+async function expectClosed(page: Page, what: string, left = 0): Promise<void> {
 	await page.waitForTimeout(SETTLE_MS + 200);
 	const open = await page
 		.locator('[data-phone-drawer~="panel"]')
@@ -230,11 +226,7 @@ async function expectClosed(
 }
 
 /** Fails unless a finger on the middle of this button would press it. */
-async function expectPressable(
-	page: Page,
-	what: string,
-	button: Locator
-): Promise<void> {
+async function expectPressable(what: string, button: Locator): Promise<void> {
 	const found = await button.evaluate((element) => {
 		const rect = element.getBoundingClientRect();
 		const hit = document.elementFromPoint(
@@ -256,10 +248,7 @@ async function expectPressable(
 }
 
 const handleOf = (page: Page) =>
-	page
-		.locator('[data-phone-drawer="handle"]')
-		.filter({ visible: true })
-		.last();
+	page.locator('[data-phone-drawer="handle"]').filter({ visible: true }).last();
 
 /** Ask AI shows once a model works. This one is never called. */
 async function withModel(page: Page): Promise<void> {
@@ -419,6 +408,17 @@ const searchDrawer: Scene["act"] = async (page, { shot }) => {
 	}
 };
 
+/** One letter with many pages to find: the first result is in sight. */
+const searchTop: Scene["act"] = async (page) => {
+	await manyPages(page);
+	await openPages(page);
+	await openSearch(page);
+	await page.keyboard.type("n");
+	await page.waitForTimeout(1200);
+	const first = await page.getByRole("option").first().boundingBox();
+	say(`one letter typed: first result at ${Math.round(first?.y ?? -1)}`);
+};
+
 /** A form with its field and buttons pinned at the bottom. */
 const askDrawer: Scene["act"] = async (page, { shot }) => {
 	await withModel(page);
@@ -428,16 +428,16 @@ const askDrawer: Scene["act"] = async (page, { shot }) => {
 	const send = page.getByRole("button", { name: "Send" });
 	await question.waitFor();
 	let drawer = await expectSize(page, "Ask AI opens", "half");
-	await expectPressable(page, "footer at half", send);
+	await expectPressable("footer at half", send);
 	await shot?.("half");
 	await question.tap();
 	drawer = await expectSize(page, "question tapped", "full");
-	await expectPressable(page, "footer at full", send);
+	await expectPressable("footer at full", send);
 	await question.fill("What is on the list for Saturday?");
 	await shot?.("full");
 	await pull(page, onHandle(drawer), 300);
 	await expectSize(page, "Ask AI pulled down", "half");
-	await expectPressable(page, "footer back at half", send);
+	await expectPressable("footer back at half", send);
 	await question.tap();
 	await expectSize(page, "question tapped again", "full");
 	await page.evaluate(() => {
@@ -451,7 +451,7 @@ const askDrawer: Scene["act"] = async (page, { shot }) => {
 	if (!above || above.top < 0 || above.bottom > above.screen - 336) {
 		throw new Error("The drawer does not fit above the keyboard");
 	}
-	await expectPressable(page, "footer over the keyboard", send);
+	await expectPressable("footer over the keyboard", send);
 };
 
 const DB = "Errands";
@@ -540,15 +540,15 @@ const footerDrawer: Scene["act"] = async (page, { shot }) => {
 	await drawerNow(page);
 	await scrollList(page, 0);
 	let drawer = await expectSize(page, "filters", "half");
-	await expectPressable(page, "add filter at half", add);
+	await expectPressable("add filter at half", add);
 	await shot?.("half");
 	await pull(page, onHandle(drawer), -300);
 	drawer = await expectSize(page, "filters pulled up", "full");
-	await expectPressable(page, "add filter at full", add);
+	await expectPressable("add filter at full", add);
 	await shot?.("full");
 	await handleOf(page).tap();
 	await expectSize(page, "filters back", "half");
-	await expectPressable(page, "add filter back at half", add);
+	await expectPressable("add filter back at half", add);
 };
 
 /** The height changes at once for someone who asked for less motion. */
@@ -673,7 +673,7 @@ const holdTrash: Scene["act"] = async (page) => {
 	await page.getByRole("button", { name: "Open pages" }).tap();
 	const field = await openSearch(page);
 	await field.fill("trash");
-	await page.getByRole("option", { name: "Trash" }).tap();
+	await page.getByRole("option", { exact: true, name: "Trash" }).tap();
 	const row = page
 		.getByRole("listitem")
 		.filter({ hasText: "Old packing list" });
@@ -725,7 +725,10 @@ const wide: Scene["act"] = async (page, { shot }) => {
 	await page.getByRole("menuitem", { name: "Export" }).waitFor();
 	await noHandle("menu");
 	await page.getByRole("menuitem", { name: "Export" }).click();
-	await page.getByRole("heading", { name: "Export" }).waitFor();
+	await page
+		.getByRole("heading", { exact: true, name: "Export" })
+		.last()
+		.waitFor();
 	await noHandle("dialog");
 	await page.keyboard.press("Escape");
 	await page.getByRole("button", { exact: true, name: "Ask AI" }).click();
@@ -743,6 +746,7 @@ const phone = (name: string, act: Scene["act"]): Scene => ({
 export const DRAWER_SCENES: Scene[] = [
 	phone("drawer-long", longDrawer),
 	phone("drawer-search", searchDrawer),
+	phone("drawer-search-top", searchTop),
 	phone("drawer-ask", askDrawer),
 	phone("drawer-short", shortDrawer),
 	phone("drawer-footer", footerDrawer),

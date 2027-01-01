@@ -155,10 +155,7 @@ async function shoot(scene: Scene, variant: Variant): Promise<void> {
 			seed,
 			shot: async (name) => {
 				await page.waitForTimeout(100);
-				emit(
-					`${scene.name}-${name}-${variant.name}`,
-					await page.screenshot()
-				);
+				emit(`${scene.name}-${name}-${variant.name}`, await page.screenshot());
 			},
 			variant,
 		});

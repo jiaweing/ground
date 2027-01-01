@@ -420,10 +420,7 @@ export function FilterMenu({
 					</p>
 				) : null}
 				{first ? (
-					<div
-						className="flex [--drawer-foot:1rem]"
-						data-phone-drawer="footer"
-					>
+					<div className="flex [--drawer-foot:1rem]" data-phone-drawer="footer">
 						<Button
 							onClick={() =>
 								onChange(
@@ -530,10 +527,7 @@ export function SortMenu({
 					</div>
 				))}
 				{unused[0] ? (
-					<div
-						className="flex [--drawer-foot:1rem]"
-						data-phone-drawer="footer"
-					>
+					<div className="flex [--drawer-foot:1rem]" data-phone-drawer="footer">
 						<Button
 							onClick={() =>
 								onChange([
