@@ -61,11 +61,13 @@
 	--page-pink: oklch(0.58 0.17 350);
 	--page-pink-bg: oklch(0.95 0.03 350);
 	/* Drawers and sheets (docs/design/app-ui.md): one gap from the edges and
-	   one corner radius. Bottom drawers stop at half the screen; the side
-	   drawer of a tablet-width window runs full height on its side. */
+	   one corner radius. Bottom drawers open at half the screen at most and
+	   pull up to nearly all of it; the side drawer of a tablet-width window
+	   runs full height on its side. */
 	--drawer-gap: 8px;
 	--drawer-radius: var(--radius-4xl);
 	--bottom-drawer-max-height: 50dvh;
+	--bottom-drawer-full-height: 94dvh;
 	/* Menus, dialogs, drawers and floating cards lift off the page with a soft
 	   shadow. Nothing in the app draws a line around a surface. */
 	--float-shadow:
@@ -83,12 +85,28 @@
  * dialog and sheet opens as a bottom drawer. The shared components mark their
  * parts with `data-phone-drawer`: `pin` holds the drawer at the bottom, one
  * gap from the sides and above the keyboard; `panel` is the drawer itself, at
- * most half the screen with its content scrolling inside; `backdrop` is the
- * scrim behind a popover or menu. Outside the layers, and important where a
- * popover's inline place beside its trigger has to give way.
+ * most half the screen until it is pulled up (`data-phone-size="full"`), with
+ * its content scrolling inside; `handle` is the grabber on top; `footer` keeps
+ * the last buttons of a scrolling body in sight; `backdrop` is the scrim behind
+ * a popover or menu. Outside the layers, and important where a popover's inline
+ * place beside its trigger has to give way.
  */
-[data-phone-drawer="backdrop"] {
+[data-phone-drawer="backdrop"],
+[data-phone-drawer="handle"] {
 	display: none;
+}
+
+/* The two heights as lengths, so usePhoneDrawer reads them in px. */
+@property --drawer-half {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
+@property --drawer-full {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
 }
 
 @media (max-width: 767px) {
@@ -105,11 +123,11 @@
 		width: auto !important;
 		min-width: 0 !important;
 		max-width: none !important;
-		height: auto !important;
 		margin: 0 !important;
 		translate: none !important;
 	}
 	[data-phone-drawer="pin"] {
+		height: auto !important;
 		transform: none !important;
 	}
 	[data-phone-drawer="panel"] {
@@ -120,16 +138,17 @@
 	}
 	[data-phone-drawer~="panel"] {
 		box-sizing: border-box;
-		max-height: min(
-			var(--bottom-drawer-max-height),
-			calc(
-				var(--visual-height, 100dvh) -
-				2 *
-				var(--drawer-gap) -
-				env(safe-area-inset-top)
-			)
-		) !important;
-		padding-top: 1rem !important;
+		--drawer-room: calc(
+			var(--visual-height, 100dvh) -
+			2 *
+			var(--drawer-gap) -
+			env(safe-area-inset-top, 0px)
+		);
+		--drawer-half: min(var(--bottom-drawer-max-height), var(--drawer-room));
+		--drawer-full: min(var(--bottom-drawer-full-height), var(--drawer-room));
+		max-height: var(--drawer-half) !important;
+		padding-top: 0 !important;
+		scroll-padding-top: 1.5rem;
 		overflow-x: hidden;
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -140,15 +159,45 @@
 		transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
 		animation: none !important;
 	}
-	/* The grabber: a drag down anywhere at the top closes the drawer. */
-	[data-phone-drawer~="panel"]::before {
+	[data-phone-size="full"] {
+		height: var(--drawer-full) !important;
+		max-height: var(--drawer-full) !important;
+	}
+	/* Under a finger, and on the way to where it lets go. */
+	[data-phone-moving] {
+		height: var(--drawer-height) !important;
+		max-height: none !important;
+	}
+	/* The grabber. It stays on top while a menu scrolls under it, and takes back
+	   the space a flex panel puts between its children. */
+	[data-phone-drawer="handle"] {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		display: block;
+		flex-shrink: 0;
+		width: 100%;
+		height: 1.5rem;
+		margin-bottom: calc(-1 * var(--drawer-row-gap, 0px));
+		touch-action: none;
+		outline: none;
+	}
+	[data-phone-drawer="handle"]:disabled {
+		pointer-events: none;
+	}
+	[data-phone-drawer="handle"]::before {
 		position: absolute;
-		top: 0.375rem;
+		inset: 0 -1rem;
+		content: "";
+		background-color: var(--popover);
+	}
+	[data-phone-drawer="handle"]::after {
+		position: absolute;
+		top: 0.5rem;
 		left: 50%;
 		width: 2.5rem;
 		height: 0.25rem;
 		margin-left: -1.25rem;
-		pointer-events: none;
 		content: "";
 		background-color: color-mix(
 			in oklab,
@@ -156,6 +205,17 @@
 			transparent
 		);
 		border-radius: 9999px;
+	}
+	/* `--drawer-foot` is the padding under the scrolling body it ends. */
+	[data-phone-drawer="footer"] {
+		position: sticky;
+		bottom: calc(-1 * var(--drawer-foot, 1.25rem));
+		z-index: 5;
+		padding-top: 0.5rem;
+		padding-bottom: var(--drawer-foot, 1.25rem);
+		margin-top: -0.5rem;
+		margin-bottom: calc(-1 * var(--drawer-foot, 1.25rem));
+		background-color: var(--popover);
 	}
 	[data-phone-drawer~="panel"]:is([data-starting-style], [data-ending-style]) {
 		transform: translateY(

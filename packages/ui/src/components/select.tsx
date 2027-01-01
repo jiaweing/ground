@@ -1,6 +1,7 @@
 "use client";
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { DrawerHandle } from "@ground/ui/components/drawer-handle";
 import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
@@ -122,6 +123,7 @@ function SelectContent({
 					ref={panel}
 					{...props}
 				>
+					<DrawerHandle hidden />
 					<SelectPrimitive.List>{children}</SelectPrimitive.List>
 				</SelectPrimitive.Popup>
 			</SelectPrimitive.Positioner>

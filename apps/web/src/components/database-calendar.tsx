@@ -20,6 +20,7 @@ import {
 import { rowValue } from "@/lib/database-values";
 import type { DatabaseRow } from "@/lib/pages";
 import { DRAG_CLASS, useRowDrag } from "@/lib/row-drag";
+import { swipeBetween } from "@/lib/swipe-between";
 import {
 	dateOf,
 	dayKey,
@@ -290,7 +291,11 @@ export function DatabaseCalendar({
 	const list = days.get(picked) ?? [];
 
 	return (
-		<div className="mb-6 flex flex-col gap-1" ref={area}>
+		<div
+			className="mb-6 flex flex-col gap-1"
+			ref={area}
+			{...swipeBetween((step) => go(month + step))}
+		>
 			<div className="flex h-9 items-center gap-0.5">
 				<h2 className="mr-1 min-w-0 truncate pl-1 font-medium text-base">
 					{phone ? shortMonthName(month) : monthName(month)}

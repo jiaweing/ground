@@ -14,6 +14,8 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 const PHONE_QUERY = "(max-width: 767px)";
 /** Space between a toast and the top edge of the drawer under it. */
 const DRAWER_GAP_PX = 12;
+/** Room a toast keeps at the top of the screen over a drawer pulled up. */
+const TOAST_ROOM_PX = 96;
 /** A drawer slides for a few hundred ms; measure once more after it settles. */
 const SETTLE_MS = 320;
 
@@ -40,7 +42,10 @@ function useDrawerLift(): number | null {
 			}
 			setLift(
 				Number.isFinite(top)
-					? Math.max(0, Math.round(window.innerHeight - top)) + DRAWER_GAP_PX
+					? Math.max(
+							0,
+							Math.round(window.innerHeight - Math.max(top, TOAST_ROOM_PX))
+						) + DRAWER_GAP_PX
 					: null
 			);
 		};

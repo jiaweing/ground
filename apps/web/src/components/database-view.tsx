@@ -42,6 +42,7 @@ import {
 } from "@/lib/pages";
 import { part, usePart } from "@/lib/parts";
 import { placePropertyOf } from "@/lib/places";
+import { swipeBetween } from "@/lib/swipe-between";
 import { datePropertyOf, endPropertyOf } from "@/lib/view-dates";
 import { groupPropertyOf, setUpView } from "@/lib/view-setup";
 import type { Workspace } from "@/lib/workspace";
@@ -643,8 +644,16 @@ export function DatabaseView({
 		rowValue
 	);
 
+	// A flick goes to the view beside it, as a tap on its tab does.
+	const swipe = swipeBetween((step) => {
+		const next = views[views.findIndex(({ id }) => id === view.id) + step];
+		if (next) {
+			pick(next.id);
+		}
+	});
+
 	return (
-		<div className="mb-2 flex flex-col">
+		<div className="mb-2 flex flex-col" {...swipe}>
 			<div className="flex h-9 items-center gap-1">
 				<ViewTabs active={view} onAdd={addView} onPick={pick} views={views} />
 				<FilterMenu

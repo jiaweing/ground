@@ -1,5 +1,6 @@
 "use client";
 
+import { DrawerHandle } from "@ground/ui/components/drawer-handle";
 import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import type { CancelComboboxInputCause } from "@platejs/combobox";
@@ -394,6 +395,7 @@ function MenuPopup({
 			ref={drawer}
 			style={style}
 		>
+			<DrawerHandle hidden />
 			{children}
 		</div>,
 		document.body

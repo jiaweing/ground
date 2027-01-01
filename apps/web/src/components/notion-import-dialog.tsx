@@ -249,7 +249,7 @@ function PickStep({
 					{error}
 				</p>
 			) : null}
-			<div className="flex justify-end">
+			<div className="flex justify-end" data-phone-drawer="footer">
 				<button
 					className="tap-h h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-50"
 					disabled={picked.size === 0}
@@ -302,7 +302,7 @@ function ResultStep({
 					) : null}
 				</div>
 			) : null}
-			<div className="flex justify-end">
+			<div className="flex justify-end" data-phone-drawer="footer">
 				<button
 					className="tap-h h-9 rounded-full bg-primary px-4 font-medium text-primary-foreground text-sm hover:bg-primary/90"
 					onClick={onDone}

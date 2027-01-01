@@ -10,8 +10,9 @@ import {
 } from "@ground/ui/components/dropdown-menu";
 import { cn } from "@ground/ui/lib/utils";
 import { FileTextIcon, RotateCcwIcon, Trash2Icon, XIcon } from "lucide-react";
-import { type MouseEvent, useState } from "react";
+import { useState } from "react";
 import { type MenuAnchor, pointAnchor } from "@/components/page-menu";
+import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
 import type { TreeNode } from "@/lib/workspace";
 
 const ROW_BUTTON =
@@ -20,7 +21,7 @@ const ROW_BUTTON =
 /**
  * Trash: pages moved to `.trash/`, by title. Restore puts a page back where
  * it was; Delete removes it and its subpages for good, after a second click.
- * A right-click on a row offers the same two.
+ * A right-click on a row, or a finger held on it, offers the same two.
  */
 export function TrashDialog({
 	onDelete,
@@ -44,10 +45,9 @@ export function TrashDialog({
 		page: TreeNode;
 	} | null>(null);
 
-	const openMenu = (event: MouseEvent, page: TreeNode) => {
-		event.preventDefault();
+	const openMenu = (x: number, y: number, page: TreeNode) => {
 		if (busy === null) {
-			setMenu({ anchor: pointAnchor(event.clientX, event.clientY), page });
+			setMenu({ anchor: pointAnchor(x, y), page });
 		}
 	};
 
@@ -94,14 +94,19 @@ export function TrashDialog({
 						const where = dirname(page.path);
 						const count = countPages(page.children);
 						return (
-							// biome-ignore lint/a11y: the row's buttons are the keyboard path; right-click adds a menu with the same two actions
+							// biome-ignore lint/a11y: the row's buttons are the keyboard path; right-click or a hold adds a menu with the same two actions
 							<li
 								className={cn(
 									"flex min-h-11 items-center gap-2.5 rounded-2xl px-3 hover:bg-accent/60",
+									LONG_PRESS_CLASS,
 									{ "bg-accent/60": menu?.page.path === page.path }
 								)}
 								key={page.path}
-								onContextMenu={(event) => openMenu(event, page)}
+								onContextMenu={(event) => {
+									event.preventDefault();
+									openMenu(event.clientX, event.clientY, page);
+								}}
+								{...longPress((x, y) => openMenu(x, y, page))}
 							>
 								{page.icon && !page.icon.includes("/") ? (
 									<span className="w-4 shrink-0 text-center text-sm leading-none">

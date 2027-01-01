@@ -89,14 +89,15 @@ function PlaceForm({
 					: null}
 			</p>
 			{middle ? (
-				<Button
-					className="self-start"
-					onClick={() => onPick({ ...middle(), name: words })}
-					variant="secondary"
-				>
-					<MapPin />
-					Use the middle of the map
-				</Button>
+				<div className="flex" data-phone-drawer="footer">
+					<Button
+						onClick={() => onPick({ ...middle(), name: words })}
+						variant="secondary"
+					>
+						<MapPin />
+						Use the middle of the map
+					</Button>
+				</div>
 			) : null}
 		</div>
 	);

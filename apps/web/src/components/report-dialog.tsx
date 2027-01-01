@@ -52,7 +52,10 @@ export function ReportDialog({
 				<pre className="m-0 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-2xl bg-muted p-4 font-mono text-[13px] leading-5">
 					{report}
 				</pre>
-				<div className="flex flex-wrap items-center justify-end gap-2">
+				<div
+					className="flex flex-wrap items-center justify-end gap-2"
+					data-phone-drawer="footer"
+				>
 					<CopyButton label="Copy details" read={() => report} />
 					{isComputerApp() ? (
 						<CopyButton label="Copy app log" read={readLog} />

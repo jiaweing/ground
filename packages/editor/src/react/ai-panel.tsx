@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@ground/ui/components/button";
+import { DrawerHandle } from "@ground/ui/components/drawer-handle";
 import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import { ArrowUpIcon, SparklesIcon, SquareIcon } from "lucide-react";
@@ -402,6 +403,7 @@ export function AIPanel({ action, ai, onClose, target }: AIPanelProps) {
 			role="dialog"
 			style={style}
 		>
+			<DrawerHandle />
 			{phase === "prompt" ? (
 				<PromptStep
 					actions={target.mode === "edit" ? EDIT_ACTIONS : WRITE_ACTIONS}

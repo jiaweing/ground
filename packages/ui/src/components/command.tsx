@@ -2,6 +2,7 @@
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { DIALOG_BACKDROP } from "@ground/ui/components/dialog";
+import { DrawerHandle } from "@ground/ui/components/drawer-handle";
 import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import { Command as CommandPrimitive } from "cmdk";
@@ -62,6 +63,7 @@ function CommandDialog({
 					data-slot="command-dialog"
 					ref={panel}
 				>
+					<DrawerHandle />
 					<DialogPrimitive.Title className="sr-only">
 						{title}
 					</DialogPrimitive.Title>

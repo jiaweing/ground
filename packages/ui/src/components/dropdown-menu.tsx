@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { DrawerHandle } from "@ground/ui/components/drawer-handle";
 import { usePhone, usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
@@ -48,6 +49,7 @@ function DropdownMenuContent({
 	align = "start",
 	alignOffset = 0,
 	anchor,
+	children,
 	side = "bottom",
 	sideOffset = 4,
 	className,
@@ -81,7 +83,10 @@ function DropdownMenuContent({
 					data-slot="dropdown-menu-content"
 					ref={panel}
 					{...props}
-				/>
+				>
+					<DrawerHandle hidden />
+					{children}
+				</MenuPrimitive.Popup>
 			</MenuPrimitive.Positioner>
 		</MenuPrimitive.Portal>
 	);

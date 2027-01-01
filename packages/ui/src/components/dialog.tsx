@@ -1,6 +1,7 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { DrawerHandle } from "@ground/ui/components/drawer-handle";
 import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import { type ComponentProps, type ReactNode, useRef } from "react";
@@ -11,8 +12,8 @@ const DIALOG_BACKDROP =
 
 /**
  * A modal card: centred on desktop and iPad (size it with `className`), a
- * bottom drawer on phones that stops at half the screen and closes on a swipe
- * down (docs/design/app-ui.md, Drawers and sheets). Esc or a tap on the scrim
+ * bottom drawer on phones that opens at half the screen, pulls up to nearly all
+ * of it and closes on a swipe down (docs/design/app-ui.md, Drawers and sheets). Esc or a tap on the scrim
  * closes it.
  */
 function Dialog({
@@ -60,6 +61,7 @@ function Dialog({
 					initialFocus={initialFocus}
 					ref={panel}
 				>
+					<DrawerHandle />
 					<DialogPrimitive.Title className="sr-only">
 						{title}
 					</DialogPrimitive.Title>

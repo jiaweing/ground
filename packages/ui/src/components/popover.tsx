@@ -1,6 +1,7 @@
 "use client";
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { DrawerHandle } from "@ground/ui/components/drawer-handle";
 import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
 import {
@@ -42,6 +43,7 @@ function PopoverContent({
 	className,
 	align = "center",
 	alignOffset = 0,
+	children,
 	side = "bottom",
 	sideOffset = 4,
 	ref,
@@ -73,7 +75,10 @@ function PopoverContent({
 					data-slot="popover-content"
 					ref={panel}
 					{...props}
-				/>
+				>
+					<DrawerHandle />
+					{children}
+				</PopoverPrimitive.Popup>
 			</PopoverPrimitive.Positioner>
 		</PopoverPrimitive.Portal>
 	);

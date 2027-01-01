@@ -156,7 +156,7 @@ export function ExportDialog({
 						{error}
 					</p>
 				) : null}
-				<div className="flex justify-end">
+				<div className="flex justify-end" data-phone-drawer="footer">
 					<DownloadButton
 						labels={{
 							download: "Export",

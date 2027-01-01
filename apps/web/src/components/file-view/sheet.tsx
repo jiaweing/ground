@@ -3,10 +3,11 @@
 
 import { cn } from "@ground/ui/lib/utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import type { ViewerProps } from "@/components/file-view/viewer";
 import type { SheetReply, SheetRequest } from "@/lib/sheet-worker";
 import { columnLetters, type Sheet, type SheetRow, textOf } from "@/lib/sheets";
+import { swipeBetween } from "@/lib/swipe-between";
 
 const ROW = 30;
 /** The column of row numbers; `w-[52px]` below. */
@@ -21,6 +22,15 @@ const BAND = ["", "bg-muted/50"];
 export function SheetView({ handle, name, onFail, onReady }: ViewerProps) {
 	const [sheets, setSheets] = useState<Sheet[] | null>(null);
 	const [shown, setShown] = useState(0);
+	const tabs = useRef<HTMLDivElement>(null);
+
+	// A swipe can reach a sheet whose tab is out of sight.
+	useEffect(() => {
+		tabs.current?.children[shown]?.scrollIntoView({
+			block: "nearest",
+			inline: "nearest",
+		});
+	}, [shown]);
 
 	useEffect(() => {
 		const worker = new Worker(
@@ -58,12 +68,24 @@ export function SheetView({ handle, name, onFail, onReady }: ViewerProps) {
 	if (!(sheets && sheet)) {
 		return null;
 	}
+	// A flick goes to the sheet beside it, once this one has no more columns there.
+	const swipe = swipeBetween(
+		(step) => {
+			if (sheets[shown + step]) {
+				setShown(shown + step);
+			}
+		},
+		{ atEdge: true }
+	);
 	return (
 		<>
 			{sheet.rows.length > 0 ? (
-				<SheetGrid key={shown} sheet={sheet} />
+				<SheetGrid key={shown} sheet={sheet} {...swipe} />
 			) : (
-				<p className="flex flex-1 items-center justify-center text-muted-foreground text-sm">
+				<p
+					className="flex flex-1 items-center justify-center text-muted-foreground text-sm"
+					{...swipe}
+				>
 					This sheet is empty.
 				</p>
 			)}
@@ -71,6 +93,7 @@ export function SheetView({ handle, name, onFail, onReady }: ViewerProps) {
 				<div
 					aria-label="Sheets"
 					className="flex shrink-0 gap-1 overflow-x-auto px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]"
+					ref={tabs}
 					role="tablist"
 				>
 					{sheets.map((each, index) => (
@@ -97,7 +120,10 @@ export function SheetView({ handle, name, onFail, onReady }: ViewerProps) {
 }
 
 /** One sheet: only the rows and columns in view are on the page. */
-function SheetGrid({ sheet }: { sheet: Sheet }) {
+function SheetGrid({
+	sheet,
+	...props
+}: ComponentProps<"div"> & { sheet: Sheet }) {
 	"use no memo";
 	const scroll = useRef<HTMLDivElement>(null);
 	const rows = useVirtualizer({
@@ -123,6 +149,7 @@ function SheetGrid({ sheet }: { sheet: Sheet }) {
 			className="min-h-0 flex-1 overflow-auto"
 			data-slot="file-scroll"
 			ref={scroll}
+			{...props}
 		>
 			<div
 				aria-colcount={sheet.columns.length}

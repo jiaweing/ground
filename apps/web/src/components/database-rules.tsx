@@ -420,19 +420,23 @@ export function FilterMenu({
 					</p>
 				) : null}
 				{first ? (
-					<Button
-						className="self-start"
-						onClick={() =>
-							onChange(
-								withRules(view.filter, [...conditions, conditionFor(first)])
-							)
-						}
-						size="sm"
-						variant="outline"
+					<div
+						className="flex [--drawer-foot:1rem]"
+						data-phone-drawer="footer"
 					>
-						<Plus />
-						Add filter
-					</Button>
+						<Button
+							onClick={() =>
+								onChange(
+									withRules(view.filter, [...conditions, conditionFor(first)])
+								)
+							}
+							size="sm"
+							variant="outline"
+						>
+							<Plus />
+							Add filter
+						</Button>
+					</div>
 				) : null}
 			</PopoverContent>
 		</Popover>
@@ -526,20 +530,24 @@ export function SortMenu({
 					</div>
 				))}
 				{unused[0] ? (
-					<Button
-						className="self-start"
-						onClick={() =>
-							onChange([
-								...sorts,
-								{ direction: "asc", property: (unused[0] as PropertyDef).id },
-							])
-						}
-						size="sm"
-						variant="outline"
+					<div
+						className="flex [--drawer-foot:1rem]"
+						data-phone-drawer="footer"
 					>
-						<Plus />
-						Add sort
-					</Button>
+						<Button
+							onClick={() =>
+								onChange([
+									...sorts,
+									{ direction: "asc", property: (unused[0] as PropertyDef).id },
+								])
+							}
+							size="sm"
+							variant="outline"
+						>
+							<Plus />
+							Add sort
+						</Button>
+					</div>
 				) : null}
 			</PopoverContent>
 		</Popover>

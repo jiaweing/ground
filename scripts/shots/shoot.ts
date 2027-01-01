@@ -1,8 +1,9 @@
 /**
  * Capture app scenes with Playwright Chromium at 1440x900 (or SHOTS_DESKTOP, e.g. 1600x1000)
- * and 390x844, light and dark.
+ * and 390x844, light and dark, and the scenes that ask for it on an 820x1180 iPad.
  * Each PNG is printed as base64 between marker lines so `pull.sh` can decode it from the job log.
  * Usage: bun scripts/shots/shoot.ts --base http://127.0.0.1:4173 --scenes all|name,name
+ * Add `--part 2/4` to take the second of four shares, so jobs can run side by side.
  * Add `--site docs` to shoot the docs site (apps/fumadocs) instead of the app.
  */
 import { type BrowserContext, chromium } from "@playwright/test";
@@ -44,6 +45,22 @@ const VARIANTS: Variant[] = [
 	},
 	{ height: 844, mobile: true, name: "390-light", scheme: "light", width: 390 },
 	{ height: 844, mobile: true, name: "390-dark", scheme: "dark", width: 390 },
+	{
+		height: 1180,
+		mobile: false,
+		name: "820-light",
+		scheme: "light",
+		tablet: true,
+		width: 820,
+	},
+	{
+		height: 1180,
+		mobile: false,
+		name: "820-dark",
+		scheme: "dark",
+		tablet: true,
+		width: 820,
+	},
 ];
 const LINE = 76;
 
@@ -121,11 +138,12 @@ function heavyText(max: number): string[] {
 }
 
 async function shoot(scene: Scene, variant: Variant): Promise<void> {
+	const touch = variant.mobile || variant.tablet === true;
 	const context = await browser.newContext({
 		colorScheme: variant.scheme,
-		deviceScaleFactor: variant.mobile ? 2 : 1,
-		hasTouch: variant.mobile,
-		isMobile: variant.mobile,
+		deviceScaleFactor: touch ? 2 : 1,
+		hasTouch: touch,
+		isMobile: touch,
 		storageState: scene.fresh ? undefined : seedState,
 		viewport: { height: variant.height, width: variant.width },
 	});
@@ -133,7 +151,17 @@ async function shoot(scene: Scene, variant: Variant): Promise<void> {
 	const shotName = `${scene.name}-${variant.name}`;
 	try {
 		await page.goto(new URL(scene.path?.(seed) ?? "/", base).href);
-		await scene.act?.(page, { seed, variant });
+		await scene.act?.(page, {
+			seed,
+			shot: async (name) => {
+				await page.waitForTimeout(100);
+				emit(
+					`${scene.name}-${name}-${variant.name}`,
+					await page.screenshot()
+				);
+			},
+			variant,
+		});
 		await page.waitForTimeout(300);
 		emit(shotName, await page.screenshot());
 		const heavy = await page.evaluate(heavyText, MAX_WEIGHT);
@@ -159,11 +187,16 @@ async function shoot(scene: Scene, variant: Variant): Promise<void> {
 }
 
 // One browser context at a time keeps memory flat on the build VM.
-const jobs = selected.flatMap((scene) =>
-	VARIANTS.filter(
-		(variant) => !scene.only || (scene.only === "phone") === variant.mobile
-	).map((variant) => () => shoot(scene, variant))
-);
+const [part = 1, parts = 1] = readArg("--part", "1/1").split("/").map(Number);
+const jobs = selected
+	.flatMap((scene) =>
+		VARIANTS.filter((variant) =>
+			variant.tablet
+				? scene.tablet
+				: !scene.only || (scene.only === "phone") === variant.mobile
+		).map((variant) => () => shoot(scene, variant))
+	)
+	.filter((_, index) => index % parts === part - 1);
 await jobs.reduce<Promise<void>>(
 	(previous, job) => previous.then(job),
 	Promise.resolve()

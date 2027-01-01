@@ -13,6 +13,7 @@ import {
 	type WorkspaceFile,
 } from "./database";
 import { DATABASE_VIEW_SCENES } from "./database-views";
+import { DRAWER_SCENES } from "./drawers";
 import { sampleFiles, zip } from "./samples";
 
 export interface Variant {
@@ -20,6 +21,8 @@ export interface Variant {
 	mobile: boolean;
 	name: string;
 	scheme: "light" | "dark";
+	/** An iPad: the desktop layout under a finger. */
+	tablet?: boolean;
 	width: number;
 }
 
@@ -31,7 +34,12 @@ export interface SeedResult {
 export interface Scene {
 	act?: (
 		page: Page,
-		context: { seed?: SeedResult; variant: Variant }
+		context: {
+			seed?: SeedResult;
+			/** Takes a picture on the way, named after the scene and this. */
+			shot?: (name: string) => Promise<void>;
+			variant: Variant;
+		}
 	) => Promise<void>;
 	/** Shoot a fresh browser with no workspace content. */
 	fresh?: boolean;
@@ -39,6 +47,8 @@ export interface Scene {
 	/** Shoot at one width only, for a screen the other width does not have. */
 	only?: "desktop" | "phone";
 	path?: (seed?: SeedResult) => string;
+	/** Shoot on an iPad as well. */
+	tablet?: boolean;
 }
 
 /**
@@ -716,7 +726,8 @@ async function expectChips(page: Page, texts: string[]): Promise<void> {
 
 /**
  * On phones every popover and menu opens as a bottom drawer: at most half the
- * screen high, on the bottom edge, its content scrolling inside.
+ * screen high, or nearly all of it once pulled up or typed in, on the bottom
+ * edge, its content scrolling inside.
  */
 async function expectDrawer(page: Page, variant: Variant): Promise<void> {
 	if (!variant.mobile) {
@@ -733,6 +744,7 @@ async function expectDrawer(page: Page, variant: Variant): Promise<void> {
 				bottom: rect.bottom,
 				height: rect.height,
 				left: rect.left,
+				most: window.innerHeight * (panel.dataset.phoneSize ? 0.94 : 0.5),
 				overflow: getComputedStyle(panel).overflowY,
 				right: rect.right,
 				screen: window.innerHeight,
@@ -745,7 +757,7 @@ async function expectDrawer(page: Page, variant: Variant): Promise<void> {
 		throw new Error("No drawer is open");
 	}
 	const problems = [
-		last.height > last.screen / 2 + 1 &&
+		last.height > last.most + 1 &&
 			`${Math.round(last.height)}px high on a ${last.screen}px screen`,
 		last.screen - last.bottom > 24 &&
 			`${Math.round(last.screen - last.bottom)}px above the bottom edge`,
@@ -2180,6 +2192,7 @@ export const SCENES: Scene[] = [
 	...WORKSPACE_SCENES,
 	...DATABASE_SCENES,
 	...DATABASE_VIEW_SCENES,
+	...DRAWER_SCENES,
 	{
 		act: (page) => guideOpen(page),
 		fresh: true,
