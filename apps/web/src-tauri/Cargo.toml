@@ -1,6 +1,6 @@
 [package]
 name = "ground-desktop"
-version = "0.2.17"
+version = "0.2.18"
 description = "Ground desktop app"
 authors = ["A Major Pte. Ltd."]
 license = "MIT"
