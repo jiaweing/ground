@@ -26,6 +26,7 @@ import { GithubMark } from "@/components/github-mark";
 import { useCanPickFolder } from "@/components/import-dialog";
 import { SearchModelSection } from "@/components/search-model-section";
 import { SecondaryButton } from "@/components/secondary-button";
+import { SyncSection } from "@/components/sync-section";
 import { VoiceModelSection } from "@/components/voice-model-section";
 import { WorkspaceIcon } from "@/components/workspace-name";
 import {
@@ -35,7 +36,7 @@ import {
 	loadAppUpdate,
 	useAppUpdate,
 } from "@/lib/app-update";
-import { isDesktop } from "@/lib/desktop-folder";
+import { isComputerApp, isDesktop } from "@/lib/desktop-folder";
 import { useDesktopWindow } from "@/lib/desktop-window";
 import { openDownload, openSource } from "@/lib/help";
 import { openReport } from "@/lib/report-dialog";
@@ -67,7 +68,7 @@ const STYLE_LABEL: Record<SidebarStyle, string> = {
 	standard: "Standard",
 };
 
-type Section = "ai" | "general" | "transfer" | "workspaces";
+type Section = "ai" | "general" | "sync" | "transfer" | "workspaces";
 
 const SECTION_KEY = "ground:settings-section";
 
@@ -75,14 +76,23 @@ const SECTIONS: { label: string; value: Section }[] = [
 	{ label: "General", value: "general" },
 	{ label: "Workspaces", value: "workspaces" },
 	{ label: "AI", value: "ai" },
+	{ label: "Sync", value: "sync" },
 	{ label: "Import and export", value: "transfer" },
 ];
+
+/** The sections this build has: a phone or a browser opens no folders, and only the computer app syncs. */
+const sectionsFor = (folders: boolean) =>
+	SECTIONS.filter(
+		({ value }) =>
+			(folders || value !== "workspaces") &&
+			(value !== "sync" || (folders && isComputerApp()))
+	);
 
 /**
  * Settings (docs/design/app-ui.md, Settings dialog). Only sections that work are
  * listed: General (theme, sidebar style, the season in the desktop title bar, a
- * link to the code, the app's version), Workspaces (where folders can be opened), AI (search and voice models) and
- * Import and export. Changes save as they are made. On phones the sheet opens on
+ * link to the code, the app's version), Workspaces (where folders can be opened), AI (search and voice models),
+ * Sync (the computer app) and Import and export. Changes save as they are made. On phones the sheet opens on
  * the list of sections; tapping one pushes it, with a back button.
  */
 export function SettingsDialog({
@@ -114,16 +124,14 @@ export function SettingsDialog({
 }) {
 	const [section, setSection] = useState<Section>("general");
 	const folders = onOpenFolder !== null;
-	const sections = folders
-		? SECTIONS
-		: SECTIONS.filter(({ value }) => value !== "workspaces");
+	const sections = sectionsFor(folders);
 	// Settings opens on the section it showed last, also after a reload.
 	useEffect(() => {
 		if (open) {
 			const saved = localStorage.getItem(SECTION_KEY);
-			const known = SECTIONS.some(({ value }) => value === saved);
-			if (known && (folders || saved !== "workspaces")) {
-				setSection(saved as Section);
+			const known = sectionsFor(folders).find(({ value }) => value === saved);
+			if (known) {
+				setSection(known.value);
 			}
 		}
 	}, [folders, open]);
@@ -138,7 +146,7 @@ export function SettingsDialog({
 	return (
 		<Dialog
 			className="h-(--bottom-drawer-max-height) md:h-[640px] md:w-[960px] md:flex-row md:bg-sidebar"
-			description="Theme, sidebar style, workspaces, search and voice models, import and export"
+			description="Theme, sidebar style, workspaces, search and voice models, sync, import and export"
 			onOpenChange={(next) => {
 				if (!next) {
 					setPushed(false);
@@ -280,6 +288,9 @@ export function SettingsDialog({
 								<SearchModelSection workspace={workspace} />
 								<VoiceModelSection />
 							</>
+						) : null}
+						{section === "sync" && onOpenFolder ? (
+							<SyncSection folder={entry.id} onOpenFolder={onOpenFolder} />
 						) : null}
 						{section === "transfer" ? (
 							<>

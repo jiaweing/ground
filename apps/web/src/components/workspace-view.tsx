@@ -88,6 +88,7 @@ import { WorkspaceIcon, WorkspaceName } from "@/components/workspace-name";
 import { entryInUrl, pageInUrl, showInUrl } from "@/lib/address";
 import { afterStart, pageShown } from "@/lib/after-start";
 import { onFolderChange } from "@/lib/folder-changes";
+import { syncNote, useFolderSync, useSyncWatch } from "@/lib/folder-sync";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openLink, openSource } from "@/lib/help";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
@@ -532,6 +533,7 @@ export function WorkspaceView({
 		};
 	}, [workspace, tree, trash]);
 	useWindowKeys(setPalette, setSettings);
+	useSyncWatch(entry.id);
 
 	// Keep search by meaning in step with pages added, renamed or removed.
 	useEffect(() => {
@@ -1763,10 +1765,13 @@ function SaveDot({
 	savedAt: Date | null;
 	state: SaveState;
 }) {
-	const label =
+	const note = syncNote(useFolderSync());
+	const label = [
 		state === "saved" && savedAt
 			? `${SAVE_LABEL.saved} at ${saveTime(savedAt)}`
-			: SAVE_LABEL[state];
+			: SAVE_LABEL[state],
+		...(note ? [note] : []),
+	].join("\n");
 	return (
 		<span
 			aria-label={label}

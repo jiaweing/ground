@@ -4,6 +4,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sleep } from "bun";
 import {
+	isWholePairingCode,
+	normalizePairingCode,
+	typedPairingCode,
+} from "../src/code-format";
+import {
 	CloseCode,
 	MAX_SMALL_FRAME_BYTES,
 	MAX_WRONG_PAIRING_ATTEMPTS,
@@ -15,7 +20,6 @@ import {
 import { FrameReader, FrameWriter } from "../src/framing";
 import {
 	newPairingCode,
-	normalizePairingCode,
 	pairingQrPayload,
 	parsePairingInput,
 	renderPairingQr,
@@ -69,6 +73,19 @@ describe("pairing codes", () => {
 		expect(normalizePairingCode("OIL2M-X9D4R")).toBe("0112M-X9D4R");
 		expect(normalizePairingCode("7KQ2M-X9D4")).toBeNull();
 		expect(normalizePairingCode("7KQ2M-X9D4U")).toBeNull();
+	});
+
+	test("a field shows a code as it is typed", () => {
+		expect(typedPairingCode("7kq2m")).toBe("7KQ2M");
+		expect(typedPairingCode("7kq2mx")).toBe("7KQ2M-X");
+		expect(typedPairingCode(" 7kq2m x9d4r and more")).toBe("7KQ2M-X9D4R");
+		expect(typedPairingCode("7KQ2M-")).toBe("7KQ2M");
+		expect(typedPairingCode("7?u!")).toBe("7");
+		expect(typedPairingCode(" ground-pair:7KQ2M-X9D4R:abc ")).toBe(
+			"ground-pair:7KQ2M-X9D4R:abc"
+		);
+		expect(isWholePairingCode("7KQ2M-X9D4")).toBe(false);
+		expect(isWholePairingCode("7KQ2M-X9D4R")).toBe(true);
 	});
 
 	test("a QR payload carries the code and the pairing endpoint's ticket", () => {

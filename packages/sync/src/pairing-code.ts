@@ -8,47 +8,31 @@ import {
 } from "lib0/encoding";
 import { renderSVG } from "uqr";
 import { utf8 } from "./bytes";
+import {
+	CODE_ALPHABET,
+	CODE_CHARS,
+	groupCode,
+	normalizePairingCode,
+	QR_PREFIX,
+} from "./code-format";
 import { PAIR_ALPN } from "./constants";
 
-/** Crockford base32: no I, L, O or U, so a typed code survives being read aloud. */
-const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-/** 10 characters, 50 bits: far beyond guessing in the code's lifetime, short enough to type. */
-const CODE_CHARS = 10;
 /** The low 5 bits of a byte: one of the 32 characters, each equally likely. */
 const FIVE_BITS = 0b1_1111;
-const GROUP_CHARS = 5;
-const QR_PREFIX = "ground-pair:";
 const SAS_MODULUS = 1_000_000;
 const SAS_DIGITS = 6;
 const SAS_GROUP = 3;
 const NOT_A_CODE = "This is not a Ground pairing code";
 const SEPARATORS = /[\s-]+/g;
-const CROCKFORD_ALIASES: Record<string, string> = { I: "1", L: "1", O: "0" };
-
-const group = (chars: string) =>
-	`${chars.slice(0, GROUP_CHARS)}-${chars.slice(GROUP_CHARS)}`;
 
 /** A fresh one-time code such as `7KQ2M-X9D4R`. */
 export const newPairingCode = (): string => {
 	let chars = "";
 	for (const byte of randomBytes(CODE_CHARS)) {
 		// biome-ignore lint/suspicious/noBitwiseOperators: a mask keeps every character equally likely
-		chars += ALPHABET[byte & FIVE_BITS];
+		chars += CODE_ALPHABET[byte & FIVE_BITS];
 	}
-	return group(chars);
-};
-
-/** The canonical form of a typed code, or null when it cannot be one. */
-export const normalizePairingCode = (input: string): string | null => {
-	let chars = "";
-	for (const char of input.replace(SEPARATORS, "").toUpperCase()) {
-		const mapped = CROCKFORD_ALIASES[char] ?? char;
-		if (!ALPHABET.includes(mapped)) {
-			return null;
-		}
-		chars += mapped;
-	}
-	return chars.length === CODE_CHARS ? group(chars) : null;
+	return groupCode(chars);
 };
 
 export interface PairingInput {

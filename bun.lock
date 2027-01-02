@@ -96,6 +96,7 @@
         "@ground/core": "workspace:*",
         "@ground/editor": "workspace:*",
         "@ground/markdown": "workspace:*",
+        "@ground/sync": "workspace:*",
         "@ground/ui": "workspace:*",
         "@huggingface/transformers": "^4.3.2",
         "@swc/helpers": "^0.5.24",
