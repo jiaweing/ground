@@ -1,4 +1,4 @@
-import type { MouseEvent, PointerEvent } from "react";
+import type { PointerEvent } from "react";
 
 /** How long a finger rests, in ms, before the menu opens. */
 const HOLD = 500;
@@ -6,16 +6,12 @@ const HOLD = 500;
 /** How far a finger moves, in px, before the press counts as a scroll. */
 const SLOP = 8;
 
-/** How long after the menu opens, in ms, a click is the finger lifting. */
-const LIFT = 700;
-
 // One finger presses one thing at a time, so one press is kept for all.
 let press: {
 	timer: ReturnType<typeof setTimeout>;
 	x: number;
 	y: number;
 } | null = null;
-let heldAt = 0;
 
 const cancel = () => {
 	if (press) {
@@ -25,19 +21,37 @@ const cancel = () => {
 };
 
 /**
+ * The menu opened under a finger that still rests: on phones its items can lie
+ * right there. Lifting that finger presses nothing, neither the row nor an item.
+ */
+const ignoreLift = () => {
+	const options = { capture: true, passive: false };
+	const lift = (event: TouchEvent) => {
+		if (event.cancelable) {
+			event.preventDefault();
+		}
+		if (event.touches.length === 0) {
+			window.removeEventListener("touchend", lift, options);
+			window.removeEventListener("touchcancel", lift, options);
+		}
+	};
+	window.addEventListener("touchend", lift, options);
+	window.addEventListener("touchcancel", lift, options);
+};
+
+/**
  * Handlers that call `onHold` with the finger's point when it rests on an
  * element: the right-click of a phone. iOS fires no contextmenu event for a
  * long press; Android does, and its own event wins.
  */
 export function longPress(onHold: (x: number, y: number) => void) {
 	return {
-		onClickCapture: (event: MouseEvent) => {
-			if (Date.now() - heldAt < LIFT) {
-				event.preventDefault();
-				event.stopPropagation();
+		onContextMenuCapture: () => {
+			if (press) {
+				ignoreLift();
 			}
+			cancel();
 		},
-		onContextMenuCapture: cancel,
 		onPointerCancel: cancel,
 		onPointerDown: (event: PointerEvent) => {
 			cancel();
@@ -49,7 +63,7 @@ export function longPress(onHold: (x: number, y: number) => void) {
 			press = {
 				timer: setTimeout(() => {
 					press = null;
-					heldAt = Date.now();
+					ignoreLift();
 					onHold(x, y);
 				}, HOLD),
 				x,

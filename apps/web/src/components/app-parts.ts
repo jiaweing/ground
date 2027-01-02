@@ -27,6 +27,8 @@ const notionImportDialog = part(() =>
 		(file) => file.NotionImportDialog
 	)
 );
+/** What moves a drawer on phones. The drawer itself opens without it. */
+const phoneDrawer = part(() => import("@ground/ui/lib/phone-drawer"));
 /** Fetched here so the error screen also shows without a connection. */
 const problemScreen = part(() => import("@/components/problem-screen"));
 const reportDialog = part(() =>
@@ -84,6 +86,7 @@ export const TrashDialog = later(trashDialog);
 
 export const loadParts = (): Promise<void> =>
 	loadAll([
+		phoneDrawer,
 		changes,
 		commandPalette,
 		settingsDialog,

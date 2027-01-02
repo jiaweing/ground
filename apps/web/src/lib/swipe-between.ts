@@ -1,4 +1,4 @@
-import { isPhone } from "@ground/ui/hooks/use-phone-drawer";
+import { isPhone } from "@ground/ui/lib/phone";
 import { isSwipe } from "@ground/ui/lib/swipe";
 import type { TouchEvent } from "react";
 

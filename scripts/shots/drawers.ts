@@ -24,7 +24,6 @@ interface Point {
 const FRAME_MS = 16;
 /** The drawer's slide and a little more. */
 const SETTLE_MS = 450;
-const HOLD_MS = 700;
 /** From this speed on, in px per ms, a finger counts as flicking. */
 const FLICK = 0.4;
 
@@ -661,6 +660,61 @@ const swipeSheets: Scene["act"] = async (page, { shot }) => {
 	}
 };
 
+/**
+ * Rests a finger on `row` until its menu opens and lifts it there. The menu is
+ * a drawer, so an item can lie right under the finger: lifting must not press it.
+ * Returns that item's text, empty when the finger is beside the menu.
+ */
+async function hold(page: Page, row: Locator): Promise<string> {
+	const box = await row.boundingBox();
+	if (!box) {
+		throw new Error("The row to hold is not shown");
+	}
+	const at = { x: box.x + 80, y: box.y + box.height / 2 };
+	await page.evaluate(() => {
+		const pressed: string[] = [];
+		Object.assign(window, { shotsPressed: pressed });
+		window.addEventListener(
+			"click",
+			({ target }) => {
+				pressed.push(
+					target instanceof Element ? (target.textContent ?? "") : ""
+				);
+			},
+			{ capture: true }
+		);
+	});
+	const client = await page.context().newCDPSession(page);
+	await client.send("Input.dispatchTouchEvent", {
+		touchPoints: [at],
+		type: "touchStart",
+	});
+	await page.getByRole("menuitem").first().waitFor();
+	await page.waitForTimeout(SETTLE_MS);
+	const under = await page.evaluate(
+		({ x, y }) =>
+			document.elementFromPoint(x, y)?.closest('[role="menuitem"]')
+				?.textContent ?? "",
+		at
+	);
+	await client.send("Input.dispatchTouchEvent", {
+		touchPoints: [],
+		type: "touchEnd",
+	});
+	await client.detach();
+	await page.waitForTimeout(SETTLE_MS);
+	const pressed = await page.evaluate(
+		() => (window as unknown as { shotsPressed: string[] }).shotsPressed
+	);
+	say(
+		`held at ${Math.round(at.y)}, over "${under}", pressed by lifting: ${pressed.length}`
+	);
+	if (pressed.length > 0) {
+		throw new Error(`Lifting the finger pressed "${pressed.join(", ")}"`);
+	}
+	return under;
+}
+
 /** Trash: a finger held on a row opens the menu a right-click opens. */
 const holdTrash: Scene["act"] = async (page) => {
 	await guideOpen(page);
@@ -674,29 +728,35 @@ const holdTrash: Scene["act"] = async (page) => {
 	const field = await openSearch(page);
 	await field.fill("trash");
 	await page.getByRole("option", { exact: true, name: "Trash" }).tap();
-	const row = page
-		.getByRole("listitem")
-		.filter({ hasText: "Old packing list" });
+	const rows = page.locator('[role="dialog"] li');
+	const row = rows.filter({ hasText: "Old packing list" });
 	await row.waitFor();
 	await page.waitForTimeout(SETTLE_MS);
-	const box = await row.boundingBox();
-	if (!box) {
-		throw new Error("The trashed page is not shown");
+	if (!(await hold(page, row))) {
+		throw new Error("No item lies under the finger: this proves nothing");
 	}
-	const client = await page.context().newCDPSession(page);
-	await client.send("Input.dispatchTouchEvent", {
-		touchPoints: [{ x: box.x + 80, y: box.y + box.height / 2 }],
-		type: "touchStart",
-	});
-	await page.waitForTimeout(HOLD_MS);
-	await client.send("Input.dispatchTouchEvent", {
-		touchPoints: [],
-		type: "touchEnd",
-	});
 	await page.getByRole("menuitem", { name: "Delete forever" }).waitFor();
-	await page.waitForTimeout(SETTLE_MS);
 	await page.getByRole("menuitem", { name: "Restore" }).waitFor();
+	for (const name of ["Old packing list", "Draft letter"]) {
+		// biome-ignore lint/performance/noAwaitInLoops: two rows, one page
+		await rows.filter({ hasText: name }).waitFor();
+	}
 	say("hold on a trashed page: menu with Restore and Delete forever");
+};
+
+/** A page low in the list: its menu opens under the finger and waits. */
+const holdPage: Scene["act"] = async (page) => {
+	await manyPages(page);
+	await openPages(page);
+	await page.waitForTimeout(SETTLE_MS);
+	const row = page
+		.locator('[role="dialog"] [data-tree-path]')
+		.filter({ hasText: "Note 04" });
+	if (!(await hold(page, row))) {
+		throw new Error("No item lies under the finger: this proves nothing");
+	}
+	await page.getByRole("menuitem", { name: "Move to trash" }).waitFor();
+	await row.waitFor();
 };
 
 /** The same parts on a wide screen: beside their trigger, without a handle. */
@@ -754,6 +814,7 @@ export const DRAWER_SCENES: Scene[] = [
 	phone("swipe-views", swipeViews),
 	phone("swipe-sheets", swipeSheets),
 	phone("hold-trash", holdTrash),
+	phone("hold-page", holdPage),
 	{
 		act: wide,
 		fresh: true,

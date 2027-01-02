@@ -96,7 +96,7 @@
 	display: none;
 }
 
-/* The two heights as lengths, so usePhoneDrawer reads them in px. */
+/* The two heights as lengths, so the drawer code reads them in px. */
 @property --drawer-half {
 	syntax: "<length>";
 	inherits: false;
