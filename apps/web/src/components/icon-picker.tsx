@@ -182,7 +182,7 @@ export function IconPicker({
 
 	const move = (event: KeyboardEvent, from: HTMLButtonElement) => {
 		const all = gridsIn(grids.current);
-		const grid = all.findIndex((buttons) => buttons.includes(from));
+		const grid = all.findIndex((each) => each.includes(from));
 		const buttons = all[grid];
 		if (!buttons) {
 			return;
@@ -221,11 +221,11 @@ export function IconPicker({
 	};
 
 	return (
-		<div
+		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the keys of the buttons inside it bubble up here
+		<fieldset
 			aria-label="Page icon"
-			className="flex flex-col gap-2"
+			className="flex min-w-0 flex-col gap-2"
 			onKeyDown={onKeyDown}
-			role="group"
 		>
 			<div className="flex items-center gap-1">
 				<span className="flex-1 px-1 font-medium text-[13px]">Emoji</span>
@@ -394,7 +394,7 @@ export function IconPicker({
 				</div>
 				<UndoLine className="px-1 pt-1 pb-0" note={note} onUndo={undo} />
 			</div>
-		</div>
+		</fieldset>
 	);
 }
 

@@ -33,13 +33,13 @@ const ACCENTS = /[\u0300-\u036f]|[\ufe0e\ufe0f]/g;
 const ODD = /[ßæœøđłıς‘’]/g;
 /** What is typed for letters that are not just a letter with an accent. */
 const TYPED_AS: Record<string, string> = {
+	ß: "ss",
 	æ: "ae",
+	ø: "o",
 	đ: "d",
 	ı: "i",
 	ł: "l",
-	ø: "o",
 	œ: "oe",
-	ß: "ss",
 	ς: "σ",
 	// An iPhone types these.
 	"‘": "'",

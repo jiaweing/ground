@@ -41,7 +41,7 @@ interface Place {
 }
 
 const idOf = (place: Place): string => place.id;
-const valueOf = (place: Place): string => `place:${place.id}`;
+const rowValue = (place: Place): string => `place:${place.id}`;
 /** A page is also found by the pages above it, after every page of that name. */
 const wordsOf = ({ name, trail }: Place) => ({ more: trail, name });
 
@@ -164,7 +164,7 @@ function MoveList({
 	const pins = new Set(known.pinned);
 	const forgettable = recent.map((place) => ({
 		forget: () => forget(PLACES, `Removed “${place.name}”`, place.id),
-		value: valueOf(place),
+		value: rowValue(place),
 	}));
 
 	const pick = (place: Place) => {
@@ -176,7 +176,7 @@ function MoveList({
 	};
 
 	const rowOf = (place: Place, isRecent = false) => {
-		const value = valueOf(place);
+		const value = rowValue(place);
 		return (
 			<CommandItem
 				aria-label={[place.name, ...place.trail].join(", ")}

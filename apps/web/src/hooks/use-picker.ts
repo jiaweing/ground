@@ -46,7 +46,7 @@ export const usePicker = (
 
 	/** Forgets the one of `rows` with this value, and selects its neighbour. */
 	const remove = (rows: readonly Forgettable[], value: string) => {
-		const at = rows.findIndex((row) => row.value === value);
+		const at = rows.findIndex((each) => each.value === value);
 		const row = rows[at];
 		if (row) {
 			change(row.forget, (rows[at + 1] ?? rows[at - 1])?.value);
