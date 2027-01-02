@@ -137,6 +137,15 @@ function heavyText(max: number): string[] {
 	return found;
 }
 
+/** How far each open phone drawer could be pushed sideways, in px. */
+const sidewaysRoom = (): number[] =>
+	[
+		...document.querySelectorAll<HTMLElement>('[data-phone-drawer~="panel"]'),
+	]
+		.filter((panel) => panel.getClientRects().length > 0)
+		.map((panel) => panel.scrollWidth - panel.clientWidth)
+		.filter((room) => room > 0);
+
 async function shoot(scene: Scene, variant: Variant): Promise<void> {
 	const touch = variant.mobile || variant.tablet === true;
 	const context = await browser.newContext({
@@ -160,6 +169,10 @@ async function shoot(scene: Scene, variant: Variant): Promise<void> {
 			variant,
 		});
 		await page.waitForTimeout(300);
+		const sideways = variant.mobile ? await page.evaluate(sidewaysRoom) : [];
+		if (sideways.length > 0) {
+			throw new Error(`A drawer scrolls ${sideways.join(", ")}px sideways`);
+		}
 		emit(shotName, await page.screenshot());
 		const heavy = await page.evaluate(heavyText, MAX_WEIGHT);
 		heavyTotal += heavy.length;

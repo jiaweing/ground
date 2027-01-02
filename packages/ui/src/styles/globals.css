@@ -185,11 +185,16 @@
 	[data-phone-drawer="handle"]:disabled {
 		pointer-events: none;
 	}
+	/* It covers the panel's side padding with shadows: a wider box could be
+	   scrolled to, and a field that takes the focus would push it all aside. */
 	[data-phone-drawer="handle"]::before {
 		position: absolute;
-		inset: 0 -1rem;
+		inset: 0;
 		content: "";
 		background-color: var(--popover);
+		box-shadow:
+			-1rem 0 0 var(--popover),
+			1rem 0 0 var(--popover);
 	}
 	[data-phone-drawer="handle"]::after {
 		position: absolute;

@@ -58,7 +58,7 @@ function PlaceForm({
 					placeholder="Address, city or landmark"
 					value={text}
 				/>
-				<Button disabled={!words || busy} type="submit">
+				<Button className="tap-h" disabled={!words || busy} type="submit">
 					Search
 				</Button>
 			</form>
