@@ -121,6 +121,14 @@ const shoot = async (side: Side, page: Page, step: string): Promise<void> => {
 	}
 };
 
+/** What the dot in the top bar says about sync when the pointer rests on it. */
+const dotSays = async (page: Page, words: string): Promise<void> => {
+	const dot = page.locator(`[role="status"][title*="${words}"]`).first();
+	await dot.waitFor({ state: "attached", timeout: LIMIT_MS });
+	const said = (await dot.getAttribute("title")) ?? "";
+	say(`| The dot in the top bar | ${said.replaceAll("\n", ", ")} |`);
+};
+
 const press = (page: Page, name: string): Promise<void> =>
 	page.getByRole("button", { exact: true, name }).click();
 
@@ -251,6 +259,7 @@ const steps = async (): Promise<void> => {
 	);
 	await shoot("desk", desk, "6-page");
 	await shoot("laptop", laptop, "6-page");
+	await dotSays(desk, "1 of 1 device online");
 
 	// The laptop goes offline; both go on writing.
 	await openSync("laptop", laptop);
@@ -271,6 +280,7 @@ const steps = async (): Promise<void> => {
 		!(await onDisk("laptop")).includes("Temples first."),
 		"The laptop was not offline"
 	);
+	await dotSays(desk, "No devices online");
 	await openSync("laptop", laptop);
 	await timed("Edits made while apart are in both", LIMIT_MS, async () => {
 		await flipSync(laptop);
