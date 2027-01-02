@@ -1,0 +1,67 @@
+# Runs the signed Android app in an emulator: installs an older release, makes a page in it, puts the
+# newer app over it, checks that the page is still there and uses the phone drawers with a finger.
+# Run it by hand, with a released tag or with the number of a trial run of the Release workflow.
+name: Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Released tag to update from, for example v0.2.14.
+        required: true
+      tag:
+        description: Released tag to test, for example v0.2.15. Leave empty to use a trial run.
+        required: false
+        default: ""
+      run:
+        description: Release run whose "android" artifact to test, when there is no tag.
+        required: false
+        default: ""
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Download both apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+          TAG: ${{ inputs.tag }}
+          RUN: ${{ inputs.run }}
+        run: |
+          gh release download "$FROM" --pattern "*_android.apk" --output "$RUNNER_TEMP/old.apk"
+          if [ -n "$TAG" ]; then
+            gh release download "$TAG" --pattern "*_android.apk" --output "$RUNNER_TEMP/new.apk"
+          else
+            gh run download "$RUN" --name android --dir "$RUNNER_TEMP/trial"
+            mv "$RUNNER_TEMP"/trial/*.apk "$RUNNER_TEMP/new.apk"
+          fi
+          sha256sum "$RUNNER_TEMP"/*.apk
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Update the app and use the drawers
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 .github/scripts/android-app.py "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk" "$RUNNER_TEMP/android-app"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: android-app
+          retention-days: 30
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/android-app
