@@ -115,7 +115,7 @@ class EmbedWorker {
 		}
 	>();
 	readonly preset: SearchPreset;
-	private stopped = false;
+	private readonly stopped = new AbortController();
 	private worker: Worker | null = null;
 
 	constructor(preset: SearchPreset, onFail?: (error: unknown) => void) {
@@ -162,7 +162,7 @@ class EmbedWorker {
 			| Omit<Extract<WorkerRequest, { type: "load" }>, "id">,
 		progress?: (loaded: number, total: number) => void
 	): Promise<Float32Array[]> {
-		if (this.stopped) {
+		if (this.stopped.signal.aborted) {
 			return Promise.reject(new Error("Stopped"));
 		}
 		clearTimeout(this.idle);
@@ -211,7 +211,7 @@ class EmbedWorker {
 	}
 
 	stop() {
-		this.stopped = true;
+		this.stopped.abort();
 		this.end();
 		for (const waiting of this.pending.values()) {
 			waiting.reject(new Error("Stopped"));
@@ -619,7 +619,7 @@ const savesData = (): boolean => {
 /**
  * Downloads the Default model and indexes the workspace with it, so search by
  * meaning works without a trip to Settings. Called once there is a page of the
- * user's own: a first look at Ground should not cost 219 MB. Runs once per
+ * user's own: a first look at Ground should not cost 331 MB. Runs once per
  * visit, only while no model is in use, and not after the user cancelled a
  * download.
  */

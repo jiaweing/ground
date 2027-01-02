@@ -49,16 +49,14 @@ const titled = (title: string, text: string): string =>
 
 export const PRESETS: readonly SearchPreset[] = [
 	{
-		batch: 4,
-		build: "q4-gather",
-		detail: "EmbeddingGemma 300M, 219 MB, multilingual",
+		build: "q8",
+		detail: "EmbeddingGemma 300M, 331 MB, multilingual",
 		dims: 256,
 		doc: (title, text) => `title: ${title || "none"} | text: ${text || title}`,
-		dtype: "q4",
-		// Not "model_no_gather", made for graphics cards: it finds each word by
-		// multiplying with the whole table of 262,144 words, which WebAssembly
-		// first unpacks to 805 MB, for every passage.
-		files: ["onnx/model_q4.onnx", "onnx/model_q4.onnx_data"],
+		// Not the smaller 4-bit builds: WebAssembly cannot open "model_q4", and
+		// "model_no_gather_q4" reads a third as fast (scripts/perf/search-model.ts).
+		dtype: "q8",
+		files: ["onnx/model_quantized.onnx", "onnx/model_quantized.onnx_data"],
 		id: "default",
 		minScore: 0.3,
 		model: "onnx-community/embeddinggemma-300m-ONNX",
@@ -69,7 +67,7 @@ export const PRESETS: readonly SearchPreset[] = [
 			"onnx/model_no_gather_q4.onnx",
 			"onnx/model_no_gather_q4.onnx_data",
 		],
-		size: 219 * MB,
+		size: 331 * MB,
 	},
 	{
 		detail: "nomic-embed-text v1.5, 138 MB, long context",

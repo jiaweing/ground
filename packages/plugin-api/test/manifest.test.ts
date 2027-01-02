@@ -86,10 +86,7 @@ test("versions in order", () => {
 
 test("the example plugin has a good manifest", async () => {
 	const file = await readFile(
-		join(
-			import.meta.dir,
-			"../../../examples/plugins/page-stats/manifest.json"
-		),
+		join(import.meta.dir, "../../../examples/plugins/page-stats/manifest.json"),
 		"utf8"
 	);
 	expect(readManifest(file)).toMatchObject({

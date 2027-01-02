@@ -115,7 +115,7 @@ My Notes/                      any folder; an existing Obsidian vault works as i
 
 Swap flow: pick a model, it downloads, a new vector table for that model fills in the background while search keeps using the old one, then it switches and drops the old table. Sizes and dims are confirmed against the GGUF files during the search milestone.
 
-In the browser the same four presets run through transformers.js on WebAssembly, using the models' ONNX builds from Hugging Face: EmbeddingGemma q4 (219 MB, cut to 256 dims), nomic-embed-text v1.5 q8 (138 MB), bge-small-en v1.5 q8 (35 MB) and Qwen3-Embedding 0.6B q8 (625 MB). The browser keeps the files in its cache and the index in IndexedDB, so search works offline after the first download. Default downloads by itself on first start; the others when picked.
+In the browser the same four presets run through transformers.js on WebAssembly, using the models' ONNX builds from Hugging Face: EmbeddingGemma q8 (331 MB, cut to 256 dims), nomic-embed-text v1.5 q8 (138 MB), bge-small-en v1.5 q8 (35 MB) and Qwen3-Embedding 0.6B q8 (625 MB). The browser keeps the files in its cache and the index in IndexedDB, so search works offline after the first download. Default downloads by itself on first start; the others when picked.
 
 Dictation uses NVIDIA Parakeet TDT 0.6B v3 by default (ONNX, int4 encoder and int8 decoder, 409 MB, 25 European languages), run by parakeet.js on onnxruntime-web WebAssembly (its 4-bit encoder gives wrong text on WebGPU). Settings also offers Whisper small (q8, 250 MB), Whisper base (q8, 80 MB) and Moonshine base (q8, 63 MB, English only) through transformers.js. The picked model downloads when picked, or the first time someone dictates, alongside the recording, so recording never waits for it.
 

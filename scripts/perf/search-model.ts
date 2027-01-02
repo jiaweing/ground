@@ -44,10 +44,10 @@ const VARIANTS: readonly Variant[] = [
 		name: "The build before (default model only)",
 	},
 	{ batch: appBatch, name: `As in the app, ${appBatch} at a time` },
-	{ batch: 1, name: "One passage at a time" },
+	{ batch: 4, name: "Four at a time" },
 	{ batch: 8, name: "Eight at a time" },
 	{ batch: appBatch, name: "As in the app, threads", threads: true },
-	{ batch: 1, build: { dtype: "q8" }, name: "8-bit build" },
+	{ batch: 4, name: "Four at a time, threads", threads: true },
 ];
 
 const WORDS =
