@@ -15,6 +15,7 @@ import {
 import { DATABASE_VIEW_SCENES } from "./database-views";
 import { DRAWER_SCENES } from "./drawers";
 import { FLOW_SCENES } from "./flows";
+import { PICKER_SCENES } from "./pickers";
 import { PLUGIN_SCENES } from "./plugins";
 import { sampleFiles, zip } from "./samples";
 import { SLIDE_SCENES } from "./tab-slide";
@@ -2267,6 +2268,7 @@ export const SCENES: Scene[] = [
 	...DATABASE_VIEW_SCENES,
 	...DRAWER_SCENES,
 	...FLOW_SCENES,
+	...PICKER_SCENES,
 	...PLUGIN_SCENES,
 	...SLIDE_SCENES,
 	{
