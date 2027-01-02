@@ -392,7 +392,10 @@ const searchDrawer: Scene["act"] = async (page, { shot }) => {
 	await pull(page, inList(drawer), 300);
 	drawer = await expectSize(page, "search pulled down", "half");
 	await page.keyboard.type("n");
-	await expectSize(page, "typing brings it up", "full");
+	drawer = await expectSize(page, "typing brings it up", "full");
+	if (drawer.scroll > 0) {
+		throw new Error("The first results are out of sight");
+	}
 	// No runner has an on-screen keyboard. This sets what the app reads from one.
 	await page.evaluate(() => {
 		const root = document.documentElement.style;

@@ -295,7 +295,7 @@ These rules follow the pointer, not the width: they apply wherever the main poin
 - **No keyboard hints.** Shortcut labels in menus and the palette are hidden.
 - **Fields are 16 px or more,** so iOS does not zoom the page when one takes focus.
 - **Double tap does not zoom** (`touch-action: manipulation`); pinch still does.
-- **Gestures are a second way,** never the only one: each has a button or a tab that does the same. They exist only where a screen has the matching thing. On phones a flick sideways goes to the next or previous database view, month of the calendar view or sheet of a spreadsheet (`swipeBetween` in `apps/web/src/lib/swipe-between.ts`); what scrolls sideways under the finger keeps the flick, as do a map, a slider and a field. Resting a finger opens the menu a right-click opens (`longPress`): pages, workspaces, the breadcrumb and Trash. There is no pull to reload: pages are files on the device and are read again when the window comes back.
+- **Gestures are a second way,** never the only one: each has a button or a tab that does the same. They exist only where a screen has the matching thing. On phones a flick sideways goes to the next or previous database view, month of the calendar view or sheet of a spreadsheet (`swipeBetween` in `apps/web/src/lib/swipe-between.ts`); what scrolls sideways under the finger keeps the flick, as do a map, a slider and a field. Resting a finger opens the menu a right-click opens (`longPress`): pages, workspaces, the breadcrumb and Trash. The menu can open right under that finger, so lifting it presses nothing. There is no pull to reload: pages are files on the device and are read again when the window comes back.
 
 ## Drawers and sheets
 

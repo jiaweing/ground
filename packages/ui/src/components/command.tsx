@@ -105,8 +105,9 @@ function CommandList({
 }: ComponentProps<typeof CommandPrimitive.List>) {
 	return (
 		<CommandPrimitive.List
+			// Results that come in later push the rest down, not the first ones up.
 			className={cn(
-				"min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5",
+				"[overflow-anchor:none] min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5",
 				className
 			)}
 			data-slot="command-list"
