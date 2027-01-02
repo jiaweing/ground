@@ -106,13 +106,10 @@ const openMove = async (
 	path: string,
 	{ mobile }: Variant
 ): Promise<void> => {
-	if (mobile) {
-		// The sheets of the move before are still on their way out.
-		await page.getByRole("dialog").first().waitFor({ state: "detached" });
-	}
 	const rows = mobile ? page.getByRole("dialog") : page.locator("aside");
 	const row = rows.locator(`[data-tree-path="${path}"] [data-row-main]`);
-	if (mobile) {
+	// The drawer stays open after a move.
+	if (mobile && !(await row.isVisible())) {
 		await page.getByRole("button", { name: "Open pages" }).click();
 	}
 	await row.click({ button: "right" });
@@ -123,6 +120,8 @@ const openMove = async (
 
 const move: Scene["act"] = async (page, { shot, variant }) => {
 	await writePages(page, variant);
+	// On a phone the drawer the page was opened from is still closing.
+	await page.getByRole("dialog").waitFor({ state: "detached" });
 	await openMove(page, "Top bar.md", variant);
 	await page.getByRole("option", { exact: true, name: "Minimal pass" }).click();
 	await expectInFile(page, "Minimal pass/Top bar.md", "The save dot");
