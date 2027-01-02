@@ -83,6 +83,7 @@ import { type MenuAnchor, PageMenu, pointAnchor } from "@/components/page-menu";
 import { PageTree } from "@/components/page-tree";
 import type { SaveState } from "@/components/page-view";
 import { PagesViewMenu } from "@/components/pages-view-menu";
+import { PluginSlot } from "@/components/plugin-slot";
 import { SidebarSections } from "@/components/sidebar-sections";
 import { WorkspaceIcon, WorkspaceName } from "@/components/workspace-name";
 import { entryInUrl, pageInUrl, showInUrl } from "@/lib/address";
@@ -108,6 +109,7 @@ import {
 } from "@/lib/open-pages";
 import type { DropPlace } from "@/lib/page-moves";
 import { findPath } from "@/lib/page-rows";
+import { pageSaved } from "@/lib/plugins/state";
 import { rememberRecent } from "@/lib/recent";
 import { rememberPages } from "@/lib/remembered-pages";
 import { openReport } from "@/lib/report-dialog";
@@ -558,6 +560,7 @@ export function WorkspaceView({
 	const onSaved = useCallback(
 		(path: string, text: string) => {
 			indexPage(workspace, path, text);
+			pageSaved();
 		},
 		[workspace]
 	);
@@ -1322,6 +1325,16 @@ export function WorkspaceView({
 					onOpenChange={setAsking}
 					onOpenPage={open}
 					open={asking}
+					tree={tree}
+					workspace={workspace}
+				/>
+				<PluginSlot
+					asking={asking}
+					currentPath={currentPath}
+					flushPage={flushPage}
+					onAskingChange={setAsking}
+					onOpenPage={open}
+					settings={settings}
 					tree={tree}
 					workspace={workspace}
 				/>

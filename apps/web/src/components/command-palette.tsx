@@ -18,6 +18,7 @@ import {
 	CommandShortcut,
 } from "@ground/ui/components/command";
 import {
+	BlocksIcon,
 	BookOpenIcon,
 	BugIcon,
 	DownloadIcon,
@@ -44,6 +45,7 @@ import { chatReady, useChatModel } from "@/lib/chat-model";
 import { openDocs } from "@/lib/help";
 import { limited } from "@/lib/limit";
 import { PAGES_VIEWS, setPagesView, usePagesView } from "@/lib/pages-view";
+import { usePlugins } from "@/lib/plugins/state";
 import { readRecent } from "@/lib/recent";
 import { openReport } from "@/lib/report-dialog";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
@@ -281,6 +283,8 @@ export function CommandPalette({
 		(choice) => ({ choice, label: `Show pages as a ${choice}` })
 	);
 
+	const { actions: pluginActions } = usePlugins();
+
 	// A typed action name runs that action on Enter: New page then goes last
 	// and keeps its own shortcut.
 	const actionNamed = namesAction(trimmed, [
@@ -291,6 +295,7 @@ export function CommandPalette({
 		...switches.map(({ label }): [string, boolean] => [label, true]),
 		[OPEN_FOLDER, onOpenFolder],
 		...views.map(({ label }): [string, boolean] => [label, true]),
+		...pluginActions.map(({ label }): [string, boolean] => [label, true]),
 		["Import Markdown", true],
 		["Import from Notion", true],
 		["Export workspace", true],
@@ -468,6 +473,17 @@ export function CommandPalette({
 								/>
 							);
 						})}
+						{pluginActions.map(({ key, label, run: start }) => (
+							<WorkspaceAction
+								action={start}
+								icon={<BlocksIcon />}
+								key={key}
+								label={label}
+								query={trimmed}
+								run={run}
+								value={`action:plugin:${key}`}
+							/>
+						))}
 						{showImport ? (
 							<CommandItem onSelect={() => run(onImport)} value="action:import">
 								<UploadIcon />

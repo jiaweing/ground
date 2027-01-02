@@ -1,0 +1,20 @@
+{
+	"id": "page-stats",
+	"name": "Page stats",
+	"version": "1.0.0",
+	"author": "Ground",
+	"description": "Counts the words, headings and tasks of the open page.",
+	"permissions": {
+		"read": true
+	},
+	"settings": [
+		{
+			"default": 220,
+			"key": "speed",
+			"label": "Words read in a minute",
+			"max": 1000,
+			"min": 50,
+			"type": "number"
+		}
+	]
+}

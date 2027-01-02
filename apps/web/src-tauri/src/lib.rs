@@ -2,6 +2,7 @@ mod file;
 mod folder;
 mod help;
 mod llm;
+mod plugin;
 mod problem;
 #[cfg(desktop)]
 mod sync;
@@ -62,6 +63,7 @@ pub fn run() {
       llm::llm_cancel,
       llm::llm_start,
       llm::llm_delete,
+      plugin::plugin_release,
       problem::problem_log,
       problem::problem_note,
       #[cfg(desktop)]

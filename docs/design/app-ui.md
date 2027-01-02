@@ -487,12 +487,14 @@ Settings > Agents, shown once the local API, MCP server or CLI ships in that bui
 
 ## Plugins
 
-Settings > Plugins, shown once the plugin system ships.
+Settings > Plugins.
 
 - **Installed.** One 56 px row per plugin on `--muted`: name 14 px weight 500, version and author in 12 px muted, a switch at the right, and `...` (settings, when the plugin has any; check for update; remove).
-- **Turning one on** opens a confirm dialog that lists what it asks for in plain words ("Read your pages", "Change your pages", "Connect to api.example.com", "Use your AI model"), with Cancel and "Turn on". Third-party plugins are off until this is confirmed.
-- **Add a plugin.** A menu button with: From a folder, From a zip, From GitHub (one input for `owner/repo`). Errors show under the input.
-- **Themes and snippets.** A select for the theme (Default plus installed themes) and a list of CSS snippets from `.ground/snippets/`, each with a switch.
+- **Turning one on** opens a confirm dialog that lists what it asks for in plain words ("Read your pages", "Change your pages", "Connect to api.example.com", "Use your AI model"), with Cancel and "Turn on". Third-party plugins are off until this is confirmed, and again after their files change.
+- **Removing one** asks first: its files, settings and stored values go, pages stay.
+- **Add a plugin.** A menu button with: From a folder, From a zip, From GitHub (one input for `owner/repo`). "From a folder" is left out on phones. Errors show under the input.
+- **Panel.** A plugin's panel takes the place of Ask AI: on the right, in a side sheet or in a bottom drawer. One of the two is open at a time. It opens from the command palette.
+- **Themes and snippets** (not built yet). A select for the theme (Default plus installed themes) and a list of CSS snippets from `.ground/snippets/`, each with a switch.
 
 ## Shortcuts
 

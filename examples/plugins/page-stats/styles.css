@@ -1,0 +1,29 @@
+dl {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0 0 24px;
+}
+
+dl div {
+	display: flex;
+	justify-content: space-between;
+}
+
+dt {
+	color: var(--muted-foreground);
+}
+
+dd {
+	font-variant-numeric: tabular-nums;
+	margin: 0;
+}
+
+ul {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}

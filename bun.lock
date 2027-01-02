@@ -96,6 +96,7 @@
         "@ground/core": "workspace:*",
         "@ground/editor": "workspace:*",
         "@ground/markdown": "workspace:*",
+        "@ground/plugin-api": "workspace:*",
         "@ground/sync": "workspace:*",
         "@ground/ui": "workspace:*",
         "@huggingface/transformers": "^4.3.2",
@@ -251,6 +252,18 @@
         "@ground/config": "workspace:*",
         "@types/bun": "catalog:",
         "@types/mdast": "^4.0.4",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/plugin-api": {
+      "name": "@ground/plugin-api",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@ground/config": "workspace:*",
+        "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -544,6 +557,8 @@
     "@ground/editor": ["@ground/editor@workspace:packages/editor"],
 
     "@ground/markdown": ["@ground/markdown@workspace:packages/markdown"],
+
+    "@ground/plugin-api": ["@ground/plugin-api@workspace:packages/plugin-api"],
 
     "@ground/sync": ["@ground/sync@workspace:packages/sync"],
 

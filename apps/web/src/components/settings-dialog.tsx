@@ -24,6 +24,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ChatModelSection } from "@/components/chat-model-section";
 import { GithubMark } from "@/components/github-mark";
 import { useCanPickFolder } from "@/components/import-dialog";
+import { PluginsSection } from "@/components/plugins/list";
 import { SearchModelSection } from "@/components/search-model-section";
 import { SecondaryButton } from "@/components/secondary-button";
 import { SyncSection } from "@/components/sync-section";
@@ -68,7 +69,13 @@ const STYLE_LABEL: Record<SidebarStyle, string> = {
 	standard: "Standard",
 };
 
-type Section = "ai" | "general" | "sync" | "transfer" | "workspaces";
+type Section =
+	| "ai"
+	| "general"
+	| "plugins"
+	| "sync"
+	| "transfer"
+	| "workspaces";
 
 const SECTION_KEY = "ground:settings-section";
 
@@ -76,6 +83,7 @@ const SECTIONS: { label: string; value: Section }[] = [
 	{ label: "General", value: "general" },
 	{ label: "Workspaces", value: "workspaces" },
 	{ label: "AI", value: "ai" },
+	{ label: "Plugins", value: "plugins" },
 	{ label: "Sync", value: "sync" },
 	{ label: "Import and export", value: "transfer" },
 ];
@@ -92,7 +100,7 @@ const sectionsFor = (folders: boolean) =>
  * Settings (docs/design/app-ui.md, Settings dialog). Only sections that work are
  * listed: General (theme, sidebar style, the season in the desktop title bar, a
  * link to the code, the app's version), Workspaces (where folders can be opened), AI (search and voice models),
- * Sync (the computer app) and Import and export. Changes save as they are made. On phones the sheet opens on
+ * Plugins, Sync (the computer app) and Import and export. Changes save as they are made. On phones the sheet opens on
  * the list of sections; tapping one pushes it, with a back button.
  */
 export function SettingsDialog({
@@ -146,7 +154,7 @@ export function SettingsDialog({
 	return (
 		<Dialog
 			className="h-(--bottom-drawer-max-height) md:h-[640px] md:w-[960px] md:flex-row md:bg-sidebar"
-			description="Theme, sidebar style, workspaces, search and voice models, sync, import and export"
+			description="Theme, sidebar style, workspaces, search and voice models, plugins, sync, import and export"
 			onOpenChange={(next) => {
 				if (!next) {
 					setPushed(false);
@@ -289,6 +297,7 @@ export function SettingsDialog({
 								<VoiceModelSection />
 							</>
 						) : null}
+						{section === "plugins" ? <PluginsSection /> : null}
 						{section === "sync" && onOpenFolder ? (
 							<SyncSection folder={entry.id} onOpenFolder={onOpenFolder} />
 						) : null}

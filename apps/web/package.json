@@ -22,6 +22,7 @@
     "@ground/core": "workspace:*",
     "@ground/editor": "workspace:*",
     "@ground/markdown": "workspace:*",
+    "@ground/plugin-api": "workspace:*",
     "@ground/sync": "workspace:*",
     "@ground/ui": "workspace:*",
     "@huggingface/transformers": "^4.3.2",

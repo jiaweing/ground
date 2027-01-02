@@ -74,7 +74,7 @@ My Notes/                      any folder; an existing Obsidian vault works as i
     ground.db                  cache: Yjs state, index, FTS5, vectors (rebuilt from the files)
     plugins/<id>/              installed plugins (manifest.json, main.js, styles.css)
     snippets/*.css             CSS snippets
-    config.json                workspace settings and enabled plugins
+    config.json                workspace settings
 ```
 
 - **Titles are file names**, as in Obsidian. A stable `id` in front matter keeps links and sync working across renames, and Ground fixes links in other files when a page is renamed in the app.
@@ -85,8 +85,8 @@ My Notes/                      any folder; an existing Obsidian vault works as i
 
 ## Plugins
 
-- **Package**: a folder with `manifest.json` (id, name, version, min app version, permissions), `main.js` (ES module) and an optional `styles.css`, installed per workspace in `.ground/plugins/<id>/`. Install from a folder, a zip or a GitHub repo's latest release. Themes are plugins with only `styles.css`; CSS snippets go in `.ground/snippets/`.
-- **API** (`@ground/plugin-api`, typed, versioned): commands and hotkeys in the command palette, slash menu items, custom blocks with a Markdown parse and serialize rule (so the file stays plain Markdown), sidebar panels, settings sections, status bar items, events (page opened, changed, created, deleted), workspace read, write and search through the same API agents use, and AI tools that the AI chat and the MCP server can call.
+- **Package**: a folder with `manifest.json` (id, name, version, min app version, permissions), `main.js` (a plain script, not a module) and an optional `styles.css`, installed per workspace in `.ground/plugins/<id>/`. Install from a folder, a zip or a GitHub repo's latest release. Which plugins are on, and for which exact files, is kept on the device and never in the workspace: a folder from someone else can bring plugins, and none that are already on. Later: themes as plugins with only `styles.css`, and CSS snippets in `.ground/snippets/`.
+- **API** (`@ground/plugin-api`, typed): commands in the command palette, panels, settings, events (page opened, pages changed, settings changed), reading, writing and making pages, fetching from permitted hosts, a question to the user's AI model, and a little storage. Later: hotkeys, slash menu items, custom blocks with a Markdown parse and serialize rule (so the file stays plain Markdown), status bar items, search, and AI tools that the AI chat and the MCP server can call.
 - **Safety**: Obsidian gives plugins full access to the machine; Ground does not. Third-party plugins are off until the user turns them on for the workspace. Plugin logic runs in a Web Worker and plugin views in sandboxed iframes, talking to Ground over a message channel that enforces the permissions in the manifest (read, write, network hosts, AI). Plugins get no Tauri, shell or file system access. The user sees the permissions before enabling a plugin.
 - **Speed**: plugins load after the first page is editable, and a plugin's views load only when shown, so plugins never slow the cold start.
 

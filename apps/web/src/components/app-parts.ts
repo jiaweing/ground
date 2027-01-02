@@ -46,6 +46,10 @@ const settingsDialog = part(() =>
 const trashDialog = part(() =>
 	import("@/components/trash-dialog").then((file) => file.TrashDialog)
 );
+/** Runs the plugins of a workspace that has any turned on (plugin-slot.tsx). */
+export const plugins = part(() =>
+	import("@/components/plugins").then((file) => file.Plugins)
+);
 /** A page with its editor. Fetched at the start, next to the folder being read. */
 export const pageView = part(() =>
 	import("@/components/page-view").then((file) => file.PageView)
@@ -107,6 +111,7 @@ export const loadParts = async (): Promise<void> => {
 		notionImportDialog,
 		reportDialog,
 		problemScreen,
+		plugins,
 		guide,
 	]);
 };

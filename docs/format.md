@@ -159,7 +159,7 @@ Moving a page to the trash moves its note and its children folder to `.trash/` u
 | `ground.db` | SQLite cache: Yjs updates and snapshots per doc, page index, file hashes and last written text (merge base), link index, attachment hashes. Safe to delete |
 | `token` | Bearer token of the running local API, owner read and write only |
 | `core.json` | Port and process id of the running local API |
-| `config.json` | Workspace settings and enabled plugins |
+| `config.json` | Workspace settings |
 | `plugins/<id>/` | Installed plugins (`manifest.json`, `main.js`, `styles.css`) |
 | `snippets/*.css` | CSS snippets |
 
