@@ -263,10 +263,7 @@ export class FolderScan {
 	 * Looks a second time a little later: a program that saves or moves a note takes the old file
 	 * away first.
 	 */
-	async #areGone(
-		lost: readonly PageRecord[],
-		first: Walked
-	): Promise<boolean> {
+	async #areGone(lost: readonly PageRecord[], first: Walked): Promise<boolean> {
 		await sleep(this.#timing.goneMs);
 		const second = await this.#disk.walk();
 		if (!second) {
@@ -491,9 +488,7 @@ export class FolderScan {
 			path,
 			stat,
 			...(isMoved ? { parentId: dirNode } : {}),
-			...(isTrashMove
-				? { trashedAt: trashed ? isoOf(Date.now()) : null }
-				: {}),
+			...(isTrashMove ? { trashedAt: trashed ? isoOf(Date.now()) : null } : {}),
 		};
 		if (text !== null && (ahead.has(id) || (!former && docs.has(id)))) {
 			this.#join(record, text, place);

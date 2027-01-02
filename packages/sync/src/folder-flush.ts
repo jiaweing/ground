@@ -359,8 +359,7 @@ export class FolderFlush {
 		state.together(() => {
 			for (const { hash, path } of state.discards()) {
 				if (path === record.path || isWithin(path, from)) {
-					const next =
-						path === record.path ? target : rebase(path, from, to);
+					const next = path === record.path ? target : rebase(path, from, to);
 					state.removeDiscard(path);
 					state.addDiscard({ hash, path: next });
 				}

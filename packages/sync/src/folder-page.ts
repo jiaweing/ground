@@ -1,6 +1,6 @@
 import {
-	joinFrontMatter,
 	type JsonValue,
+	joinFrontMatter,
 	type NoteMeta,
 	parseFrontMatter,
 } from "@ground/core/files/front-matter";

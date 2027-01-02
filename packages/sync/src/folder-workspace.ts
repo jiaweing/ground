@@ -112,10 +112,10 @@ export class FolderWorkspace implements SyncWorkspace {
 	readonly #tree: Listeners<TreeChangeEvent> = new Set();
 	readonly #assetAdded: Listeners<AssetMeta> = new Set();
 	#failed: ReadonlyMap<string, string> = new Map();
-	#paused = false;
-	#closed = false;
+	#paused: boolean;
+	#closed: boolean;
 	/** The folder has to be looked at, and not only written to. */
-	#wantsScan = true;
+	#wantsScan: boolean;
 	#timer: ReturnType<typeof setTimeout> | null = null;
 	#timerAt = 0;
 	#tail: Promise<void> = Promise.resolve();
@@ -132,6 +132,9 @@ export class FolderWorkspace implements SyncWorkspace {
 		this.root = root;
 		this.#timing = { ...WATCHED_TIMING, ...timing };
 		this.#watching = isWatched;
+		this.#paused = false;
+		this.#closed = false;
+		this.#wantsScan = true;
 		this.#state = state;
 		this.#docs = new FolderDocs(
 			state,

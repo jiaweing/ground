@@ -47,7 +47,7 @@ export class FolderAssets {
 	/** Files deleted here, which a peer must not send again. */
 	readonly #dropped: Map<string, string>;
 	#tail: Promise<void> = Promise.resolve();
-	#closed = false;
+	#closed: boolean;
 
 	constructor(
 		disk: FolderDisk,
@@ -59,6 +59,7 @@ export class FolderAssets {
 		this.#state = state;
 		this.#partial = join(syncDir, "partial");
 		this.#added = added;
+		this.#closed = false;
 		this.#dropped = state.dropped();
 		for (const row of state.assets()) {
 			this.#remember(row);

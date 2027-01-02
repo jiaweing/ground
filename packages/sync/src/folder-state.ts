@@ -206,9 +206,7 @@ export class FolderState {
 				.run(id);
 		}
 		this.#db
-			.query(
-				"UPDATE pages SET nextState = NULL, nextHash = NULL WHERE id = ?"
-			)
+			.query("UPDATE pages SET nextState = NULL, nextHash = NULL WHERE id = ?")
 			.run(id);
 		// Its file never came to be: whoever sent the page sends it again.
 		this.#db
@@ -234,9 +232,7 @@ export class FolderState {
 	}
 
 	discards(): Discard[] {
-		return this.#db
-			.query<Discard, []>("SELECT path, hash FROM discards")
-			.all();
+		return this.#db.query<Discard, []>("SELECT path, hash FROM discards").all();
 	}
 
 	addDiscard({ hash, path }: Discard): void {

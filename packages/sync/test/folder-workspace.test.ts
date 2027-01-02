@@ -1,10 +1,4 @@
-import {
-	afterEach,
-	describe,
-	expect,
-	setDefaultTimeout,
-	test,
-} from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
 	cpSync,
 	existsSync,
@@ -545,7 +539,7 @@ describe("one folder", () => {
 			await first.close();
 			// What a flush does up to the crash: it announces the write, then moves the file in place.
 			const state = FolderState.open(join(root, ".ground/sync/state.db"));
-			const record = state.records()[0];
+			const [record] = state.records();
 			const doc = new Doc();
 			applyUpdate(doc, state.stateOf(id) ?? new Uint8Array());
 			if (!record) {
