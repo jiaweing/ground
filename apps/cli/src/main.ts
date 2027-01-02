@@ -3,6 +3,7 @@ import { text as readAll } from "node:stream/consumers";
 import { parseArgs } from "node:util";
 import { Folder, type PageEntry, PageError } from "./folder";
 import { serveStdio } from "./mcp";
+import { runSync } from "./sync";
 import { VERSION } from "./version";
 
 const HELP = `ground ${VERSION}: read and write a Ground workspace from the terminal or an AI agent.
@@ -18,6 +19,9 @@ Commands
   append <page> [text]      Add text (or Markdown from stdin) to the end of a page
   trash <page>              Move a page and its subpages to the trash
   mcp                       Run as an MCP server over stdio
+  pair [code]               Pair with another device, then sync: shows a code, or takes the other's
+  sync [--json]             Sync with the paired devices until stopped; --json is for programs
+  unpair <device>           Stop syncing with a device
 
 <page> is a path such as "Projects/Launch plan.md", or a title when only one page has it.
 The workspace is --dir, else $GROUND_WORKSPACE, else the current folder.`;
@@ -41,6 +45,7 @@ const main = async (): Promise<void> => {
 		options: {
 			dir: { short: "d", type: "string" },
 			help: { short: "h", type: "boolean" },
+			json: { type: "boolean" },
 			parent: { short: "p", type: "string" },
 			version: { short: "v", type: "boolean" },
 		},
@@ -54,9 +59,8 @@ const main = async (): Promise<void> => {
 		console.log(HELP);
 		return;
 	}
-	const folder = new Folder(
-		values.dir ?? process.env.GROUND_WORKSPACE ?? process.cwd()
-	);
+	const root = values.dir ?? process.env.GROUND_WORKSPACE ?? process.cwd();
+	const folder = new Folder(root);
 	switch (command) {
 		case "pages": {
 			const pages = await folder.pages();
@@ -111,6 +115,16 @@ const main = async (): Promise<void> => {
 		}
 		case "mcp":
 			await serveStdio(folder);
+			return;
+		case "pair":
+		case "sync":
+		case "unpair":
+			await runSync({
+				command,
+				json: values.json ?? false,
+				root,
+				value: rest.join(" ") || undefined,
+			});
 			return;
 		default:
 			throw new PageError(`Unknown command "${command}". Run "ground help".`);

@@ -81,10 +81,15 @@ const decodeKey = (encoded: string): DeviceKey => {
 	return new DeviceKey(bytes);
 };
 
-const keychainWorks = async (vault: KeyVault, name: string) => {
+/** False without a keychain, and with one that is locked or does not keep the key. */
+const keptInKeychain = async (
+	vault: KeyVault,
+	name: string,
+	encoded: string
+): Promise<boolean> => {
 	try {
-		await vault.get(name);
-		return true;
+		await vault.set(name, encoded);
+		return (await vault.get(name)) === encoded;
 	} catch {
 		return false;
 	}
@@ -161,16 +166,18 @@ export async function loadIdentity(
 	const workspaceSyncId = randomUUID();
 	const bytes = new Uint8Array(randomBytes(SECRET_KEY_BYTES));
 	const encoded = Buffer.from(bytes).toString("base64");
-	const useKeychain = await keychainWorks(vault, keyName({ workspaceSyncId }));
+	const useKeychain = await keptInKeychain(
+		vault,
+		keyName({ workspaceSyncId }),
+		encoded
+	);
 	const state: SyncState = {
 		deviceName: deviceNameSchema.catch("Ground device").parse(hostname()),
 		keyStore: useKeychain ? "keychain" : "file",
 		version: 1,
 		workspaceSyncId,
 	};
-	if (useKeychain) {
-		await vault.set(keyName(state), encoded);
-	} else {
+	if (!useKeychain) {
 		await writePrivateFile(keyFilePath(keyDir, state), encoded);
 	}
 	// Without its state an old in-workspace key belongs to no identity; it must not travel on.

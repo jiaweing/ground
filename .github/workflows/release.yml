@@ -296,7 +296,9 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      # Sync has a native part per processor, and this machine builds for more than its own.
+      - run: bun install --frozen-lockfile --cpu='*'
+        shell: bash
       - name: Build the ground binaries
         if: runner.os != 'Windows'
         working-directory: apps/cli

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@ground/core": "workspace:*",
+    "@ground/sync": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "catalog:"
   },
