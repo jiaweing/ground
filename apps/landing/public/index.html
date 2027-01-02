@@ -70,6 +70,14 @@
 				`https://ground.jiaweing.com${location.pathname}${location.search}${location.hash}`
 			);
 		}
+		// Page views go to our own Plausible: no cookies, live site only (#54).
+		if (location.hostname === "ground.jiaweing.com") {
+			const counter = document.createElement("script");
+			counter.defer = true;
+			counter.dataset.domain = "ground.jiaweing.com";
+			counter.src = "https://data.amajor.ai/js/script.outbound-links.js";
+			document.head.append(counter);
+		}
 		// The theme before the first paint: the saved choice, else the system's.
 		(() => {
 			let saved = null;
