@@ -46,7 +46,12 @@ jobs:
           exit (Start-Process $setup.FullName -ArgumentList "/S" -PassThru -Wait).ExitCode
       - name: Measure
         shell: pwsh
+        # The debugging port is set here as well: a WebView run by an administrator, as on these
+        # machines, may not take it from the environment.
         run: |
+          $key = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key "ground-desktop.exe" "--remote-debugging-port=9333"
           bun scripts/perf/desktop.ts "$env:LOCALAPPDATA\Ground\ground-desktop.exe" | Tee-Object -FilePath "$env:RUNNER_TEMP/speed.md"
           $failed = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP/speed.md" | Add-Content $env:GITHUB_STEP_SUMMARY

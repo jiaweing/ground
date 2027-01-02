@@ -14,7 +14,8 @@ const [exe = "", runsArg = "7"] = argv.slice(2);
 const RUNS = Number(runsArg);
 const PAGES = 1000;
 const IDLE_MS = 30_000;
-const LIMIT_MS = 60_000;
+/** The first start on a fresh machine can take minutes. */
+const LIMIT_MS = 180_000;
 const PORT = 9333;
 const PARTS = ["window", "frame", "text", "editor"] as const;
 const BUDGET = { editor: 1000, memory: 200 };
@@ -51,7 +52,20 @@ const within = async <T>(what: string, look: () => Promise<T | undefined>) => {
 		}
 		await sleep(10);
 	}
+	explain();
 	throw new Error(`${what} did not come within ${LIMIT_MS / 1000} s`);
+};
+
+/** What the app was doing when it did not show its page. */
+const explain = () => {
+	const { stdout } = spawnSync([
+		"pwsh",
+		"-NoProfile",
+		"-Command",
+		`Get-CimInstance Win32_Process -Filter "Name='ground-desktop.exe' or Name='msedgewebview2.exe'" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }
+		Get-Content "$env:LOCALAPPDATA\\ai.amajor.ground\\logs\\ground.log" -Tail 40`,
+	]);
+	process.stderr.write(stdout.toString());
 };
 
 /** The app's own page, through the WebView's debugging port. */
