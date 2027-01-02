@@ -366,9 +366,10 @@ export class FolderFlush {
 			}
 		});
 		const isHere = index.get(record.id) !== null;
+		const dirNode = index.nodeAt(dirname(target))?.id ?? null;
 		this.#pages.relocate([
 			...moved,
-			...(isHere ? [{ ...record, path: target }] : []),
+			...(isHere ? [{ ...record, dirNode, path: target }] : []),
 		]);
 		if (isInTrash(from) && !isInTrash(to)) {
 			// A subpage that was in the trash on its own goes back into it.

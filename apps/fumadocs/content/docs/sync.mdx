@@ -1,0 +1,43 @@
+---
+title: Sync between devices
+description: Keep one folder of notes the same on two or more computers, straight between them, with no account.
+---
+
+Sync keeps a folder of Markdown files the same on your computers. The notes go straight from one device to the other, encrypted. There is no account, and no server keeps your notes.
+
+It works in the desktop app on Windows, Linux and Macs with Apple silicon, and with the [`ground` command](/docs/agents#sync-from-the-terminal) on the same systems. The web app, the Android app and Intel Macs do not sync yet.
+
+## Pair two computers
+
+1. On each computer, choose **Open a Markdown folder** and open the folder to sync. On the second one that can be an empty folder, or a copy of the same notes you made before.
+2. On both, turn on **Settings > Sync > Sync this folder**. The first time, Ground downloads the part that syncs.
+3. On one, choose **Show a code**. On the other, choose **Enter a code** and type it. A code works for 10 minutes.
+4. Both show a six-digit number. When it is the same on both, choose **They match** on both.
+
+To add a third computer, pair it with each of the others.
+
+## What to expect
+
+- While Ground is open on both, an edit shows on the other computer within seconds.
+- Edit while a computer is off or offline, and the changes merge when both are online again. When both changed the same note, the text from both stays.
+- Notes that were in the folder on either side before pairing end up on both.
+- A note you delete on one computer moves to the trash on the other. A note you delete from the trash is gone on both.
+- Sync watches the files, so changes from Obsidian or another editor sync too while Ground is open.
+
+Ground syncs the folder that is open. The dot in the top bar shows how many of your devices are online.
+
+## When a file does not sync
+
+**Settings > Sync** lists each file that is held back and why, such as a mistake in its properties or a name another file already has in other letters. It syncs once that is put right.
+
+- Files of a type Ground does not open sync only from the `attachments` folder.
+- An attachment that you move to another folder stays where it was on the other computer.
+- **Start over** appears in a folder that was paired on another computer or is a copy of one that syncs. It pairs the folder as a new device. Your notes stay as they are.
+
+## Stop syncing
+
+**Remove** next to a device ends sync with it on both sides. Turn off **Sync this folder** to pause sync on this computer. Your notes stay in both folders.
+
+## How it connects
+
+Devices find each other with [iroh](https://www.iroh.computer) and connect directly where the network allows it. Where it does not, the data goes through one of iroh's public relays. It stays encrypted on the way, and the relay cannot read it.

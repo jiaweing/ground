@@ -10,7 +10,7 @@ import {
 } from "@ground/core/files/paths";
 import { ORIGIN_LOCAL } from "@ground/core/model/events";
 import { isValidId, newId } from "@ground/core/model/ids";
-import { createPageDoc, readMeta } from "@ground/core/yjs/layout";
+import { createPageDoc, readMeta, writeMeta } from "@ground/core/yjs/layout";
 import { sleep } from "bun";
 import type { Doc } from "yjs";
 import { ownCopyOf, settleOnHost } from "./adopt";
@@ -288,14 +288,13 @@ export class FolderScan {
 		if (!second) {
 			return false;
 		}
-		const isIn = ({ files }: Walked) => (path: string) =>
-			!isNotePath(path) || files.has(path);
+		const notesOf = ({ files }: Walked) => [...files.keys()].filter(isNotePath);
 		const cameBack = ({ path }: PageRecord) =>
 			!(first.files.has(path) || first.dirs.has(path)) &&
 			(second.files.has(path) || second.dirs.has(path));
 		return (
-			[...second.files.keys()].every(isIn(first)) &&
-			[...first.files.keys()].every(isIn(second)) &&
+			notesOf(second).every((path) => first.files.has(path)) &&
+			notesOf(first).every((path) => second.files.has(path)) &&
 			!moved.some(cameBack)
 		);
 	}
@@ -403,7 +402,10 @@ export class FolderScan {
 			}
 		}
 		const holding = new Set(
-			index.all().flatMap((page) => dirsAbove(page.path))
+			index
+				.all()
+				.filter((page) => this.#needsFolders(page, jobs.get(page.id)))
+				.flatMap((page) => dirsAbove(page.path))
 		);
 		const fresh = [...holding]
 			.sort((left, right) => depthOf(right) - depthOf(left))
@@ -433,6 +435,18 @@ export class FolderScan {
 		return [...gone.values()];
 	}
 
+	/**
+	 * Whether the folders above a page have to be known. When a peer deleted the one it lies in, the
+	 * page stays there until the peer says where it goes, as with a note that takes its folder over.
+	 */
+	#needsFolders({ dirNode, path }: PageRecord, job: Job | undefined): boolean {
+		const isMoved = job !== undefined && job.former?.path !== path;
+		const isLost =
+			dirNode !== null &&
+			!(this.#pages.index.get(dirNode) || this.#pages.isGone(dirNode));
+		return isMoved || isLost;
+	}
+
 	/** The missing folder whose pages now lie in `dir`. */
 	#movedFolder(
 		dir: string,
@@ -454,8 +468,10 @@ export class FolderScan {
 	#parents({ files }: Walked, jobs: Map<string, Job>): void {
 		const { index } = this.#pages;
 		for (const page of index.all()) {
-			const dirNode = index.nodeAt(dirname(page.path))?.id ?? null;
-			if (dirNode === page.dirNode) {
+			const dir = dirname(page.path);
+			const dirNode = index.nodeAt(dir)?.id ?? null;
+			const isTop = dir === "" || dir === TRASH_DIR;
+			if (dirNode === page.dirNode || (dirNode === null && !isTop)) {
 				continue;
 			}
 			if (!jobs.has(page.id)) {
@@ -487,12 +503,42 @@ export class FolderScan {
 				this.#pages.docs.tell(id, update);
 			}
 			for (const [id, { former }] of chunk) {
-				if (!former) {
+				if (former) {
+					this.#moveLive(id, former);
+				} else {
 					this.#pages.arrived(id);
 				}
 			}
 			await sleep(0);
 		});
+	}
+
+	/**
+	 * A file that moves just after it was put where a peer wants it: what was last saved knows
+	 * nothing of the peer's move, so this one has to go on top of it.
+	 */
+	#moveLive(id: string, former: PageRecord): void {
+		const { docs, index } = this.#pages;
+		const record = index.get(id);
+		const doc = docs.isDirty(id) ? docs.get(id) : null;
+		if (!(record && doc)) {
+			return;
+		}
+		const { dirNode, path, title } = record;
+		const trashed = isInTrash(path);
+		const isRenamed = stemOf(former.path) !== stemOf(path);
+		const isTrashMove = isInTrash(former.path) !== trashed;
+		writeMeta(
+			doc,
+			{
+				...(former.dirNode === dirNode ? {} : { parentId: dirNode }),
+				...(isRenamed ? { title } : {}),
+				...(isTrashMove
+					? { trashedAt: trashed ? isoOf(Date.now()) : null }
+					: {}),
+			},
+			ORIGIN_LOCAL
+		);
 	}
 
 	#applyOne(id: string, { former, stat, text }: Job): Uint8Array | null {

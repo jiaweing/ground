@@ -39,7 +39,7 @@ Ground is a Notion-style notes app where every page is a plain Markdown file in 
 | Desktop | Tauri 2 |
 | Data | Markdown files, Obsidian-compatible format ([docs/format.md](docs/format.md)) |
 | On-device AI | transformers.js and parakeet.js in the browser, llama.cpp in the desktop app |
-| Sync | `packages/sync`, a peer-to-peer engine on iroh and Yjs. The app does not use it. |
+| Sync | `packages/sync`, a peer-to-peer engine on iroh and Yjs, for the desktop app and the `ground` command ([docs](https://docs-ground.amajor.ai/docs/sync)) |
 | Tooling | Bun, Turborepo, Biome (Ultracite) |
 | Docs | Fumadocs |
 

@@ -315,10 +315,12 @@ Every drawer and sheet floats as a card. Drawers slide fully in and out and foll
 
 Sync is device to device over iroh (`packages/sync`): no account, no server that holds notes. The UI shows only what the engine reports (`SyncStatus`), nothing invented. The section appears in a build only when that build can sync (desktop first).
 
-**Settings > Sync** has three groups, top to bottom.
+**Settings > Sync** starts with one switch, "Sync this folder", off until the person turns it on. It is kept per folder, and only the open folder syncs. Ground's own pages do not sync: there the section is one line and an "Open a Markdown folder" button. The sync program is not in the installer, so the first time it is downloaded, with a progress bar and the size. When it cannot start, one `--destructive` line says why with "Try again", or "Start over" for a folder that was paired on another computer.
+
+With sync on, three groups follow, top to bottom.
 
 - **This device.** One row: "Device name", a text input (max 64 characters), saved on blur or Enter. Under it, one 13 px muted line from `relay`: "Reachable from any network" when a relay is set, "Reachable on this network only" when it is null.
-- **Paired devices.** One row per device, 48 px, `--muted` fill, `rounded-2xl`, 8 px apart: a `MonitorSmartphone` icon (16 px, muted), the name in 14 px weight 500, and under it 12 px muted text: a 6 px `--brand` dot and "Online", or "Last seen 2 hours ago", or "Not seen yet" when `lastSeen` is null. A ghost "Remove" button sits at the right, on hover on desktop and always on touch. With no devices the list is one muted line: "No paired devices".
+- **Paired devices.** One row per device, 48 px, `--muted` fill, `rounded-2xl`, 8 px apart: a `MonitorSmartphone` icon (16 px, muted), the name in 14 px weight 500, and under it 12 px muted text: a 6 px `--brand` dot and "Online", or "Last seen 2 hours ago", or "Not seen yet" when `lastSeen` is null. A ghost "Remove" button sits at the right, on hover on desktop and always on touch. With no devices the list is one muted line: "No paired devices". Under the list, when something is held back: "2 files do not sync", which opens to each path with its reason, or the line that sync is paused while the notes are away.
 - **Pair a device.** Two buttons side by side: "Show a code" (primary) and "Enter a code" (secondary). Both open the pairing dialog.
 
 Remove asks first: title "Remove {name}?", body "It stops syncing with this device. Notes already on it stay there.", buttons Cancel and Remove (`--destructive`). The other device drops this one too, at once when online or when it next connects.
@@ -363,7 +365,7 @@ Failure copy, by `reason`:
 | `protocol` | "The two devices run different versions of Ground. Update both." | Close |
 | `save-failed` | "Paired, but this device could not save it. Check the workspace folder is writable." | Try again |
 
-**Top bar dot** with at least one paired device: the tooltip gains a second line, "2 of 2 devices online" or "No devices online, edits sync when one is back". The dot colour still follows the save state; being offline is normal for a local-first app and is not an error colour.
+**Top bar dot** with at least one paired device: the tooltip gains a second line, "2 of 2 devices online" or "No devices online, edits sync when one is back". When sync stopped it is "Sync stopped, see Settings > Sync". The dot colour still follows the save state; being offline is normal for a local-first app and is not an error colour.
 
 ## AI settings
 

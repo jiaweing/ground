@@ -403,6 +403,36 @@ describe("a look in the middle of a move", () => {
 		expect(heard.filter((id) => !before.includes(id))).toEqual([]);
 	});
 
+	test("a folder that a peer deleted is not made again for what it holds", async () => {
+		const root = await newRoot();
+		write(root, "Page/Sub.md", "Sub\n");
+		const workspace = await FolderWorkspace.open({
+			root,
+			timing: FAST_FOLDER,
+			watch: false,
+		});
+		const kindOf = (id: string) => readMeta(workspace.getDoc(id))?.kind;
+		const ids = workspace.listDocIds();
+		const folder = ids.find((id) => kindOf(id) === "folder") ?? "";
+		const note = ids.filter((id) => id !== folder);
+		const heard: string[] = [];
+		workspace.onUpdate(({ docId }) => heard.push(docId));
+		workspace.deletePage(folder);
+		await workspace.flush();
+		expect(workspace.listDocIds()).toEqual(note);
+		expect(heard).toEqual([]);
+		expect(read(root, "Page/Sub.md")).toBe("Sub\n");
+		// A new note in it needs the folder again.
+		write(root, "Page/New.md", "New\n");
+		await workspace.flush();
+		expect(workspace.listDocIds().map(kindOf).sort()).toEqual([
+			"folder",
+			"page",
+			"page",
+		]);
+		await workspace.close();
+	});
+
 	test("a note that is copied and then removed has moved", async () => {
 		const { after, before, heard } = await halfway(
 			{ "Keep.md": "Keep\n", "Page.md": "Page\n" },
