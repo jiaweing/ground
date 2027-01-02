@@ -16,6 +16,10 @@ const PAGES = 1000;
 const IDLE_MS = 30_000;
 /** The first start on a fresh machine can take minutes. */
 const LIMIT_MS = 180_000;
+/** The search model is downloaded and reads every page once, on the first start. */
+const INDEX_MS = 600_000;
+/** Longer than the app keeps a search model that nothing uses (semantic.ts). */
+const MODEL_REST_MS = 75_000;
 const PORT = 9333;
 const PARTS = ["window", "frame", "text", "editor"] as const;
 const BUDGET = { editor: 1000, memory: 200 };
@@ -188,6 +192,8 @@ const processes = (root: number) => {
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
+const ownMemory = (root: number) =>
+	mb(processes(root).reduce((sum, one) => sum + one.private, 0));
 const median = (values: number[]) =>
 	[...values].sort((left, right) => left - right)[
 		Math.floor(values.length / 2)
@@ -204,7 +210,19 @@ const row = (name: string, started: Started) =>
 const first = await start();
 row("First after the install", first.started);
 // The folder is read and put in the search index once; later starts find it done.
-await sleep(IDLE_MS);
+const indexFrom = Date.now();
+let indexPeak = 0;
+let indexed = false;
+while (!indexed && Date.now() - indexFrom < INDEX_MS) {
+	await sleep(5000);
+	indexPeak = Math.max(indexPeak, ownMemory(first.app.pid));
+	indexed = Boolean(
+		await first.page.evaluate("localStorage.getItem('ground:search-model')")
+	);
+}
+const indexSeconds = Math.round((Date.now() - indexFrom) / 1000);
+await sleep(MODEL_REST_MS);
+const afterIndex = ownMemory(first.app.pid);
 // Opens the page that the next starts find open.
 await first.page.evaluate(
 	`document.querySelector('[data-tree-path="Home.md"] [data-row-main]')?.click()`
@@ -259,6 +277,10 @@ say(
 say("");
 say(
 	`The page's scripts hold ${mb(heap.usedSize)} MB of ${mb(heap.totalSize)} MB. Over 50 MB after ${grows.join("; ")}.`
+);
+say("");
+say(
+	`Search by meaning on the first start: ${indexed ? "every page read" : "not done"} after ${indexSeconds} s, at most ${indexPeak} MB meanwhile, ${afterIndex} MB ${MODEL_REST_MS / 1000} s later.`
 );
 say("");
 say(

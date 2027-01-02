@@ -45,6 +45,8 @@ const DB_NAME = "ground-search";
 const STORE = "pages";
 /** Passages sent to the model at once: small batches keep memory flat. */
 const BATCH = 8;
+/** An unused model is let go after this long: in memory it is over 1 GB. */
+const IDLE_UNLOAD = 60_000;
 
 interface StoredPage {
 	chunks: { text: string; vector: Float32Array }[];
@@ -80,8 +82,12 @@ export const useSearchModel = (): SearchModelState =>
 		() => state
 	);
 
-/** A model in a worker. Both start with the first `load` or `embed`, not before. */
+/**
+ * A model in a worker. Both start with the first `load` or `embed`, not
+ * before, and end when unused for a while; the next use starts them again.
+ */
 class EmbedWorker {
+	private idle: ReturnType<typeof setTimeout> | undefined;
 	private loading: Promise<unknown> | null = null;
 	private next = 0;
 	private readonly onFail: ((error: unknown) => void) | undefined;
@@ -116,6 +122,7 @@ class EmbedWorker {
 				return;
 			}
 			this.pending.delete(reply.id);
+			this.restSoon();
 			if (reply.type === "error") {
 				waiting.reject(new Error(reply.message));
 			} else {
@@ -137,6 +144,7 @@ class EmbedWorker {
 			| Omit<Extract<WorkerRequest, { type: "load" }>, "id">,
 		progress?: (loaded: number, total: number) => void
 	): Promise<Float32Array[]> {
+		clearTimeout(this.idle);
 		this.next += 1;
 		const id = this.next;
 		return new Promise((resolve, reject) => {
@@ -144,6 +152,19 @@ class EmbedWorker {
 			this.worker ??= this.start();
 			this.worker.postMessage({ ...request, id } as WorkerRequest);
 		});
+	}
+
+	/** Ends the worker, and the memory it holds, once nothing has asked for a while. */
+	private restSoon() {
+		clearTimeout(this.idle);
+		if (this.pending.size > 0) {
+			return;
+		}
+		this.idle = setTimeout(() => {
+			this.worker?.terminate();
+			this.worker = null;
+			this.loading = null;
+		}, IDLE_UNLOAD);
 	}
 
 	load(progress?: (loaded: number, total: number) => void): Promise<unknown> {
@@ -165,6 +186,7 @@ class EmbedWorker {
 	}
 
 	stop() {
+		clearTimeout(this.idle);
 		this.worker?.terminate();
 		for (const waiting of this.pending.values()) {
 			waiting.reject(new Error("Stopped"));

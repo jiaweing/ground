@@ -16,6 +16,7 @@ from pathlib import Path
 
 APP = "ai.amajor.ground"
 PAGE = "Kept after the update"
+SECOND = "Opened second"
 OLD, NEW, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -222,6 +223,9 @@ def fewer_pages():
     shell(f"am force-stop {APP}")
     folder = page_file().rsplit("/", 1)[0]
     shell(f"rm '{folder}'/Note\\ [1-4][0-9].md")
+    # A page to go to and back from. Copied first, so it belongs to the app.
+    shell(f"cp -a '{folder}/{PAGE}.md' '{folder}/{SECOND}.md'")
+    shell(f"echo 'Words of the other page' > '{folder}/{SECOND}.md'")
 
 
 def drawers(theme):
@@ -312,12 +316,10 @@ def drawers(theme):
 
     # Without a drawer Back goes to the page before, and out of the app from the first one.
     tap("Open pages")
-    tap("Getting started")
-    tap("Open pages")
-    tap(PAGE)
-    find("Written in the older app", exact=False)
+    tap(SECOND)
+    find("Words of the other page", exact=False)
     back()
-    find("Ground keeps your notes", exact=False)
+    find("Written in the older app", exact=False)
     say("ok: Back goes to the page before")
     for _ in range(4):
         back()
