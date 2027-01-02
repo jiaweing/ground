@@ -7,10 +7,12 @@ export const shotPath = (name: string, theme: "dark" | "light"): string =>
 const SHOT = /<Shot\b[^>]*\/>/g;
 const NAME = /\bname="([^"]*)"/;
 const ALT = /\balt="([^"]*)"/;
+/** The tabs around pictures. Each picture says what it shows by itself. */
+const TABS = /^[ \t]*<\/?Tabs?\b[^>]*>[ \t]*\n?/gm;
 
 /** The Markdown copy of a page links the picture that the page shows. */
 export const shotsAsMarkdown = (text: string): string =>
-	text.replace(SHOT, (tag) => {
+	text.replace(TABS, "").replace(SHOT, (tag) => {
 		const name = NAME.exec(tag)?.[1];
 		return name
 			? `![${ALT.exec(tag)?.[1] ?? ""}](${siteUrl}${shotPath(name, "light")})`

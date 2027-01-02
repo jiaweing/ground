@@ -2501,10 +2501,28 @@ async function scrollToHeading(page: Page, id: string): Promise<void> {
 		.evaluate((heading) => heading.scrollIntoView({ block: "start" }));
 }
 
+/** A docs page with its first picture of the app at the top of the screen. */
+const docsPicture = (name: string, path: string, above: string): Scene => ({
+	act: async (page) => {
+		const first = page.locator(above).first();
+		await first.evaluate((part) => part.scrollIntoView({ block: "start" }));
+		await page.evaluate(() => window.scrollBy(0, -90));
+		const shown = page.locator('img[src^="/shots/"]:visible').first();
+		await shown.evaluate((image: HTMLImageElement) => image.decode());
+	},
+	fresh: true,
+	name,
+	path: () => path,
+});
+
 /** The docs site (apps/fumadocs). Every scene opens a public page, no seed. */
 export const DOCS_SCENES: Scene[] = [
 	{ fresh: true, name: "docs-home", path: () => "/docs" },
 	{ fresh: true, name: "docs-format", path: () => "/docs/format" },
+	docsPicture("docs-views", "/docs/database-views", '[role="tablist"]'),
+	docsPicture("docs-editor", "/docs/editor", "#the-slash-menu"),
+	docsPicture("docs-phone", "/docs/phone", "#write"),
+	docsPicture("docs-plugins", "/docs/plugins", "#add-a-plugin"),
 	{
 		// An old link to a section that now has a page of its own.
 		act: (page) => page.waitForURL("**/docs/ai-writing"),

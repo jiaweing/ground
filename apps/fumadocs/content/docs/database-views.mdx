@@ -13,6 +13,21 @@ description: Table, board, list, gallery, calendar, timeline and map, and how to
 | Timeline | A bar per row from its start date to its end date. Drag a bar to move it, or drag one of its edges to change that date. Show a **Week**, a **Month** or a **Quarter** at a time. |
 | Map | A marker per row on its place. Markers that are close together show as one with their number. Click a marker to open the row or change its place. |
 
+<Tabs items={["Board", "Gallery", "Calendar", "Timeline"]}>
+  <Tab value="Board">
+    <Shot name="db-board" phone alt="A board with a column for each state" />
+  </Tab>
+  <Tab value="Gallery">
+    <Shot name="db-gallery" phone alt="A gallery of trips, each card with its cover" />
+  </Tab>
+  <Tab value="Calendar">
+    <Shot name="db-calendar" phone alt="A calendar with trips on their dates" />
+  </Tab>
+  <Tab value="Timeline">
+    <Shot name="db-timeline" phone alt="A timeline with a bar for each trip" />
+  </Tab>
+</Tabs>
+
 ## Add and change views
 
 - **Add a view:** the **+** at the end of the view bar. A board goes by a select or status property, a calendar by a date, a timeline by a start and an end date, and a map by a place. When the database has none, Ground adds one with the view.

@@ -1,4 +1,5 @@
 import Link, { type LinkProps } from "fumadocs-core/link";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import { AppDownloads, CliDownloads } from "@/components/downloads";
@@ -19,6 +20,8 @@ export function getMDXComponents(components?: MDXComponents) {
 		a: DocsLink,
 		CliDownloads,
 		Shot,
+		Tab,
+		Tabs,
 		...components,
 	} satisfies MDXComponents;
 }

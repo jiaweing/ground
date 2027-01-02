@@ -2,10 +2,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { type Scene, writePages } from "./scenes";
 
-const EXAMPLE = join(
-	import.meta.dirname,
-	"../../examples/plugins/page-stats"
-);
+const EXAMPLE = join(import.meta.dirname, "../../examples/plugins/page-stats");
 const SEARCH = "Search pages or type a command";
 
 /** Settings, on the plugins of the workspace. */
@@ -43,7 +40,10 @@ export const PLUGIN_SCENES: Scene[] = [
 			await page.keyboard.press("ControlOrMeta+k");
 			await page.getByPlaceholder(SEARCH).fill("Page stats: Open");
 			await page
-				.getByRole("option", { exact: true, name: "Page stats: Open Page stats" })
+				.getByRole("option", {
+					exact: true,
+					name: "Page stats: Open Page stats",
+				})
 				.click();
 			await page
 				.locator('[data-slot="plugin-panel"]')
