@@ -17,7 +17,8 @@ import type { Pooling } from "@/lib/search-models";
 
 export type WorkerRequest =
 	| {
-			dtype: "q4" | "q8";
+			/** "fp32" only to measure the others against it (scripts/perf/search-model.ts). */
+			dtype: "fp32" | "q4" | "q8";
 			fileName?: string;
 			id: number;
 			model: string;

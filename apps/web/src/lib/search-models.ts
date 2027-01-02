@@ -9,6 +9,13 @@ export type PresetId = "best" | "default" | "fastest" | "long";
 export type Pooling = "cls" | "last_token" | "mean" | "sentence_embedding";
 
 export interface SearchPreset {
+	/** Passages read at once. Left out: one, for models not measured with more. */
+	batch?: number;
+	/**
+	 * Which build of the model made a vector. A new build goes under a new name,
+	 * so pages read by the one before are read again in the background.
+	 */
+	build?: string;
 	/** Shown under the name: model, size and one note. */
 	detail: string;
 	/** Keep this many dimensions (Matryoshka models), then rescale to unit length. */
@@ -29,6 +36,8 @@ export interface SearchPreset {
 	pooling: Pooling;
 	/** Text as the model wants a search query. */
 	query: (text: string) => string;
+	/** Files of a build used before, deleted once `files` are all here. */
+	replaced?: readonly string[];
 	/** Download size in bytes: the model files plus the tokenizer and config. */
 	size: number;
 }
@@ -40,23 +49,27 @@ const titled = (title: string, text: string): string =>
 
 export const PRESETS: readonly SearchPreset[] = [
 	{
-		detail: "EmbeddingGemma 300M, 217 MB, multilingual",
+		batch: 4,
+		build: "q4-gather",
+		detail: "EmbeddingGemma 300M, 219 MB, multilingual",
 		dims: 256,
 		doc: (title, text) => `title: ${title || "none"} | text: ${text || title}`,
 		dtype: "q4",
-		// The plain q4 build uses GatherBlockQuantized, which WebAssembly lacks.
-		fileName: "model_no_gather",
-		files: [
-			"onnx/model_no_gather_q4.onnx",
-			"onnx/model_no_gather_q4.onnx_data",
-		],
+		// Not "model_no_gather", made for graphics cards: it finds each word by
+		// multiplying with the whole table of 262,144 words, which WebAssembly
+		// first unpacks to 805 MB, for every passage.
+		files: ["onnx/model_q4.onnx", "onnx/model_q4.onnx_data"],
 		id: "default",
 		minScore: 0.3,
 		model: "onnx-community/embeddinggemma-300m-ONNX",
 		name: "Default",
 		pooling: "sentence_embedding",
 		query: (text) => `task: search result | query: ${text}`,
-		size: 217 * MB,
+		replaced: [
+			"onnx/model_no_gather_q4.onnx",
+			"onnx/model_no_gather_q4.onnx_data",
+		],
+		size: 219 * MB,
 	},
 	{
 		detail: "nomic-embed-text v1.5, 138 MB, long context",

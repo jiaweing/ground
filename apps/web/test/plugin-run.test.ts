@@ -65,7 +65,12 @@ test("a few calls that take long stop a plugin", async () => {
 	const reason = await stoppedFor(
 		(port) => {
 			for (let id = 0; id < 3; id += 1) {
-				port.postMessage({ args: null, id, method: "settings.get", type: "call" });
+				port.postMessage({
+					args: null,
+					id,
+					method: "settings.get",
+					type: "call",
+				});
 			}
 		},
 		{

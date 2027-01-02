@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { addedHosts } from "../src/lib/plugins/addresses";
 
-const BEFORE = "See ![](https://img.example/a.png) and https://old.example/x too";
+const BEFORE =
+	"See ![](https://img.example/a.png) and https://old.example/x too";
 
 test.each([
 	"![](https://evil.example/?t=secret)",
@@ -67,9 +68,9 @@ test.each([
 ])("%p is not an address the page had", (text) => {
 	const before = `${BEFORE}\nhttps://old.example`;
 	expect(addedHosts(before, `${before}\n${text}`, [])).not.toEqual([]);
-	expect(
-		addedHosts(before, `${before}\n${text}`, ["old.example"])
-	).not.toEqual([]);
+	expect(addedHosts(before, `${before}\n${text}`, ["old.example"])).not.toEqual(
+		[]
+	);
 });
 
 test("an address the page had can become a link", () => {

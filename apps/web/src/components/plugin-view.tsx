@@ -52,7 +52,7 @@ export function PluginView({
 	const [source] = useState(viewDocument);
 	const [port, setPort] = useState<MessagePort | null>(null);
 	const frame = useRef<HTMLIFrameElement>(null);
-	const connected = useRef(false);
+	const connected = useRef<boolean>(false);
 	const [drawing, setDrawing] = useState(false);
 	const sent = useRef<string | null>(null);
 
@@ -119,6 +119,7 @@ export function PluginView({
 	}, [drawing, html, port]);
 
 	return (
+		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: onLoad is the frame being ready, not a person
 		<iframe
 			aria-busy={html === null}
 			className="block size-full border-0 bg-transparent"

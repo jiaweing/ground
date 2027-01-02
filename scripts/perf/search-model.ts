@@ -3,7 +3,8 @@
  * How much memory the search model takes and how many passages it reads in a
  * second, for different settings of its runtime. Runs the app's own worker
  * (apps/web/src/lib/embed-worker.ts) in Chromium. Linux only: the memory comes
- * from /proc.
+ * from /proc. "Same result" is how close the vectors are to those of the first
+ * settings in the table that ran, the model at full precision: 1 is the same.
  * Usage: bun scripts/perf/search-model.ts [preset] [settings, such as 1,4]
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -21,36 +22,32 @@ if (!preset) {
 const PASSAGES = 48;
 const MB = 1024 * 1024;
 
-type Session = Extract<WorkerRequest, { type: "load" }>["session"];
+type LoadRequest = Extract<WorkerRequest, { type: "load" }>;
 
 interface Variant {
 	batch: number;
+	/** Another build than the one the app uses. */
+	build?: Pick<LoadRequest, "dtype" | "fileName">;
 	name: string;
-	session?: Session;
+	session?: LoadRequest["session"];
 	/** Serves the page so that the runtime may use more than one thread. */
 	threads?: boolean;
 }
 
-const plain = {};
-const lean = { enableCpuMemArena: false, enableMemPattern: false };
-const unpacked = { extra: { session: { disable_prepacking: "1" } } };
+const appBatch = preset.batch ?? 1;
+/** Without `session` the worker runs the model as it does in the app. */
 const VARIANTS: readonly Variant[] = [
-	{ batch: 8, name: "As it was", session: plain },
-	{ batch: 1, name: "One passage at a time", session: plain },
-	{ batch: 8, name: "No arena", session: lean },
-	{ batch: 1, name: "No arena, one at a time", session: lean },
+	{ batch: 1, build: { dtype: "fp32" }, name: "Full precision" },
 	{
 		batch: 1,
-		name: "No arena, one at a time, not packed",
-		session: { ...lean, ...unpacked },
+		build: { dtype: "q4", fileName: "model_no_gather" },
+		name: "The build before (default model only)",
 	},
-	{ batch: 8, name: "Threads", session: plain, threads: true },
-	{
-		batch: 1,
-		name: "Threads, no arena, one at a time",
-		session: lean,
-		threads: true,
-	},
+	{ batch: appBatch, name: `As in the app, ${appBatch} at a time` },
+	{ batch: 1, name: "One passage at a time" },
+	{ batch: 8, name: "Eight at a time" },
+	{ batch: appBatch, name: "As in the app, threads", threads: true },
+	{ batch: 1, build: { dtype: "q8" }, name: "8-bit build" },
 ];
 
 const WORDS =
@@ -58,12 +55,12 @@ const WORDS =
 		" "
 	);
 
-/** Passages of about the longest length the app makes, all different. */
+/** Passages up to about the longest the app makes, all different. */
 const passages = Array.from({ length: PASSAGES }, (_passage, index) =>
 	preset.doc(
 		`Note ${index + 1}`,
 		Array.from(
-			{ length: 150 },
+			{ length: 60 + ((index * 37) % 91) },
 			(_word, place) => WORDS[(index * 7 + place * (index + 3)) % WORDS.length]
 		).join(" ")
 	)
@@ -119,7 +116,7 @@ const memory = () => {
 	return Math.round(sum / MB);
 };
 
-const measure = async ({ batch, session, threads }: Variant) => {
+const measure = async ({ batch, build: other, session, threads }: Variant) => {
 	// The same profile each time, so the model is downloaded once.
 	const browser = await chromium.launchPersistentContext(
 		join(tmpdir(), "ground-search-model"),
@@ -132,7 +129,8 @@ const measure = async ({ batch, session, threads }: Variant) => {
 	try {
 		const page = await browser.newPage();
 		await page.goto(`${pages.url}${threads ? "threads/" : ""}`);
-		const { dtype, fileName, model, pooling } = preset;
+		const { model, pooling } = preset;
+		const { dtype, fileName } = other ?? preset;
 		await page.evaluate(
 			(request) => {
 				const worker = new Worker("worker.js", { type: "module" });
@@ -155,7 +153,7 @@ const measure = async ({ batch, session, threads }: Variant) => {
 		const loadPeak = peak;
 		const loaded = memory();
 		const from = performance.now();
-		const first = await page.evaluate(
+		const found = await page.evaluate(
 			async ({ size, texts }) => {
 				const { ask } = window as unknown as {
 					ask: (body: object) => Promise<Float32Array[]>;
@@ -169,7 +167,7 @@ const measure = async ({ batch, session, threads }: Variant) => {
 						}))
 					);
 				}
-				return [...(vectors[0] ?? [])];
+				return vectors.map((vector) => [...vector]);
 			},
 			{ size: batch, texts: passages }
 		);
@@ -177,7 +175,7 @@ const measure = async ({ batch, session, threads }: Variant) => {
 		await sleep(2000);
 		return {
 			after: memory(),
-			first,
+			found,
 			loaded,
 			loadPeak,
 			peak,
@@ -191,13 +189,24 @@ const measure = async ({ batch, session, threads }: Variant) => {
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 
-say(`${preset.detail}, ${PASSAGES} passages of about 1,000 characters.`);
+say(`${preset.detail}, ${PASSAGES} passages of 60 to 150 words.`);
 say("");
 say(
 	"| Settings | Most while loading | Loaded | Most | After | Passages a second | Same result |"
 );
 say("|---|---|---|---|---|---|---|");
-let truth: number[] = [];
+let truth: number[][] = [];
+const length = (values: number[]) =>
+	Math.sqrt(values.reduce((sum, value) => sum + value * value, 0));
+/** How close two vectors are in direction, over the numbers the app keeps. */
+const closeness = (left: number[], right: number[]) => {
+	const one = left.slice(0, preset.dims);
+	const other = right.slice(0, preset.dims);
+	return (
+		one.reduce((sum, value, index) => sum + value * (other[index] ?? 0), 0) /
+		(length(one) * length(other))
+	);
+};
 // The first settings are always measured: the others are compared with them.
 const picked = new Set(argv[3]?.split(",").map(Number));
 const wanted = VARIANTS.filter(
@@ -206,15 +215,12 @@ const wanted = VARIANTS.filter(
 for (const variant of wanted) {
 	try {
 		const found = await measure(variant);
-		truth = truth.length > 0 ? truth : found.first;
-		const length = (values: number[]) =>
-			Math.sqrt(values.reduce((sum, value) => sum + value * value, 0));
+		truth = truth.length > 0 ? truth : found.found;
 		const same =
-			found.first.reduce(
-				(sum, value, index) => sum + value * (truth[index] ?? 0),
+			found.found.reduce(
+				(sum, vector, index) => sum + closeness(vector, truth[index] ?? []),
 				0
-			) /
-			(length(found.first) * length(truth));
+			) / PASSAGES;
 		say(
 			`| ${variant.name} | ${found.loadPeak} MB | ${found.loaded} MB | ${found.peak} MB | ${found.after} MB | ${found.speed.toFixed(2)} | ${same.toFixed(4)} |`
 		);

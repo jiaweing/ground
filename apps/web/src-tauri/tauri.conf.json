@@ -36,7 +36,11 @@
         "enable": true,
         "scope": []
       },
-      "csp": null
+      "csp": null,
+      "headers": {
+        "Cross-Origin-Embedder-Policy": "credentialless",
+        "Cross-Origin-Opener-Policy": "same-origin"
+      }
     }
   },
   "bundle": {

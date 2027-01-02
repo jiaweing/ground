@@ -134,10 +134,7 @@ const CALLS = new Map<string, Call>([
 			(page, lent) => lent.createPage(page)
 		),
 	],
-	[
-		"pages.current",
-		call("read", nothing, (_, lent) => lent.currentPage()),
-	],
+	["pages.current", call("read", nothing, (_, lent) => lent.currentPage())],
 	["pages.list", call("read", nothing, (_, lent) => lent.listPages())],
 	[
 		"pages.read",
@@ -157,8 +154,10 @@ const CALLS = new Map<string, Call>([
 	],
 	[
 		"panels.draw",
-		call(null, z.object({ html: z.string().max(HTML_LIMIT), id }), (panel, lent) =>
-			lent.drawPanel(panel)
+		call(
+			null,
+			z.object({ html: z.string().max(HTML_LIMIT), id }),
+			(panel, lent) => lent.drawPanel(panel)
 		),
 	],
 	[
@@ -188,8 +187,10 @@ const CALLS = new Map<string, Call>([
 	],
 	[
 		"ui.toast",
-		call(null, z.object({ message: z.string().min(1).max(300) }), (item, lent) =>
-			lent.toast(item.message)
+		call(
+			null,
+			z.object({ message: z.string().min(1).max(300) }),
+			(item, lent) => lent.toast(item.message)
 		),
 	],
 ]);

@@ -33,7 +33,12 @@ const readBody = async (response: Response): Promise<string> => {
 };
 
 export const fetchForPlugin = async (
-	{ address, body, headers, method = "GET" }: FetchOptions & { address: string },
+	{
+		address,
+		body,
+		headers,
+		method = "GET",
+	}: FetchOptions & { address: string },
 	hosts: readonly string[],
 	stopped: AbortSignal
 ): Promise<FetchReply> => {

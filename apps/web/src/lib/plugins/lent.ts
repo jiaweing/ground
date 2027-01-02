@@ -86,10 +86,7 @@ const untilListed = async (
 	signal: AbortSignal
 ): Promise<void> => {
 	const end = Date.now() + LISTED_MS;
-	while (
-		!(signal.aborted || findPath(app.tree(), path)) &&
-		Date.now() < end
-	) {
+	while (!(signal.aborted || findPath(app.tree(), path)) && Date.now() < end) {
 		// biome-ignore lint/performance/noAwaitInLoops: one look after the other
 		await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
 	}

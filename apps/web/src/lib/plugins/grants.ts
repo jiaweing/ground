@@ -82,7 +82,7 @@ export const saveGrant = (
 
 /** Whether these files are the ones the user turned on. */
 export const isOn = (saved: Grant | null, hash: string): boolean =>
-	saved !== null && saved.on && saved.hash === hash;
+	saved?.on === true && saved.hash === hash;
 
 const fits = (setting: Setting, value: unknown): boolean => {
 	switch (setting.type) {

@@ -482,8 +482,10 @@ export const pageOpened = (page: PluginEvents["page-opened"]): void =>
 let changed: ReturnType<typeof setTimeout> | null = null;
 
 export const pagesChanged = (): void => {
-	changed ??= setTimeout(() => {
-		changed = null;
-		tell("pages-changed", null);
-	}, CHANGED_MS);
+	if (changed === null) {
+		changed = setTimeout(() => {
+			changed = null;
+			tell("pages-changed", null);
+		}, CHANGED_MS);
+	}
 };

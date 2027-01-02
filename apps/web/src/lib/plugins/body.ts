@@ -1,5 +1,5 @@
 import { joinFrontMatter } from "@ground/core/files/front-matter";
-import { splitFrontMatter, type SplitNote } from "@ground/core/files/note-text";
+import { type SplitNote, splitFrontMatter } from "@ground/core/files/note-text";
 
 /**
  * The body of a page for plugins. Lines and marks are read as Ground reads

@@ -103,9 +103,7 @@ export const installedPlugins = async (
 		found.push(await readInstalled(folder, id));
 	}
 	const nameOf = ({ id, pack }: Installed) => pack?.manifest.name ?? id;
-	return found.sort((left, right) =>
-		nameOf(left).localeCompare(nameOf(right))
-	);
+	return found.sort((left, right) => nameOf(left).localeCompare(nameOf(right)));
 };
 
 export const removeInstalled = async (

@@ -99,10 +99,8 @@ function NumberField({
 	setting: Extract<Setting, { type: "number" }>;
 	start: number;
 }) {
-	const {
-		max = Number.POSITIVE_INFINITY,
-		min = Number.NEGATIVE_INFINITY,
-	} = setting;
+	const { max = Number.POSITIVE_INFINITY, min = Number.NEGATIVE_INFINITY } =
+		setting;
 	const errorId = useId();
 	const [typed, setTyped] = useState(String(start));
 	const fits = (text: string): boolean => {

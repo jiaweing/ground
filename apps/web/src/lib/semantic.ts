@@ -7,8 +7,15 @@ import {
 	textHash,
 	unit,
 } from "@ground/core/text/chunks";
+import {
+	knownVectors,
+	lengthBatches,
+	pauseLeft,
+	usedFirst,
+} from "@ground/core/text/index-plan";
 import { useSyncExternalStore } from "react";
 import type { WorkerReply, WorkerRequest } from "@/lib/embed-worker";
+import { readRecent } from "@/lib/recent";
 import { scanNotes } from "@/lib/scan";
 import {
 	fileUrl,
@@ -25,10 +32,11 @@ import { readText, type Workspace } from "@/lib/workspace";
  * model from search-models.ts runs in a worker, page passages become vectors
  * kept in IndexedDB, and a query ranks pages by their closest passage.
  * A new model fills its own index while search keeps using the old one.
+ * The model is in memory only while it reads or answers.
  */
 
 export interface SearchModelState {
-	/** The model search uses, once its index is built. */
+	/** The model search uses: with its index built, or the first one while it is. */
 	active: PresetId | null;
 	downloaded: ReadonlySet<PresetId>;
 	downloading: { id: PresetId; loaded: number; total: number } | null;
@@ -43,15 +51,19 @@ const AUTO_KEY = "ground:search-model-auto";
 const FIRST_MODEL: PresetId = "default";
 const DB_NAME = "ground-search";
 const STORE = "pages";
+/** An unused model is let go after this long: in memory it is hundreds of MB. */
+const IDLE_UNLOAD = 30_000;
+/** Pages are read in rounds of about this many passages, each round saved. */
+const ROUND = 16;
 /**
- * Passages sent to the model at once. Eight together are 20 % faster, but the
- * runtime then grows to 2.9 GB instead of 1.7 GB, and never gives it back.
+ * New and changed pages are read after a pause this long, so the model does
+ * not stay in memory while somebody writes. A search does not wait for it.
  */
-const BATCH = 1;
-/** An unused model is let go after this long: in memory it is over 1 GB. */
-const IDLE_UNLOAD = 60_000;
+const PAUSE = { longest: 600_000, quiet: 60_000 };
 
 interface StoredPage {
+	/** The model's build that made the vectors (SearchPreset.build). */
+	build?: string;
 	chunks: { text: string; vector: Float32Array }[];
 	hash: string;
 	/** The file's stamp when it was read: while it is the same, the page is not read again. */
@@ -103,6 +115,7 @@ class EmbedWorker {
 		}
 	>();
 	readonly preset: SearchPreset;
+	private stopped = false;
 	private worker: Worker | null = null;
 
 	constructor(preset: SearchPreset, onFail?: (error: unknown) => void) {
@@ -137,6 +150,8 @@ class EmbedWorker {
 				waiting.reject(new Error(event.message || "The search model stopped"));
 			}
 			this.pending.clear();
+			// The next use starts a new one.
+			this.end();
 		};
 		return worker;
 	}
@@ -147,6 +162,9 @@ class EmbedWorker {
 			| Omit<Extract<WorkerRequest, { type: "load" }>, "id">,
 		progress?: (loaded: number, total: number) => void
 	): Promise<Float32Array[]> {
+		if (this.stopped) {
+			return Promise.reject(new Error("Stopped"));
+		}
 		clearTimeout(this.idle);
 		this.next += 1;
 		const id = this.next;
@@ -157,17 +175,21 @@ class EmbedWorker {
 		});
 	}
 
-	/** Ends the worker, and the memory it holds, once nothing has asked for a while. */
+	/** Ends the worker, and the memory it holds. */
+	private end() {
+		clearTimeout(this.idle);
+		this.worker?.terminate();
+		this.worker = null;
+		this.loading = null;
+	}
+
+	/** Ends the worker once nothing has asked for a while. */
 	private restSoon() {
 		clearTimeout(this.idle);
 		if (this.pending.size > 0) {
 			return;
 		}
-		this.idle = setTimeout(() => {
-			this.worker?.terminate();
-			this.worker = null;
-			this.loading = null;
-		}, IDLE_UNLOAD);
+		this.idle = setTimeout(() => this.end(), IDLE_UNLOAD);
 	}
 
 	load(progress?: (loaded: number, total: number) => void): Promise<unknown> {
@@ -189,8 +211,8 @@ class EmbedWorker {
 	}
 
 	stop() {
-		clearTimeout(this.idle);
-		this.worker?.terminate();
+		this.stopped = true;
+		this.end();
 		for (const waiting of this.pending.values()) {
 			waiting.reject(new Error("Stopped"));
 		}
@@ -296,21 +318,41 @@ const spaceOf = (workspace: Workspace): string =>
 // The model search uses, its loaded index, and the jobs that keep it fresh.
 
 let searcher: EmbedWorker | null = null;
-let loadedIndex: { key: string; pages: Map<string, StoredPage> } | null = null;
+let loadedIndex: {
+	key: string;
+	pages: Promise<Map<string, StoredPage>>;
+} | null = null;
 let job: EmbedWorker | null = null;
 let syncing: Promise<void> = Promise.resolve();
 let started: Promise<void> | null = null;
 let autoTried = false;
 /** The workspace open now. */
 let latest: Workspace | null = null;
-/** Whether an update of the index waits for its turn. */
-let queued = false;
+/** Whether the open workspace has to be compared with its index. */
+let behind = false;
+/** Pages saved since the index was last brought up to date. */
+const saved = new Map<string, { path: string; workspace: Workspace }>();
+/** Brings the index up to date after a pause; `since` is the first change it waits with. */
+let pause: { since: number; timer: ReturnType<typeof setTimeout> } | null =
+	null;
 /** Ends the update that runs, when it is for another workspace. */
 let pass: { id: string; stop: AbortController } | null = null;
+
+/** The model search used last time, with a finished index. */
+const savedModel = (): PresetId | null =>
+	presetById(localStorage.getItem(ACTIVE_KEY))?.id ?? null;
 
 const activeSearcher = (): EmbedWorker | null => {
 	const preset = presetById(state.active);
 	if (!preset) {
+		return null;
+	}
+	// While its index is built, the same model answers from what is done.
+	if (job?.preset.id === preset.id) {
+		return job;
+	}
+	// A new build, or a model the browser threw away, waits for Wi-Fi.
+	if (!state.downloaded.has(preset.id) && savesData()) {
 		return null;
 	}
 	if (searcher?.preset.id !== preset.id) {
@@ -327,68 +369,132 @@ const activeSearcher = (): EmbedWorker | null => {
 	return searcher;
 };
 
-const indexFor = async (
+const indexKey = (space: string, model: PresetId): string =>
+	`${space}\u0000${model}`;
+
+const indexFor = (
 	space: string,
 	model: PresetId
 ): Promise<Map<string, StoredPage>> => {
-	const key = `${space}\u0000${model}`;
-	if (loadedIndex?.key !== key) {
-		loadedIndex = { key, pages: await readAll(space, model) };
+	const key = indexKey(space, model);
+	if (loadedIndex?.key === key) {
+		return loadedIndex.pages;
 	}
-	return loadedIndex.pages;
+	const pages = readAll(space, model);
+	loadedIndex = { key, pages };
+	pages.catch(() => {
+		if (loadedIndex?.pages === pages) {
+			loadedIndex = null;
+		}
+	});
+	return pages;
 };
 
-/** Passages of a page as vectors, ready to store. */
-const embedPage = async (
-	worker: EmbedWorker,
-	path: string,
-	text: string
-): Promise<StoredPage> => {
-	const title = stemOf(path);
-	const passages = pageChunks(text);
-	const inputs = passages.length > 0 ? passages : [""];
-	const chunks: StoredPage["chunks"] = [];
-	for (let start = 0; start < inputs.length; start += BATCH) {
-		const batch = inputs.slice(start, start + BATCH);
-		// biome-ignore lint/performance/noAwaitInLoops: batches run one after another to bound memory
-		const vectors = await worker.embed(
-			batch.map((passage) => worker.preset.doc(title, passage))
-		);
-		batch.forEach((passage, index) => {
-			const vector = vectors[index];
-			if (vector) {
-				chunks.push({ text: passage || title, vector });
-			}
-		});
-	}
-	return { chunks, hash: textHash(text) };
-};
+/** A page on its way into the index. */
+interface PageWork {
+	hash: string;
+	path: string;
+	stamp: string;
+	texts: string[];
+	title: string;
+	/** One per text; the missing ones are for the model. */
+	vectors: (Float32Array | undefined)[];
+}
 
-/** A page's record for its file as it is now, or null when the one stored is up to date. */
-const refreshPage = async (
+/** Finds a page again after it moved: its title and its text. */
+const movedKey = (title: string, hash: string): string =>
+	`${title}\u0000${hash}`;
+
+/**
+ * What the index needs for a page's file as it is now, or null when the record
+ * stored is up to date. Passages that did not change keep their vectors, and so
+ * does a page that only `moved`.
+ */
+const readPage = async (
 	workspace: Workspace,
-	worker: EmbedWorker,
+	{ build }: SearchPreset,
 	{ path, stamp }: { path: string; stamp: string },
-	stored: StoredPage | undefined
-): Promise<StoredPage | null> => {
-	if (stored && stamp !== "" && stored.stamp === stamp) {
+	stored: StoredPage | undefined,
+	moved?: ReadonlyMap<string, StoredPage>
+): Promise<PageWork | null> => {
+	const current = stored?.build === build ? stored : undefined;
+	if (current && stamp !== "" && current.stamp === stamp) {
 		return null;
 	}
 	const text = await readText(workspace.root, path).catch(() => null);
 	if (text === null) {
 		return null;
 	}
-	const page =
-		stored?.hash === textHash(text)
-			? stored
-			: await embedPage(worker, path, text);
-	return { ...page, stamp };
+	const hash = textHash(text);
+	if (stamp === "" && current?.hash === hash) {
+		return null;
+	}
+	const title = stemOf(path);
+	const passages = pageChunks(text);
+	const texts = passages.length > 0 ? passages : [""];
+	const before = current ?? moved?.get(movedKey(title, hash));
+	return {
+		hash,
+		path,
+		stamp,
+		texts,
+		title,
+		vectors: knownVectors(
+			texts.map((passage) => passage || title),
+			before?.chunks
+		),
+	};
 };
+
+/** Fills in the missing vectors of `work`. A `signal` ends it early. */
+const embedMissing = async (
+	worker: EmbedWorker,
+	work: readonly PageWork[],
+	signal?: AbortSignal
+): Promise<void> => {
+	const { batch: most = 1, doc } = worker.preset;
+	const missing = work.flatMap((page) =>
+		page.texts
+			.map((text, place) => ({ input: doc(page.title, text), page, place }))
+			.filter(({ place }) => !page.vectors[place])
+	);
+	const inputs = missing.map(({ input }) => input);
+	for (const places of lengthBatches(inputs, most)) {
+		signal?.throwIfAborted();
+		const batch = places.map((place) => missing[place]);
+		// biome-ignore lint/performance/noAwaitInLoops: batches run one after another to bound memory
+		const vectors = await worker.embed(batch.map(({ input }) => input));
+		batch.forEach(({ page, place }, index) => {
+			page.vectors[place] = vectors[index];
+		});
+	}
+};
+
+/** The records of pages whose vectors are all there. */
+const recordsOf = (
+	work: readonly PageWork[],
+	build: string | undefined
+): Map<string, StoredPage> =>
+	new Map(
+		work.map(({ hash, path, stamp, texts, title, vectors }) => [
+			path,
+			{
+				build,
+				chunks: texts.flatMap((text, place) => {
+					const vector = vectors[place];
+					return vector ? [{ text: text || title, vector }] : [];
+				}),
+				hash,
+				stamp,
+			},
+		])
+	);
 
 /**
  * Brings `model`'s index of the workspace up to date: new and changed pages
- * are embedded, removed pages dropped. Reports each page done. A `signal` ends
- * it early, with what was done so far kept.
+ * are embedded, removed pages dropped, the pages used last first. Reports the
+ * pages done. A `signal` ends it early, with what was done so far kept. The
+ * model in use finds each page as soon as it is done.
  */
 const indexWorkspace = async (
 	workspace: Workspace,
@@ -402,36 +508,66 @@ const indexWorkspace = async (
 	}
 ): Promise<Map<string, StoredPage>> => {
 	const space = spaceOf(workspace);
-	const model = worker.preset.id;
-	const stored = await readAll(space, model);
-	const notes = await scanNotes(workspace.root, { signal });
+	const { preset } = worker;
+	const stored = await (state.active === preset.id
+		? indexFor(space, preset.id)
+		: readAll(space, preset.id));
+	const notes = usedFirst(
+		await scanNotes(workspace.root, { signal }),
+		readRecent(workspace)
+	);
 	const live = new Set(notes.map(({ path }) => path));
 	const removed = [...stored.keys()].filter((path) => !live.has(path));
+	const moved = new Map<string, StoredPage>();
+	for (const path of removed) {
+		const page = stored.get(path);
+		if (page && page.build === preset.build) {
+			moved.set(movedKey(stemOf(path), page.hash), page);
+		}
+		stored.delete(path);
+	}
+	if (removed.length > 0) {
+		await writePages(space, preset.id, new Map(), removed);
+	}
 	let count = 0;
-	onProgress?.(count, notes.length);
-	let changed = new Map<string, StoredPage>();
-	for (const note of notes) {
-		if (signal?.aborted) {
-			break;
-		}
-		const { path } = note;
-		// biome-ignore lint/performance/noAwaitInLoops: one page at a time so progress counts up and memory stays flat
-		const page = await refreshPage(workspace, worker, note, stored.get(path));
-		if (page) {
+	let passages = 0;
+	let work: PageWork[] = [];
+	const finishRound = async () => {
+		await embedMissing(worker, work, signal);
+		const records = recordsOf(work, preset.build);
+		await writePages(space, preset.id, records, []);
+		for (const [path, page] of records) {
 			stored.set(path, page);
-			changed.set(path, page);
 		}
-		count += 1;
+		count += work.length;
 		onProgress?.(count, notes.length);
-		if (changed.size >= 50) {
-			await writePages(space, model, changed, []);
-			changed = new Map();
+		passages = 0;
+		work = [];
+	};
+	onProgress?.(count, notes.length);
+	for (const note of notes) {
+		signal?.throwIfAborted();
+		// biome-ignore lint/performance/noAwaitInLoops: one page at a time so progress counts up and memory stays flat
+		const page = await readPage(
+			workspace,
+			preset,
+			note,
+			stored.get(note.path),
+			moved
+		);
+		if (page) {
+			work.push(page);
+			passages += page.vectors.filter((vector) => !vector).length;
+		} else {
+			count += 1;
+			onProgress?.(count, notes.length);
+		}
+		if (passages >= ROUND || work.length >= 50) {
+			await finishRound();
 		}
 	}
-	await writePages(space, model, changed, removed);
-	signal?.throwIfAborted();
-	for (const path of removed) {
-		stored.delete(path);
+	if (work.length > 0) {
+		await finishRound();
 	}
 	return stored;
 };
@@ -450,6 +586,11 @@ export const refreshDownloaded = async (): Promise<void> => {
 			);
 			if (hits.every(Boolean)) {
 				found.add(preset.id);
+				await Promise.all(
+					(preset.replaced ?? []).map((file) =>
+						cache.delete(fileUrl(preset, file))
+					)
+				);
 			}
 		})
 	);
@@ -458,8 +599,7 @@ export const refreshDownloaded = async (): Promise<void> => {
 
 /** Starts search with the model from last time, if there was one. */
 export const startSearchModel = (): Promise<void> => {
-	const saved = presetById(localStorage.getItem(ACTIVE_KEY));
-	setState({ active: saved?.id ?? null });
+	setState({ active: savedModel() });
 	started = refreshDownloaded().catch(() => undefined);
 	return started;
 };
@@ -479,7 +619,7 @@ const savesData = (): boolean => {
 /**
  * Downloads the Default model and indexes the workspace with it, so search by
  * meaning works without a trip to Settings. Called once there is a page of the
- * user's own: a first look at Ground should not cost 217 MB. Runs once per
+ * user's own: a first look at Ground should not cost 219 MB. Runs once per
  * visit, only while no model is in use, and not after the user cancelled a
  * download.
  */
@@ -545,10 +685,13 @@ export const cancelJob = (): void => {
 	job = null;
 	running?.stop();
 	localStorage.setItem(AUTO_KEY, "off");
-	setState({ downloading: null, indexing: null });
+	setState({ active: savedModel(), downloading: null, indexing: null });
 };
 
-/** Indexes the workspace with a model, then makes it the one search uses. */
+/**
+ * Indexes the workspace with a model, then makes it the one search uses. The
+ * first model is in use at once: search finds the pages it has read so far.
+ */
 export const switchModel = async (
 	id: PresetId,
 	workspace: Workspace
@@ -559,9 +702,15 @@ export const switchModel = async (
 	}
 	const worker = new EmbedWorker(preset);
 	job = worker;
-	setState({ error: null, indexing: { done: 0, id, total: 0 } });
+	// Two models at once would take twice the memory.
+	pass?.stop.abort();
+	setState({
+		active: state.active ?? id,
+		error: null,
+		indexing: { done: 0, id, total: 0 },
+	});
 	try {
-		await worker.load();
+		// The model itself loads with the first page to read.
 		const pages = await indexWorkspace(workspace, worker, {
 			onProgress: (count, total) => {
 				if (job === worker) {
@@ -572,17 +721,16 @@ export const switchModel = async (
 		if (job !== worker) {
 			return;
 		}
-		const previous = state.active;
+		const previous = savedModel();
 		searcher?.stop();
 		searcher = worker;
 		job = null;
-		loadedIndex = { key: `${spaceOf(workspace)}\u0000${id}`, pages };
+		loadedIndex = {
+			key: indexKey(spaceOf(workspace), id),
+			pages: Promise.resolve(pages),
+		};
 		localStorage.setItem(ACTIVE_KEY, id);
 		setState({ active: id, indexing: null });
-		// Another workspace was opened while this one was indexed.
-		if (latest && latest.id !== workspace.id) {
-			syncIndex(latest);
-		}
 		if (previous && previous !== id) {
 			await dropModel(previous);
 		}
@@ -591,12 +739,18 @@ export const switchModel = async (
 			worker.stop();
 			job = null;
 			setState({
+				active: savedModel(),
 				error: {
 					id,
 					message: error instanceof Error ? error.message : String(error),
 				},
 				indexing: null,
 			});
+		}
+	} finally {
+		// Pages saved and workspaces opened meanwhile.
+		if (latest) {
+			syncIndex(latest);
 		}
 	}
 };
@@ -654,80 +808,127 @@ export const rebuildIndex = async (workspace: Workspace): Promise<void> => {
 };
 
 const syncLatest = async (): Promise<void> => {
-	queued = false;
 	const workspace = latest;
+	if (job) {
+		// The download or index that runs goes first.
+		behind = true;
+		return;
+	}
 	const search = activeSearcher();
-	if (!(workspace && search) || job) {
+	if (!(workspace && search)) {
 		return;
 	}
 	const stop = new AbortController();
 	pass = { id: workspace.id, stop };
 	try {
 		// The model itself loads only when a page is new or changed.
-		const pages = await indexWorkspace(workspace, search, {
-			signal: stop.signal,
-		});
-		loadedIndex = {
-			key: `${spaceOf(workspace)}\u0000${search.preset.id}`,
-			pages,
-		};
+		await indexWorkspace(workspace, search, { signal: stop.signal });
+		if (!state.downloaded.has(search.preset.id)) {
+			// A new build came down with the first page: the old one can go.
+			await refreshDownloaded();
+		}
 	} catch {
-		// The next save or focus tries again.
+		// The next change to the folder tries again.
 	} finally {
 		pass = null;
 	}
 };
 
+/** Reads the pages that were saved, as they are on the disk now. */
+const syncSaved = async (): Promise<void> => {
+	const pages = [...saved.values()];
+	saved.clear();
+	for (const { path, workspace } of pages) {
+		if (job) {
+			behind = true;
+			return;
+		}
+		const search = activeSearcher();
+		if (!search) {
+			return;
+		}
+		const { preset } = search;
+		const space = spaceOf(workspace);
+		try {
+			// biome-ignore lint/performance/noAwaitInLoops: one page at a time to bound memory
+			const index = await indexFor(space, preset.id);
+			const page = await readPage(
+				workspace,
+				preset,
+				{ path, stamp: "" },
+				index.get(path)
+			);
+			if (page) {
+				await embedMissing(search, [page]);
+				const records = recordsOf([page], preset.build);
+				await writePages(space, preset.id, records, []);
+				for (const [name, record] of records) {
+					index.set(name, record);
+				}
+			}
+		} catch {
+			// The next full update picks it up.
+		}
+	}
+};
+
+/** Starts what waits for a pause now. */
+const catchUp = (): void => {
+	clearTimeout(pause?.timer);
+	pause = null;
+	if (behind) {
+		behind = false;
+		// The full update sees the saved pages as well.
+		saved.clear();
+		syncing = syncing.then(syncLatest);
+	} else if (saved.size > 0) {
+		syncing = syncing.then(syncSaved);
+	}
+};
+
+const catchUpSoon = (): void => {
+	const now = Date.now();
+	const since = pause?.since ?? now;
+	clearTimeout(pause?.timer);
+	pause = { since, timer: setTimeout(catchUp, pauseLeft(since, now, PAUSE)) };
+};
+
 /**
  * Keeps the index of the model in use up to date with the open workspace, in
- * the background. One update runs at a time, and one more waits at most; an
+ * the background, after a pause in the changes. One update runs at a time; an
  * update of a workspace that is no longer open ends.
  */
-export const syncIndex = (workspace: Workspace): Promise<void> => {
+export const syncIndex = (workspace: Workspace): void => {
 	latest = workspace;
 	if (pass && pass.id !== workspace.id) {
 		pass.stop.abort();
 	}
-	if (!queued) {
-		queued = true;
-		syncing = syncing.then(syncLatest);
-	}
-	return syncing;
+	behind = true;
+	catchUpSoon();
 };
 
-/** Re-embeds one page after it was saved. */
+/**
+ * Reads one page again after it was saved, once there is a pause in the
+ * changes. It is read from the disk then, so the saved text is not kept.
+ */
 export const indexPage = (
 	workspace: Workspace,
 	path: string,
-	text: string
-): Promise<void> => {
-	syncing = syncing.then(async () => {
-		const running = activeSearcher();
-		if (!running || job) {
-			return;
-		}
-		try {
-			const space = spaceOf(workspace);
-			const model = running.preset.id;
-			const pages = await indexFor(space, model);
-			if (pages.get(path)?.hash === textHash(text)) {
-				return;
-			}
-			const page = await embedPage(running, path, text);
-			pages.set(path, page);
-			await writePages(space, model, new Map([[path, page]]), []);
-		} catch {
-			// The next full update picks it up.
-		}
-	});
-	return syncing;
+	_text?: string
+): void => {
+	saved.set(`${spaceOf(workspace)}\u0000${path}`, { path, workspace });
+	catchUpSoon();
 };
 
-/** Loads the model in use before the first query, so the first search is quick. */
+/**
+ * Loads the model in use before the first query, so the first search is quick,
+ * and reads the pages that changed.
+ */
 export const warmSearch = (): void => {
 	activeSearcher()
 		?.load()
 		.catch(() => undefined);
+	catchUp();
 };
 
 /** Pages closest in meaning to `query`, best first. Empty when no model is in use. */
@@ -741,6 +942,7 @@ export const searchByMeaning = async (
 		return [];
 	}
 	const { preset } = running;
+	catchUp();
 	const [vectors, pages] = await Promise.all([
 		running.embed([preset.query(query)]),
 		indexFor(spaceOf(workspace), preset.id),

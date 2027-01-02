@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { compareVersions, isPluginId, readManifest } from "../src/manifest";
 
@@ -84,13 +85,14 @@ test("versions in order", () => {
 });
 
 test("the example plugin has a good manifest", async () => {
-	const file = Bun.file(
+	const file = await readFile(
 		join(
 			import.meta.dir,
 			"../../../examples/plugins/page-stats/manifest.json"
-		)
+		),
+		"utf8"
 	);
-	expect(readManifest(await file.text())).toMatchObject({
+	expect(readManifest(file)).toMatchObject({
 		id: "page-stats",
 		permissions: { ai: false, network: [], read: true, write: false },
 	});

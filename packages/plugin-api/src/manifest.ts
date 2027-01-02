@@ -27,9 +27,7 @@ export const line = (longest: number) =>
 		.max(longest, `is longer than ${longest} characters`)
 		.refine((text) => !HIDDEN.test(text), "has hidden characters");
 
-const version = z
-	.string()
-	.regex(VERSION, "is not a version such as 1.2.0");
+const version = z.string().regex(VERSION, "is not a version such as 1.2.0");
 
 const settingBase = { key: z.string().regex(KEY), label: line(60) };
 

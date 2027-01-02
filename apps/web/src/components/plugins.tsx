@@ -20,7 +20,7 @@ import {
 	pageOpened,
 	pagesChanged,
 } from "@/lib/plugins/host";
-import { onPageSaved, type OpenPanel, usePlugins } from "@/lib/plugins/state";
+import { type OpenPanel, onPageSaved, usePlugins } from "@/lib/plugins/state";
 import { askPanelClass } from "@/lib/sidebar-layout";
 import { useSidebarStyle } from "@/lib/sidebar-style";
 import type { TreeNode, Workspace } from "@/lib/workspace";
@@ -75,7 +75,7 @@ export function Plugins({
 				flush: async () => {
 					await flushPage.current?.();
 				},
-				openPage: (path) => latest.current.onOpenPage(path),
+				openPage: (to) => latest.current.onOpenPage(to),
 				tree: () => latest.current.tree,
 				workspace,
 			}),

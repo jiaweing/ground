@@ -26,8 +26,7 @@ const UNSAFE_NAME = /\\|^\/|^[a-z]:|(?:^|\/)\.\.(?:\/|$)/i;
 const SITE = /^(?:https:\/\/)?(?:www\.)?github\.com\//i;
 /** What a link to the releases of a repo has after the repo. */
 const RELEASES = /\/releases(?:\/[\w.+/-]*)?$/i;
-const REPO =
-	/^([a-z\d](?:[a-z\d-]{0,38}))\/([\w.-]{1,100}?)(?:\.git)?\/?$/i;
+const REPO = /^([a-z\d](?:[a-z\d-]{0,38}))\/([\w.-]{1,100}?)(?:\.git)?\/?$/i;
 /** What packing can add to a file that does not get smaller. */
 const ZIP_SLACK = 1024;
 const ONLY_DOTS = /^\.+$/;
