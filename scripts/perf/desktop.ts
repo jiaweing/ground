@@ -159,7 +159,7 @@ const processes = (root: number) => {
 	const all: Process[] = JSON.parse(stdout.toString());
 	const family = new Set([root]);
 	for (let size = 0; size !== family.size; ) {
-		size = family.size;
+		({ size } = family);
 		for (const { id, parent } of all) {
 			if (family.has(parent)) {
 				family.add(id);

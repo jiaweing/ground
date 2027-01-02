@@ -1977,8 +1977,10 @@ const FILE_SCENES: Scene[] = [
 	}),
 	file("file-excel-rows", "Budget.xlsx", async (page) => {
 		await page.getByRole("tab", { name: "Steps" }).click();
+		// On a phone the first sheet is still there while the second one slides in.
 		await page
 			.locator('[data-slot="file-scroll"]')
+			.filter({ has: page.getByRole("table", { name: "Steps" }) })
 			.evaluate((element) => element.scrollTo(0, element.scrollHeight));
 		await page.getByRole("rowheader", { name: "2001" }).waitFor();
 	}),

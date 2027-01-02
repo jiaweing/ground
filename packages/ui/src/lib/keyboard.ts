@@ -35,7 +35,11 @@ export const keepKeyboardAway = (): void => {
 	giveBack?.();
 	if (
 		!(field instanceof HTMLElement) ||
-		keyboardIsUp(window.innerHeight, window.screen.height, window.visualViewport)
+		keyboardIsUp(
+			window.innerHeight,
+			window.screen.height,
+			window.visualViewport
+		)
 	) {
 		return;
 	}

@@ -253,6 +253,7 @@ export async function expectInFile(
 				`${path} does not hold "${text}": ${found?.slice(0, 600)}`
 			);
 		}
+		// biome-ignore lint/performance/noAwaitInLoops: waits until the app has written the file
 		await page.waitForTimeout(200);
 		found = await readFile(page, path);
 	}
@@ -261,6 +262,7 @@ export async function expectInFile(
 /** Fails unless the file leaves its place. */
 export async function expectNoFile(page: Page, path: string): Promise<void> {
 	const until = Date.now() + WRITTEN_MS;
+	// biome-ignore lint/performance/noAwaitInLoops: waits until the app has moved the file
 	while ((await readFile(page, path)) !== null) {
 		if (Date.now() > until) {
 			throw new Error(`${path} is still there`);

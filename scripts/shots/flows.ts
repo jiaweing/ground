@@ -448,8 +448,8 @@ const writingHelp = async (page: Page): Promise<void> => {
 	await openFiles(page);
 	await openPage(page, "Notes.md", "Everybody agreed");
 	const panel = page.getByRole("dialog", { name: "AI writing" });
-	const select = async (text: string) => {
-		await body(page).getByText(text).click({ clickCount: 3 });
+	const select = async (words: string) => {
+		await body(page).getByText(words).click({ clickCount: 3 });
 		await page.locator('[data-slot="ask-ai-selection"]').click();
 	};
 	await select("Everybody agreed.");

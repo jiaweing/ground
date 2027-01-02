@@ -139,9 +139,7 @@ function heavyText(max: number): string[] {
 
 /** How far each open phone drawer could be pushed sideways, in px. */
 const sidewaysRoom = (): number[] =>
-	[
-		...document.querySelectorAll<HTMLElement>('[data-phone-drawer~="panel"]'),
-	]
+	[...document.querySelectorAll<HTMLElement>('[data-phone-drawer~="panel"]')]
 		.filter((panel) => panel.getClientRects().length > 0)
 		.map((panel) => panel.scrollWidth - panel.clientWidth)
 		.filter((room) => room > 0);
