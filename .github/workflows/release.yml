@@ -75,8 +75,10 @@ jobs:
       - name: Lint
         run: bun run check
       - name: Type check
+        if: ${{ !cancelled() }}
         run: bun run check-types
       - name: Test
+        if: ${{ !cancelled() }}
         run: bun run test
 
   build:

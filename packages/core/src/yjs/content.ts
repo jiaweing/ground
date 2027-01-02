@@ -66,8 +66,7 @@ const withoutPadding = (node: ContentNode): ContentNode =>
  * Identity of a block for diffing. Key order is ignored: blocks read back
  * from Yjs list their keys in a different order than the editor writes them.
  */
-const blockKey = (block: Block): string =>
-	stableJson(withoutPadding(block));
+const blockKey = (block: Block): string => stableJson(withoutPadding(block));
 
 /** Whether two page bodies hold the same blocks, whatever the order of their keys. */
 export const sameValue = (left: PageValue, right: PageValue): boolean =>
@@ -147,7 +146,7 @@ const middleRuns = (had: Piece[], wanted: Piece[]): Run[] => {
 		return [{ added: wanted, removed: had }];
 	}
 	const table = commonTable(had, wanted);
-	const at = (i: number, j: number) => table[i]?.[j] ?? 0;
+	const at = (row: number, cell: number) => table[row]?.[cell] ?? 0;
 	const runs: Run[] = [];
 	let change: { added: Piece[]; removed: Piece[] } | null = null;
 	let i = 0;
