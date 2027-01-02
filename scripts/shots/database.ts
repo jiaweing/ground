@@ -42,7 +42,7 @@ export async function writeFiles(
 }
 
 /** The text of a file of the workspace, or null when there is none. */
-const readFile = (page: Page, path: string): Promise<string | null> =>
+export const readFile = (page: Page, path: string): Promise<string | null> =>
 	page.evaluate(async (file) => {
 		try {
 			const parts = file.split("/");
@@ -255,5 +255,16 @@ export async function expectInFile(
 		}
 		await page.waitForTimeout(200);
 		found = await readFile(page, path);
+	}
+}
+
+/** Fails unless the file leaves its place. */
+export async function expectNoFile(page: Page, path: string): Promise<void> {
+	const until = Date.now() + WRITTEN_MS;
+	while ((await readFile(page, path)) !== null) {
+		if (Date.now() > until) {
+			throw new Error(`${path} is still there`);
+		}
+		await page.waitForTimeout(200);
 	}
 }

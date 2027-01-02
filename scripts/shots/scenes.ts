@@ -14,6 +14,7 @@ import {
 } from "./database";
 import { DATABASE_VIEW_SCENES } from "./database-views";
 import { DRAWER_SCENES } from "./drawers";
+import { FLOW_SCENES } from "./flows";
 import { sampleFiles, zip } from "./samples";
 import { SLIDE_SCENES } from "./tab-slide";
 
@@ -162,7 +163,7 @@ async function writePages(page: Page, variant: Variant): Promise<void> {
 const sidebar = (page: Page, variant: Variant) =>
 	variant.mobile ? page.getByRole("dialog") : page.locator("aside");
 
-async function openWorkspaceMenu(
+export async function openWorkspaceMenu(
 	page: Page,
 	variant: Variant,
 	workspace = "Ground"
@@ -2255,6 +2256,7 @@ export const SCENES: Scene[] = [
 	...DATABASE_SCENES,
 	...DATABASE_VIEW_SCENES,
 	...DRAWER_SCENES,
+	...FLOW_SCENES,
 	...SLIDE_SCENES,
 	{
 		act: (page) => guideOpen(page),
