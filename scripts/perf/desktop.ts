@@ -150,6 +150,8 @@ const stop = async ({ app, page }: Awaited<ReturnType<typeof start>>) => {
 
 interface Process {
 	id: number;
+	/** What the WebView uses it for: `renderer` is the page itself. */
+	job: string;
 	name: string;
 	parent: number;
 	/** Its own memory, as Task Manager shows it, in bytes. */
@@ -167,7 +169,8 @@ const processes = (root: number) => {
 		`$own = @{}
 		Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $own[[int]$_.IDProcess] = [long]$_.WorkingSetPrivate }
 		ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | ForEach-Object {
-			@{ id = [int]$_.ProcessId; name = $_.Name; parent = [int]$_.ParentProcessId; private = $own[[int]$_.ProcessId] ?? 0; resident = [long]$_.WorkingSetSize }
+			$job = $_.CommandLine -match '--type=([\\w-]+)' ? $Matches[1] : ''
+			@{ id = [int]$_.ProcessId; job = $job; name = $_.Name; parent = [int]$_.ParentProcessId; private = $own[[int]$_.ProcessId] ?? 0; resident = [long]$_.WorkingSetSize }
 		})`,
 	]);
 	const all: Process[] = JSON.parse(stdout.toString());
@@ -222,7 +225,18 @@ const middle = Object.fromEntries(
 row("**Median, without the first**", middle);
 
 const idle = await start();
-await sleep(IDLE_MS);
+const grows: string[] = [];
+for (let part = 1; part <= 3; part += 1) {
+	await sleep(IDLE_MS / 3);
+	const sizes = processes(idle.app.pid)
+		.filter(({ private: own }) => own > 50 * 1024 * 1024)
+		.map(({ job, private: own }) => `${job || "app"} ${mb(own)} MB`);
+	grows.push(`${(part * IDLE_MS) / 3000} s: ${sizes.join(", ")}`);
+}
+const heap = (await idle.page.send("Runtime.getHeapUsage")) as {
+	totalSize: number;
+	usedSize: number;
+};
 const title = await idle.page.evaluate<number>(
 	"(document.querySelector('[aria-label=\"Page content\"]')?.textContent ?? '').length"
 );
@@ -235,12 +249,16 @@ say(
 say("");
 say("| Process | Own memory | With shared parts |");
 say("|---|---|---|");
-for (const { name, private: own, resident } of family) {
-	say(`| ${name} | ${mb(own)} MB | ${mb(resident)} MB |`);
+for (const { job, name, private: own, resident } of family) {
+	say(`| ${name} ${job} | ${mb(own)} MB | ${mb(resident)} MB |`);
 }
 const memory = mb(family.reduce((sum, one) => sum + one.private, 0));
 say(
 	`| **Together** | ${memory} MB | ${mb(family.reduce((sum, one) => sum + one.resident, 0))} MB |`
+);
+say("");
+say(
+	`The page's scripts hold ${mb(heap.usedSize)} MB of ${mb(heap.totalSize)} MB. Over 50 MB after ${grows.join("; ")}.`
 );
 say("");
 say(
