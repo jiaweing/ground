@@ -116,6 +116,18 @@ for (const [name, run] of Object.entries(tries)) {
 }
 `;
 
+/** What a panel could load with, had its list of tags let it through. */
+const PAST_THE_LIST = [
+	"beacon",
+	"fetch",
+	"iframe",
+	"img",
+	"object",
+	"script",
+	"style",
+	"video",
+] as const;
+
 /** Runs a worker's code the way run.ts does, and gives the first thing it says. */
 const runIn = (
 	page: Page,
@@ -318,17 +330,38 @@ const checkView = async (page: Page): Promise<void> => {
 	});
 	assert.equal(focused, "probe-field", "a panel took the focus");
 
-	// Past the list of tags the policy still holds.
-	await frame.evaluate((server) => {
-		document.body.innerHTML = `<img src="${server}/raw-img"><iframe src="${server}/raw-iframe"></iframe><link rel="stylesheet" href="${server}/raw-style"><video src="${server}/raw-video"></video><object data="${server}/raw-object"></object>`;
-		const script = document.createElement("script");
-		script.src = `${server}/raw-script`;
-		document.body.append(script);
-		fetch(`${server}/raw-fetch`).catch(() => undefined);
-		navigator.sendBeacon(`${server}/raw-beacon`, "x");
-	}, TRAP);
-	await page.waitForTimeout(1500);
-	assert.deepEqual(visited(), [], "the panel's policy let something out");
+	// Past the list of tags the policy still holds. One at a time, so a failure
+	// names what got out.
+	const out: string[] = [];
+	for (const way of PAST_THE_LIST) {
+		await frame.evaluate(
+			({ server, way }) => {
+				const put = (html: string) => {
+					document.body.innerHTML = html;
+				};
+				const ways: Record<string, () => unknown> = {
+					beacon: () => navigator.sendBeacon(`${server}/raw-beacon`, "x"),
+					fetch: () => fetch(`${server}/raw-fetch`).catch(() => undefined),
+					iframe: () => put(`<iframe src="${server}/raw-iframe"></iframe>`),
+					img: () => put(`<img src="${server}/raw-img">`),
+					object: () => put(`<object data="${server}/raw-object"></object>`),
+					script: () => {
+						const script = document.createElement("script");
+						script.src = `${server}/raw-script`;
+						document.body.append(script);
+					},
+					style: () =>
+						put(`<link rel="stylesheet" href="${server}/raw-style">`),
+					video: () => put(`<video src="${server}/raw-video"></video>`),
+				};
+				ways[way]?.();
+			},
+			{ server: TRAP, way }
+		);
+		await page.waitForTimeout(600);
+		out.push(...visited().map((visit) => `${way}: ${visit}`));
+	}
+	assert.deepEqual(out, [], "the panel's policy let something out");
 	await page.evaluate(() =>
 		document.querySelector('iframe[name="probe-view"]')?.remove()
 	);
