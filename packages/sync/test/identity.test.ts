@@ -7,6 +7,8 @@ import { inspect as bunInspect } from "bun";
 import { defaultKeyDir, userDataDir } from "../src/app-dir";
 import {
 	DeviceKey,
+	forgetIdentity,
+	KeyMissingError,
 	type KeyVault,
 	keyFilePath,
 	loadIdentity,
@@ -122,6 +124,19 @@ describe("device identity", () => {
 		);
 		expect(await readFile(join(dir, "state.json"), "utf8")).toBe(state);
 		expect(await exists(join(dir, "identity.key"))).toBe(false);
+	});
+
+	test("a copy of the folder can start over as a new device", async () => {
+		const dir = await tempDir();
+		const first = await loadIdentity(dir, memoryVault());
+		const vault = memoryVault();
+		await expect(loadIdentity(dir, vault)).rejects.toBeInstanceOf(
+			KeyMissingError
+		);
+		await forgetIdentity(dir);
+		const second = await loadIdentity(dir, vault);
+		expect(second.state.workspaceSyncId).not.toBe(first.state.workspaceSyncId);
+		expect(second.key.bytes()).not.toEqual(first.key.bytes());
 	});
 
 	test("printing a key or an identity never shows the key", async () => {

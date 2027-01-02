@@ -4,6 +4,8 @@ mod help;
 mod llm;
 mod problem;
 #[cfg(desktop)]
+mod sync;
+#[cfg(desktop)]
 mod update;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -25,6 +27,7 @@ pub fn run() {
   #[cfg(desktop)]
   let builder = builder
     .plugin(tauri_plugin_updater::Builder::new().build())
+    .manage(sync::FolderSync::default())
     .manage(update::Updates::default());
   builder
     .manage(folder::Folders::default())
@@ -62,6 +65,12 @@ pub fn run() {
       problem::problem_log,
       problem::problem_note,
       #[cfg(desktop)]
+      sync::sync_send,
+      #[cfg(desktop)]
+      sync::sync_start,
+      #[cfg(desktop)]
+      sync::sync_stop,
+      #[cfg(desktop)]
       update::update_status,
       #[cfg(desktop)]
       update::update_fetch,
@@ -89,6 +98,8 @@ pub fn run() {
     .run(|app, event| {
       if let tauri::RunEvent::Exit = event {
         llm::shutdown(app);
+        #[cfg(desktop)]
+        sync::shutdown(app);
       }
     });
 }

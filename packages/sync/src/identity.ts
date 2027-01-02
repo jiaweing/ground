@@ -65,6 +65,9 @@ export class DeviceKey {
 	}
 }
 
+/** The workspace folder is not where its key is, as after copying it to another computer. */
+export class KeyMissingError extends Error {}
+
 export interface Identity {
 	key: DeviceKey;
 	state: SyncState;
@@ -157,7 +160,7 @@ export async function loadIdentity(
 				? await vault.get(keyName(existing))
 				: await readStoredKeyFile(syncDir, keyDir, existing);
 		if (!encoded) {
-			throw new Error(
+			throw new KeyMissingError(
 				`The sync key is missing from the ${existing.keyStore === "keychain" ? "OS keychain" : "app data folder"}. Remove this device on the other one and pair again.`
 			);
 		}
@@ -187,6 +190,15 @@ export async function loadIdentity(
 	bytes.fill(0);
 	return { key, state };
 }
+
+/**
+ * Lets the workspace start as a new device, with no device paired. The old key stays where it is:
+ * the folder that this one was copied from may still use it.
+ */
+export const forgetIdentity = async (syncDir: string): Promise<void> => {
+	await rm(join(syncDir, "peers.json"), { force: true });
+	await rm(join(syncDir, "state.json"), { force: true });
+};
 
 export const saveState = (syncDir: string, state: SyncState): Promise<void> =>
 	writeJson(join(syncDir, "state.json"), state);

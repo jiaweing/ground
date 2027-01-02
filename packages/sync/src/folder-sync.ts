@@ -2,13 +2,15 @@ import { join } from "node:path";
 import { CACHE_DIR } from "@ground/core/files/paths";
 import { SyncEngine, type SyncStatus } from "./engine";
 import { type FolderStatus, FolderWorkspace } from "./folder-workspace";
-import type { KeyVault } from "./identity";
+import { forgetIdentity, type KeyVault } from "./identity";
 import type { SyncTransport } from "./transport";
 
 /** How often the files are asked for news; the engine tells of its own. */
-const LOOK_MS = 1000;
+const LOOK_MS = 500;
 
 export interface FolderSyncOptions {
+	/** Start as a new device that is paired with none, as for a copy of a folder that syncs. */
+	asNew?: boolean;
 	keyDir?: string;
 	/** The workspace folder. */
 	root: string;
@@ -39,6 +41,7 @@ export class FolderSync {
 
 	/** Throws `FolderBusyError` when another program syncs the folder already. */
 	static async start({
+		asNew = false,
 		keyDir,
 		root,
 		transport,
@@ -47,6 +50,9 @@ export class FolderSync {
 		const syncDir = join(root, CACHE_DIR, "sync");
 		const workspace = await FolderWorkspace.open({ root, syncDir });
 		try {
+			if (asNew) {
+				await forgetIdentity(syncDir);
+			}
 			const engine = await SyncEngine.start({
 				keyDir,
 				syncDir,

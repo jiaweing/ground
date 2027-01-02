@@ -23,6 +23,8 @@ Commands
   sync [--json]             Sync with the paired devices until stopped; --json is for programs
   unpair <device>           Stop syncing with a device
 
+pair and sync take --new for a copy of a folder that syncs: it starts as a new device.
+
 <page> is a path such as "Projects/Launch plan.md", or a title when only one page has it.
 The workspace is --dir, else $GROUND_WORKSPACE, else the current folder.`;
 
@@ -46,6 +48,7 @@ const main = async (): Promise<void> => {
 			dir: { short: "d", type: "string" },
 			help: { short: "h", type: "boolean" },
 			json: { type: "boolean" },
+			new: { type: "boolean" },
 			parent: { short: "p", type: "string" },
 			version: { short: "v", type: "boolean" },
 		},
@@ -120,6 +123,7 @@ const main = async (): Promise<void> => {
 		case "sync":
 		case "unpair":
 			await runSync({
+				asNew: values.new ?? false,
 				command,
 				json: values.json ?? false,
 				root,

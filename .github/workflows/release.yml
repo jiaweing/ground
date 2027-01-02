@@ -299,6 +299,13 @@ jobs:
       # Sync has a native part per processor, and this machine builds for more than its own.
       - run: bun install --frozen-lockfile --cpu='*'
         shell: bash
+      - name: macOS signing identity
+        if: runner.os == 'macOS'
+        uses: ./.github/actions/macos-signing
+        with:
+          certificate: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          password: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          expected-sha1: ${{ env.MACOS_CERTIFICATE_SHA1 }}
       - name: Build the ground binaries
         if: runner.os != 'Windows'
         working-directory: apps/cli
@@ -307,7 +314,10 @@ jobs:
           for target in ${{ matrix.targets }}; do
             out="dist/ground-${target/darwin/macos}"
             bun build --compile --minify --target="bun-$target" ./src/main.ts --outfile "$out"
-            if [ "$RUNNER_OS" = macOS ]; then codesign --force --sign - "$out"; fi
+            # The app's certificate, so the keychain knows the next version as the same program.
+            if [ "$RUNNER_OS" = macOS ]; then
+              codesign --force --identifier ai.amajor.ground.cli --sign "$APPLE_SIGNING_IDENTITY" "$out"
+            fi
           done
       # Ground's icon and file details instead of Bun's, taken from the
       # desktop app's bundle settings so the CLI and the installer match.
@@ -334,6 +344,34 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $printed = & ./dist/ground-windows-x64.exe --version
           if ($printed -ne $conf.version) { Write-Output "::error::ground --version prints '$printed', not $($conf.version)"; exit 1 }
+      - name: Remove the signing keychain
+        if: always() && runner.os == 'macOS'
+        run: |
+          if [ -n "${GROUND_SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$GROUND_SIGNING_KEYCHAIN" || true
+          fi
+      # The same programs for the desktop app, which downloads one when sync is switched on and
+      # runs it only when it has this signature (apps/web/src-tauri/src/sync.rs). Sync has no
+      # build for Intel Macs.
+      - name: Pack and sign the programs for the app
+        working-directory: apps/web
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          for target in ${{ matrix.targets }}; do
+            if [ "$target" = darwin-x64 ]; then continue; fi
+            name="${target/darwin/macos}"
+            program="../cli/dist/ground-$name"
+            if [ "$RUNNER_OS" = Windows ]; then program="$program.exe"; fi
+            packed="../cli/dist/ground-sync_${VERSION}_$name.gz"
+            gzip -9 -c "$program" > "$packed"
+            bun run tauri signer sign "$packed" > /dev/null
+            node ../../.github/scripts/check-update-signature.mjs src-tauri/tauri.conf.json "$packed"
+          done
       - name: Attach the binaries
         working-directory: apps/cli
         shell: bash
@@ -441,7 +479,8 @@ jobs:
             "Ground_${VERSION}_universal.dmg" "Ground_${VERSION}_amd64.AppImage" \
             "Ground_${VERSION}_amd64.deb" "Ground-${VERSION}-1.x86_64.rpm" \
             "Ground_${VERSION}_android.apk" latest.json \
-            ground-linux-x64 ground-linux-arm64 ground-windows-x64.exe ground-macos-arm64 ground-macos-x64; do
+            ground-linux-x64 ground-linux-arm64 ground-windows-x64.exe ground-macos-arm64 ground-macos-x64 \
+            ground-sync_"$VERSION"_{linux-x64,linux-arm64,windows-x64,macos-arm64}.gz{,.sig}; do
             if ! grep -qxF "$name" assets.txt; then
               echo "::error::The release has no $name"
               missing=1

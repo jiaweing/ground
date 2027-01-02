@@ -459,14 +459,18 @@ describe("when something is wrong", () => {
 			"the problem",
 			() => desk.workspace.status().problems[0]?.path === "Page.md"
 		);
+		const { changes } = desk.workspace.status();
 		edit(laptop.root, "Page.md", "Text", "Text from the laptop");
 		await sleep(QUIET_MS);
 		expect(read(desk.root, "Page.md")).toBe(broken);
+		expect(desk.workspace.status().changes).toBe(changes);
 		expect(desk.workspace.status().pending).toBe(1);
 		write(desk.root, "Page.md", broken.replace("[good", "great"));
 		await arrives(desk.root, "Page.md", "Text from the laptop");
+		expect(desk.workspace.status().changes).toBeGreaterThan(changes);
 		await arrives(laptop.root, "Page.md", "Mood: great");
 		expect(desk.workspace.status()).toEqual({
+			changes: expect.any(Number),
 			paused: false,
 			pending: 0,
 			problems: [],

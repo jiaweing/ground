@@ -40,3 +40,6 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 tauri-plugin-decorum = "1.1"
 # Updates from the GitHub releases (src/update.rs).
 tauri-plugin-updater = "2"
+# The signature of the sync program (src/sync.rs), checked as the updater checks an update.
+base64 = "0.22"
+minisign-verify = "0.3"

@@ -15,7 +15,7 @@ use tauri::utils::platform::bundle_type;
 use tauri::{AppHandle, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use crate::llm;
+use crate::{llm, sync};
 
 /// How long the look at the release list may take.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
@@ -108,12 +108,15 @@ pub async fn update_fetch(
   }
   let _one_at_a_time = updates.fetching.lock().await;
   // On Windows the installer starts and the app exits at once, without the
-  // normal exit event, so the chat model is stopped here.
+  // normal exit event, so the chat model and sync are stopped here.
   let before_exit = app.clone();
   let updater = app
     .updater_builder()
     .timeout(CHECK_TIMEOUT)
-    .on_before_exit(move || llm::shutdown(&before_exit))
+    .on_before_exit(move || {
+      llm::shutdown(&before_exit);
+      sync::shutdown(&before_exit);
+    })
     .build()
     .map_err(text)?;
   let Some(mut update) = updater.check().await.map_err(text)? else {

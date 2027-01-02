@@ -55,6 +55,8 @@ export interface FolderWorkspaceOptions {
 }
 
 export interface FolderStatus {
+	/** Goes up when sync writes, moves or removes files, so an open app knows to read them again. */
+	changes: number;
 	/** The notes are not where they were, as with a drive that is away. Nothing syncs until they are back. */
 	paused: boolean;
 	/** Pages that are not in their files yet. */
@@ -102,6 +104,7 @@ const settleWrites = async (
 export class FolderWorkspace implements SyncWorkspace {
 	readonly root: string;
 	readonly #timing: FolderTiming;
+	readonly #disk: FolderDisk;
 	readonly #state: FolderState;
 	readonly #docs: FolderDocs;
 	readonly #pages: FolderPages;
@@ -135,6 +138,7 @@ export class FolderWorkspace implements SyncWorkspace {
 		this.#paused = false;
 		this.#closed = false;
 		this.#wantsScan = true;
+		this.#disk = disk;
 		this.#state = state;
 		this.#docs = new FolderDocs(
 			state,
@@ -243,6 +247,7 @@ export class FolderWorkspace implements SyncWorkspace {
 	status(): FolderStatus {
 		const problems = new Map([...this.#pages.problems, ...this.#failed]);
 		return {
+			changes: this.#disk.changes,
 			paused: this.#paused,
 			pending: this.#docs.dirty().length,
 			problems: [...problems].map(([path, reason]) => ({ path, reason })),

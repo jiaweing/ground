@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { FolderBusyError } from "@ground/sync/folder-state";
 import { FolderSync } from "@ground/sync/folder-sync";
+import { KeyMissingError } from "@ground/sync/identity";
 import type { SyncTransport } from "@ground/sync/transport";
 import { PageError } from "./folder";
 import { syncOverLines } from "./sync-lines";
@@ -19,11 +20,17 @@ const loadTransport = async (): Promise<SyncTransport> => {
 	}
 };
 
-const open = async (root: string): Promise<FolderSync> => {
+const open = async (root: string, asNew: boolean): Promise<FolderSync> => {
 	const transport = await loadTransport();
 	try {
-		return await FolderSync.start({ root, transport });
+		return await FolderSync.start({ asNew, root, transport });
 	} catch (error) {
+		if (error instanceof KeyMissingError) {
+			throw new PageError(
+				'This folder was paired on another computer, or copied from a folder that was. Run "ground pair --new" in it to pair it as a new device.',
+				{ cause: error }
+			);
+		}
 		if (error instanceof FolderBusyError) {
 			throw new PageError(
 				`${error.message}. Close it there first: Ground itself syncs the folder while it is open.`,
@@ -36,7 +43,17 @@ const open = async (root: string): Promise<FolderSync> => {
 	}
 };
 
+/** Why sync could not start, for a program that has its own words for it. */
+const reasonOf = ({ cause }: Error): string => {
+	if (cause instanceof KeyMissingError) {
+		return "key-missing";
+	}
+	return cause instanceof FolderBusyError ? "busy" : "other";
+};
+
 export interface SyncCommand {
+	/** Forget the paired devices and start as a new one. */
+	asNew: boolean;
 	command: "pair" | "sync" | "unpair";
 	/** For another program: JSON lines over stdin and stdout. */
 	json: boolean;
@@ -47,15 +64,17 @@ export interface SyncCommand {
 
 /** Runs `ground sync`, `ground pair` or `ground unpair` until it is done or stopped. */
 export const runSync = async ({
+	asNew,
 	command,
 	json,
 	root,
 	value,
 }: SyncCommand): Promise<void> => {
-	const sync = await open(resolve(root)).catch((error: unknown) => {
+	const sync = await open(resolve(root), asNew).catch((error: unknown) => {
 		if (json && error instanceof Error) {
 			const { message } = error;
-			process.stdout.write(`${JSON.stringify({ message, type: "failed" })}\n`);
+			const line = { message, reason: reasonOf(error), type: "failed" };
+			process.stdout.write(`${JSON.stringify(line)}\n`);
 		}
 		throw error;
 	});

@@ -101,10 +101,17 @@ export class FolderDisk {
 	readonly root: string;
 	/** Where a file is written before it is moved to its place, on the same drive. */
 	readonly #temp: string;
+	#changes: number;
 
 	constructor(root: string, syncDir: string) {
 		this.root = root;
+		this.#changes = 0;
 		this.#temp = join(syncDir, "writing");
+	}
+
+	/** How many files and folders were written, moved or removed here so far. */
+	get changes(): number {
+		return this.#changes;
 	}
 
 	absolute(path: string): string {
@@ -208,23 +215,27 @@ export class FolderDisk {
 			await unlink(temp).catch(() => undefined);
 			throw error;
 		}
+		this.#changes += 1;
 		return statOf(await lstat(target));
 	}
 
 	async makeDir(path: string): Promise<void> {
 		await mkdir(this.absolute(path), { recursive: true });
+		this.#changes += 1;
 	}
 
 	/** Moves one file. The caller has made sure that nothing is at `to`. */
 	async moveFile(from: string, to: string): Promise<void> {
 		await this.makeDir(dirname(to));
 		await renameHeld(this.absolute(from), this.absolute(to));
+		this.#changes += 1;
 	}
 
 	/** Brings a file from outside the notes, such as a received picture, to its place. */
 	async bringIn(source: string, to: string): Promise<FileStat> {
 		await this.makeDir(dirname(to));
 		await renameHeld(source, this.absolute(to));
+		this.#changes += 1;
 		return statOf(await lstat(this.absolute(to)));
 	}
 
@@ -259,6 +270,7 @@ export class FolderDisk {
 
 	async removeFile(path: string): Promise<void> {
 		await orMissing(unlink(this.absolute(path)));
+		this.#changes += 1;
 	}
 
 	/** Removes a folder only when nothing is in it. */
