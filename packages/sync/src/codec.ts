@@ -134,6 +134,10 @@ const writeAsset = (e: Encoder, value: unknown) => {
 	writeVarString(e, asset.hash as string);
 	writeVarUint(e, asset.size as number);
 	writeVarString(e, asset.name as string);
+	writeUint8(e, asset.folder === undefined ? 0 : 1);
+	if (asset.folder !== undefined) {
+		writeVarString(e, asset.folder as string);
+	}
 };
 
 const writeList = (
@@ -204,6 +208,18 @@ const readBytes = (d: Decoder): Uint8Array => {
 /** Strict UTF-8: a string with invalid bytes is refused, not patched with replacement characters. */
 const readString = (d: Decoder): string => fromUtf8(readBytes(d));
 
+const readBool = (d: Decoder): boolean => {
+	// lib0's readUint8 does not check bounds.
+	if (!hasContent(d)) {
+		throw new Error("Unexpected end of message");
+	}
+	const value = readUint8(d);
+	if (value > 1) {
+		throw new Error("Invalid boolean");
+	}
+	return value === 1;
+};
+
 /*
  * Every reader below takes its fields into locals in wire order before building the object.
  * Reading inside an object literal would tie the wire order to the key order, which a key
@@ -213,7 +229,10 @@ const readAsset = (d: Decoder) => {
 	const hash = readString(d);
 	const size = readVarUint(d);
 	const name = readString(d);
-	return { hash, name, size };
+	const folder = readBool(d) ? readString(d) : undefined;
+	return folder === undefined
+		? { hash, name, size }
+		: { folder, hash, name, size };
 };
 
 const readTombstone = (d: Decoder) => {
@@ -240,18 +259,6 @@ const readList = <T>(d: Decoder, read: () => T): T[] => {
 		items.push(read());
 	}
 	return items;
-};
-
-const readBool = (d: Decoder): boolean => {
-	// lib0's readUint8 does not check bounds.
-	if (!hasContent(d)) {
-		throw new Error("Unexpected end of message");
-	}
-	const value = readUint8(d);
-	if (value > 1) {
-		throw new Error("Invalid boolean");
-	}
-	return value === 1;
 };
 
 const readField = (d: Decoder, kind: Field): unknown => {
