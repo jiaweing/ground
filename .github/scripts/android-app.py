@@ -121,9 +121,9 @@ def version():
     return re.search(r"versionName=(\S+)", shell(f"dumpsys package {APP}")).group(1)
 
 
-def handle():
-    """The top edge of the drawer's handle, or None when no drawer is open."""
-    found = matches(tree()[0], "Full height")
+def drawer(name):
+    """The drawer with this name, or None when it is not open."""
+    found = [n for n in matches(tree()[0], name) if n.kind == "Dialog"]
     return found[-1] if found else None
 
 
@@ -136,8 +136,14 @@ def expect(what, ok):
 WIDTH, HEIGHT = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
 
 
+# The handle's middle, this far under the drawer's top edge (12 px at 2.625).
+GRIP = 30
+
+
 def share(node):
-    return (HEIGHT - node.top) / HEIGHT
+    """How much of the app's own area the drawer takes."""
+    page = next(n for n in tree()[0] if n.kind == "WebView")
+    return (page.bottom - node.top) / (page.bottom - page.top)
 
 
 def update():
@@ -172,55 +178,74 @@ def update():
     say("ok: the page from the older version is still there, with its text")
 
 
+def press_handle(panel):
+    shell(f"input tap {WIDTH // 2} {panel.top + GRIP}")
+    time.sleep(1.5)
+
+
+def near(panel, other):
+    return panel is not None and abs(panel.top - other.top) < 12
+
+
 def drawers(theme):
     shell(f"cmd uimode night {'yes' if theme == 'dark' else 'no'}")
     shell(f"am force-stop {APP}")
     start()
     middle = WIDTH // 2
 
+    # A short drawer keeps its own height, and a held row opens its menu.
+    tap("Open pages")
+    short = drawer("Pages")
+    expect("the pages drawer is open", short is not None)
+    shot(f"{theme}-pages")
+    drag((middle, short.top + GRIP), (middle, short.top - 500), 700)
+    expect("a short drawer does not grow", near(drawer("Pages"), short))
+    row = find(PAGE)
+    shell("input swipe {0} {1} {0} {1} 900".format(*row.middle))
+    time.sleep(1.5)
+    find("Move to trash")
+    shot(f"{theme}-hold-menu")
+    say("ok: holding a page opens its menu")
+
+    # A long one: half, full, half, closed.
+    shell(f"am force-stop {APP}")
+    start()
     tap("Open pages")
     tap("Search")
     time.sleep(1.5)
     shot(f"{theme}-search-keyboard")
     shell("input keyevent 111")
     time.sleep(1.5)
-    shot(f"{theme}-search")
-    shell("input keyevent 4")
-    time.sleep(1.5)
-    shot(f"{theme}-after-back")
-
-    shell(f"am force-stop {APP}")
-    start()
-    tap("Open pages")
-    half = handle()
-    expect("the pages drawer has a handle", half is not None)
-    say(f"{theme}: opens at {share(half):.0%} of the screen")
-    shot(f"{theme}-pages-half")
-    drag((middle, half.top + 500), (middle, half.top - 400), 700)
-    full = handle()
-    shot(f"{theme}-pages-full")
+    half = drawer("Search")
+    expect("search is open without the keyboard", half is not None)
+    say(f"{theme}: search opens at {share(half):.0%}")
+    shot(f"{theme}-search-half")
+    drag((middle, half.top + 700), (middle, half.top - 200), 700)
+    full = drawer("Search")
+    shot(f"{theme}-search-full")
     expect("still open after the pull up", full is not None)
-    say(f"{theme}: pulled up to {share(full):.0%} of the screen")
+    say(f"{theme}: pulled up to {share(full):.0%}")
     expect("a pull up makes it taller", full.top < half.top - 300)
-    shell("input tap {} {}".format(*full.middle))
-    time.sleep(1.5)
-    again = handle()
-    expect("a tap on the handle goes back to half", again and abs(again.top - half.top) < 12)
-    shell("input tap {} {}".format(*again.middle))
-    time.sleep(1.5)
-    again = handle()
-    expect("a second tap goes to full", again and abs(again.top - full.top) < 12)
-    drag((middle, full.top + 20), (middle, half.top + 20), 900)
-    again = handle()
-    expect("pulled down it rests at half", again and abs(again.top - half.top) < 12)
-    drag((middle, half.top + 20), (middle, HEIGHT - 200), 250)
-    expect("a flick down closes it", handle() is None)
+    press_handle(full)
+    expect("a tap on the handle goes back to half", near(drawer("Search"), half))
+    press_handle(half)
+    expect("a second tap goes to full", near(drawer("Search"), full))
+    drag((middle, full.top + GRIP), (middle, half.top + GRIP), 900)
+    expect("pulled down it rests at half", near(drawer("Search"), half))
+    drag((middle, half.top + GRIP), (middle, HEIGHT - 250), 200)
+    expect("a flick down closes it", drawer("Search") is None)
     shot(f"{theme}-closed")
 
     tap("Page actions")
     shot(f"{theme}-page-actions")
-    menu = handle()
-    say(f"{theme}: page actions at {share(menu):.0%}" if menu else f"{theme}: page actions, no handle")
+    find("Export")
+
+    # Only noted: what Android's own Back does while a drawer is open.
+    shell("input keyevent 4")
+    time.sleep(1.5)
+    nodes, _ = tree()
+    left = not any(n.package == APP for n in nodes)
+    say(f"note: Back with an open drawer {'leaves the app' if left else 'stays in the app'}")
 
 
 failed = []
