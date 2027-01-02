@@ -227,9 +227,7 @@ const missingFiles = async (page: Page): Promise<void> => {
 	await page.getByRole("button", { name: "Page actions" }).waitFor();
 	const all = await page
 		.locator("script[src]:not([nomodule])")
-		.evaluateAll((found) =>
-			found.map((one) => (one as HTMLScriptElement).src)
-		);
+		.evaluateAll((found) => found.map((one) => (one as HTMLScriptElement).src));
 	const html = await (await page.request.get(page.url())).text();
 	/** In the page itself, and not added by another script. */
 	const first = [...new Set(all)].filter((src) =>

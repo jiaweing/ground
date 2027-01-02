@@ -45,7 +45,7 @@ export function ProblemPage(props: ProblemPageProps) {
 		return (
 			<main className="flex min-h-dvh items-center justify-center bg-background text-muted-foreground text-sm">
 				<p className="m-0" role="status">
-					{reloads && "Loading Ground again\u2026"}
+					{reloads ? "Loading Ground again\u2026" : null}
 				</p>
 			</main>
 		);
