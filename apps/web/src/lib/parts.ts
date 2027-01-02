@@ -1,3 +1,4 @@
+import { whenIdle } from "@ground/ui/lib/idle";
 import { useCallback, useEffect, useState } from "react";
 
 /**
@@ -70,10 +71,23 @@ export const usePart = <T>(
 	return { ...state, retry };
 };
 
-/** Fetches parts one after the other, so a first click on them does not wait. */
+/** How long a part waits for someone who keeps typing. */
+const IDLE_WITHIN_MS = 3000;
+
+const idle = (): Promise<void> =>
+	new Promise((resolve) => {
+		whenIdle(resolve, IDLE_WITHIN_MS);
+	});
+
+/**
+ * Fetches parts one after the other, each when there is nothing else to do,
+ * so a first click on them does not wait and typing is not held up.
+ */
 export const loadAll = async (parts: readonly Part<unknown>[]) => {
 	for (const each of parts) {
 		// biome-ignore lint/performance/noAwaitInLoops: in the background, one at a time
-		await each.load().catch(() => undefined);
+		await idle()
+			.then(each.load)
+			.catch(() => undefined);
 	}
 };

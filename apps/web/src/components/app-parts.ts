@@ -8,6 +8,9 @@ import { loadAll, part } from "@/lib/parts";
  * also work without a connection.
  */
 
+/** A slow phone has its processor for the editor alone this long. */
+const QUIET_MS = 5000;
+
 const askPanel = part(() =>
 	import("@/components/ask-panel").then((file) => file.AskPanel)
 );
@@ -87,11 +90,12 @@ export const ReportDialog = later(reportDialog);
 export const SettingsDialog = later(settingsDialog);
 export const TrashDialog = later(trashDialog);
 
-export const loadParts = (): Promise<void> =>
-	loadAll([
-		phoneDrawer,
-		androidBack,
-		changes,
+export const loadParts = async (): Promise<void> => {
+	await loadAll([phoneDrawer, androidBack, changes]);
+	await new Promise((resolve) => {
+		setTimeout(resolve, QUIET_MS);
+	});
+	await loadAll([
 		commandPalette,
 		settingsDialog,
 		databaseView,
@@ -105,3 +109,4 @@ export const loadParts = (): Promise<void> =>
 		problemScreen,
 		guide,
 	]);
+};
