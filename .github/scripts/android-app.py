@@ -147,6 +147,8 @@ def share(node):
 
 
 def update():
+    adb("root")
+    adb("wait-for-device")
     adb("install", OLD)
     before = version()
     start()
@@ -159,7 +161,10 @@ def update():
     shell("input text '{}'".format(PAGE.replace(" ", "%s")))
     time.sleep(1)
     shell("input keyevent 66")
+    # The page gets its file name from the title first.
+    time.sleep(3)
     shell("input text 'Written%sin%sthe%solder%sapp'")
+    find("Written in the older app", exact=False)
     time.sleep(4)
     shot("04-old-page-written")
     shell(f"am force-stop {APP}")
@@ -187,6 +192,24 @@ def near(panel, other):
     return panel is not None and abs(panel.top - other.top) < 12
 
 
+def page_file():
+    """The page's file in the app's own storage, which the emulator lets root read."""
+    return shell(f"find /data/data/{APP} /data/media/0/Android/data/{APP} -name '{PAGE}.md' 2>/dev/null", check=False).splitlines()[0]
+
+
+def more_pages():
+    shell(f"am force-stop {APP}")
+    file = page_file()
+    folder = file.rsplit("/", 1)[0]
+    shell(f"for n in $(seq 11 40); do cp -a '{file}' \"{folder}/Note $n.md\"; done")
+
+
+def fewer_pages():
+    shell(f"am force-stop {APP}")
+    folder = page_file().rsplit("/", 1)[0]
+    shell(f"rm '{folder}'/Note\\ [1-4][0-9].md")
+
+
 def drawers(theme):
     shell(f"cmd uimode night {'yes' if theme == 'dark' else 'no'}")
     shell(f"am force-stop {APP}")
@@ -207,7 +230,7 @@ def drawers(theme):
     shot(f"{theme}-hold-menu")
     say("ok: holding a page opens its menu")
 
-    # A long one: half, full, half, closed.
+    # Search over the real keyboard, and pulled up without it.
     shell(f"am force-stop {APP}")
     start()
     tap("Open pages")
@@ -218,23 +241,35 @@ def drawers(theme):
     time.sleep(1.5)
     half = drawer("Search")
     expect("search is open without the keyboard", half is not None)
-    say(f"{theme}: search opens at {share(half):.0%}")
-    shot(f"{theme}-search-half")
     drag((middle, half.top + 700), (middle, half.top - 200), 700)
-    full = drawer("Search")
     shot(f"{theme}-search-full")
+    full = drawer("Search")
+    expect("search pulls up", full is not None and full.top < half.top - 300)
+
+    # A long list of pages: half, full, half, closed.
+    more_pages()
+    start()
+    tap("Open pages")
+    half = drawer("Pages")
+    say(f"{theme}: a long drawer opens at {share(half):.0%}")
+    shot(f"{theme}-long-half")
+    drag((middle, half.top + 700), (middle, half.top - 200), 700)
+    full = drawer("Pages")
+    shot(f"{theme}-long-full")
     expect("still open after the pull up", full is not None)
     say(f"{theme}: pulled up to {share(full):.0%}")
     expect("a pull up makes it taller", full.top < half.top - 300)
     press_handle(full)
-    expect("a tap on the handle goes back to half", near(drawer("Search"), half))
+    expect("a tap on the handle goes back to half", near(drawer("Pages"), half))
     press_handle(half)
-    expect("a second tap goes to full", near(drawer("Search"), full))
+    expect("a second tap goes to full", near(drawer("Pages"), full))
     drag((middle, full.top + GRIP), (middle, half.top + GRIP), 900)
-    expect("pulled down it rests at half", near(drawer("Search"), half))
+    expect("pulled down it rests at half", near(drawer("Pages"), half))
     drag((middle, half.top + GRIP), (middle, HEIGHT - 250), 200)
-    expect("a flick down closes it", drawer("Search") is None)
+    expect("a flick down closes it", drawer("Pages") is None)
     shot(f"{theme}-closed")
+    fewer_pages()
+    start()
 
     tap("Page actions")
     shot(f"{theme}-page-actions")
@@ -259,7 +294,7 @@ try:
     ):
         try:
             step()
-        except RuntimeError as problem:
+        except (RuntimeError, IndexError) as problem:
             say(f"FAILED {name}: {problem}")
             shot(f"failed-{name.replace(', ', '-')}")
             failed.append(name)
