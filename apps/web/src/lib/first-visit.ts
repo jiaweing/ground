@@ -7,6 +7,8 @@
  */
 
 export const GUIDE_TITLE = "Getting started";
+/** The page a new workspace opens on. */
+export const GUIDE_PATH = `${GUIDE_TITLE}.md`;
 export const GUIDE_INTRO =
 	"Ground keeps your notes as Markdown files on your device. There is no account and nothing is uploaded, so Obsidian or any text editor can open the same files.";
 export const GUIDE_NOTE =

@@ -2,8 +2,9 @@ import { fileKindOf } from "@ground/core/files/kinds";
 import { ATTACHMENTS_DIR } from "@ground/core/files/paths";
 import { fileNode } from "@ground/core/files/tree";
 import type { ScanOptions } from "@/lib/desktop-folder";
-import { GUIDE_PATH, writeGuide } from "@/lib/guide";
+import { GUIDE_PATH } from "@/lib/first-visit";
 import { findPath } from "@/lib/page-rows";
+import { part } from "@/lib/parts";
 import { rememberedPages } from "@/lib/remembered-pages";
 import {
 	hasFile,
@@ -20,6 +21,9 @@ export const LAST_PAGE_KEY = "ground:last-page";
 export const EXPANDED_KEY = "ground:expanded";
 /** Bumped when people who already had pages should get the guide too. */
 const GUIDE_KEY = "ground:guide-2";
+
+/** The text of the guide, which a workspace gets once. */
+export const guide = part(() => import("@/lib/guide"));
 
 /** What is remembered for each workspace on its own. */
 export const storageKey = (base: string, workspace: Workspace) =>
@@ -100,10 +104,16 @@ const withGuide = async (
 	if (seen || workspace.local || findPath(nodes, GUIDE_PATH)) {
 		return { guide: false, nodes };
 	}
-	const written = await writeGuide(workspace).then(
-		() => true,
-		() => false
-	);
+	const written = await guide
+		.load()
+		.then(({ writeGuide }) => writeGuide(workspace))
+		.then(
+			() => true,
+			() => {
+				localStorage.removeItem(key);
+				return false;
+			}
+		);
 	return written
 		? { guide: true, nodes: await scanWorkspace(workspace) }
 		: { guide: false, nodes };
@@ -138,14 +148,18 @@ export const readPages = async (
 	{ asked, urlPage }: { asked?: string; urlPage?: string | null },
 	options?: ScanOptions
 ): Promise<Pages> => {
+	if (!localStorage.getItem(storageKey(GUIDE_KEY, workspace))) {
+		// Fetched while the folder is read, so the first visit does not wait for it.
+		guide.load().catch(() => undefined);
+	}
 	const [scanned, trash] = await Promise.all([
 		scanWorkspace(workspace, options),
 		readTrash(workspace),
 	]);
-	const { guide, nodes } = await withGuide(workspace, scanned);
+	const { guide: added, nodes } = await withGuide(workspace, scanned);
 	const wanted = [
 		asked,
-		guide ? GUIDE_PATH : null,
+		added ? GUIDE_PATH : null,
 		urlPage ? pathNow(workspace.id, urlPage) : null,
 		localStorage.getItem(storageKey(LAST_PAGE_KEY, workspace)),
 	];

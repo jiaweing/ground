@@ -1,8 +1,5 @@
-import { GUIDE_INTRO, GUIDE_NOTE, GUIDE_TITLE } from "@/lib/first-visit";
+import { GUIDE_INTRO, GUIDE_NOTE, GUIDE_PATH } from "@/lib/first-visit";
 import { type Workspace, writeText } from "@/lib/workspace";
-
-/** The page a new workspace opens on. */
-export const GUIDE_PATH = `${GUIDE_TITLE}.md`;
 
 const DOCS = "https://docs-ground.amajor.ai/docs";
 

@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useSyncExternalStore } from "react";
+import { type RefObject, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { invoke, isComputerApp } from "@/lib/desktop-folder";
 import { openDownload } from "@/lib/help";
@@ -160,41 +160,37 @@ const offer = (version: string): void => {
  * downloaded update shows the "Restart to update" prompt once; after "Later"
  * it waits in Settings, General. `flush` saves the open page before a restart.
  * The shell's answer is read first, so the prompt knows this copy's mode.
+ * Returns what ends it.
  */
-export function useUpdateWatch(
+export const watchUpdates = (
 	flush: RefObject<(() => Promise<void>) | null>
-): void {
-	useEffect(() => {
-		if (!isComputerApp()) {
-			return;
+): (() => void) => {
+	saveOpenPage = flush;
+	let failed = false;
+	const run = async () => {
+		try {
+			await loadAppUpdate();
+			const version = await checkForUpdate();
+			failed = false;
+			if (version) {
+				offer(version);
+			}
+		} catch {
+			failed = true;
 		}
-		saveOpenPage = flush;
-		let failed = false;
-		const run = async () => {
-			try {
-				await loadAppUpdate();
-				const version = await checkForUpdate();
-				failed = false;
-				if (version) {
-					offer(version);
-				}
-			} catch {
-				failed = true;
-			}
-		};
-		const online = () => {
-			if (failed) {
-				run();
-			}
-		};
-		const first = window.setTimeout(run, FIRST_CHECK_MS);
-		const again = window.setInterval(run, RECHECK_MS);
-		window.addEventListener("online", online);
-		return () => {
-			window.clearTimeout(first);
-			window.clearInterval(again);
-			window.removeEventListener("online", online);
-			saveOpenPage = null;
-		};
-	}, [flush]);
-}
+	};
+	const online = () => {
+		if (failed) {
+			run();
+		}
+	};
+	const first = window.setTimeout(run, FIRST_CHECK_MS);
+	const again = window.setInterval(run, RECHECK_MS);
+	window.addEventListener("online", online);
+	return () => {
+		window.clearTimeout(first);
+		window.clearInterval(again);
+		window.removeEventListener("online", online);
+		saveOpenPage = null;
+	};
+};

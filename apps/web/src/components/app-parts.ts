@@ -1,4 +1,5 @@
 import { later } from "@/components/later";
+import { guide } from "@/lib/open-pages";
 import { loadAll, part } from "@/lib/parts";
 
 /**
@@ -102,4 +103,5 @@ export const loadParts = (): Promise<void> =>
 		notionImportDialog,
 		reportDialog,
 		problemScreen,
+		guide,
 	]);

@@ -87,13 +87,14 @@ import { SidebarSections } from "@/components/sidebar-sections";
 import { WorkspaceIcon, WorkspaceName } from "@/components/workspace-name";
 import { entryInUrl, pageInUrl, showInUrl } from "@/lib/address";
 import { afterStart, pageShown } from "@/lib/after-start";
+import { useSyncWatch } from "@/lib/computer-parts";
+import { GUIDE_PATH } from "@/lib/first-visit";
 import { onFolderChange } from "@/lib/folder-changes";
-import { syncNote, useFolderSync, useSyncWatch } from "@/lib/folder-sync";
-import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openLink, openSource } from "@/lib/help";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
 import {
 	EXPANDED_KEY,
+	guide,
 	isRenamed,
 	LAST_PAGE_KEY,
 	movedPath,
@@ -122,6 +123,7 @@ import {
 	type SidebarLayout,
 } from "@/lib/sidebar-layout";
 import { useSidebarStyle } from "@/lib/sidebar-style";
+import { useSyncNote } from "@/lib/sync-note";
 import {
 	findFile,
 	openFileOf,
@@ -788,7 +790,7 @@ export function WorkspaceView({
 		const settled = await settle();
 		try {
 			if (!findPath(settled.nodes, GUIDE_PATH)) {
-				await writeGuide(workspace);
+				await guide.load().then(({ writeGuide }) => writeGuide(workspace));
 			}
 			setNewPath(null);
 			await load(GUIDE_PATH, true);
@@ -1765,7 +1767,7 @@ function SaveDot({
 	savedAt: Date | null;
 	state: SaveState;
 }) {
-	const note = syncNote(useFolderSync());
+	const note = useSyncNote();
 	const label = [
 		state === "saved" && savedAt
 			? `${SAVE_LABEL.saved} at ${saveTime(savedAt)}`

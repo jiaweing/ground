@@ -1,9 +1,9 @@
 import type { FolderSyncStatus } from "@ground/sync/folder-sync";
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { afterStart } from "@/lib/after-start";
 import { invoke, isComputerApp } from "@/lib/desktop-folder";
 import { folderChanged } from "@/lib/folder-changes";
+import { setSyncNote } from "@/lib/sync-note";
 import { OWN_PAGES } from "@/lib/workspaces";
 
 /**
@@ -65,6 +65,28 @@ const OFF: FolderSyncState = {
 
 const keyOf = (folder: string) => `ground:sync:${folder}`;
 
+/** What the save state says about sync, or null for a folder that syncs with no device. */
+const syncNote = ({
+	failure,
+	folder,
+	status,
+}: FolderSyncState): string | null => {
+	if (folder !== null && failure) {
+		return "Sync stopped, see Settings > Sync";
+	}
+	if (!status || status.devices.length === 0) {
+		return null;
+	}
+	if (status.files.paused) {
+		return "Sync is paused, the notes are not in the folder";
+	}
+	const { length } = status.devices;
+	const online = status.devices.filter((device) => device.online).length;
+	return online > 0
+		? `${online} of ${length} ${length === 1 ? "device" : "devices"} online`
+		: "No devices online, edits sync when one is back";
+};
+
 let state = OFF;
 /** Goes up with every start and stop, so the answer to an older start is left alone. */
 let turn = 0;
@@ -72,6 +94,7 @@ const listeners = new Set<() => void>();
 
 const set = (next: Partial<FolderSyncState>): void => {
 	state = { ...state, ...next };
+	setSyncNote(syncNote(state));
 	for (const listener of listeners) {
 		listener();
 	}
@@ -200,49 +223,18 @@ export const askSync = (request: SyncRequest): void => {
 	);
 };
 
-/** Syncs the open folder when it is switched on for it, until another one opens. */
-export const useSyncWatch = (folder: string): void => {
-	useEffect(() => {
-		if (!canSyncFolder(folder)) {
-			return;
+/** Syncs a folder when it is switched on for it. Returns what ends that. */
+export const watchSync = (folder: string): (() => void) => {
+	if (
+		canSyncFolder(folder) &&
+		state.folder !== folder &&
+		localStorage.getItem(keyOf(folder)) === "on"
+	) {
+		start(folder);
+	}
+	return () => {
+		if (state.folder === folder) {
+			stop();
 		}
-		let closed = false;
-		afterStart(() => {
-			if (
-				!closed &&
-				state.folder !== folder &&
-				localStorage.getItem(keyOf(folder)) === "on"
-			) {
-				start(folder);
-			}
-		});
-		return () => {
-			closed = true;
-			if (state.folder === folder) {
-				stop();
-			}
-		};
-	}, [folder]);
-};
-
-/** What the save state says about sync, or null for a folder that syncs with no device. */
-export const syncNote = ({
-	failure,
-	folder,
-	status,
-}: FolderSyncState): string | null => {
-	if (folder !== null && failure) {
-		return "Sync stopped, see Settings > Sync";
-	}
-	if (!status || status.devices.length === 0) {
-		return null;
-	}
-	if (status.files.paused) {
-		return "Sync is paused, the notes are not in the folder";
-	}
-	const { length } = status.devices;
-	const online = status.devices.filter((device) => device.online).length;
-	return online > 0
-		? `${online} of ${length} ${length === 1 ? "device" : "devices"} online`
-		: "No devices online, edits sync when one is back";
+	};
 };

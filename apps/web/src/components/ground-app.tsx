@@ -7,7 +7,7 @@ import { OpeningWorkspace } from "@/components/opening-workspace";
 import { WorkspaceView } from "@/components/workspace-view";
 import { entryInUrl, pageInUrl, workspaceInUrl } from "@/lib/address";
 import { afterStart, pageShown } from "@/lib/after-start";
-import { useUpdateWatch } from "@/lib/app-update";
+import { useUpdateWatch } from "@/lib/computer-parts";
 import type { ScanOptions } from "@/lib/desktop-folder";
 import { openPages, type Pages } from "@/lib/open-pages";
 import { startSearchModel } from "@/lib/semantic";
