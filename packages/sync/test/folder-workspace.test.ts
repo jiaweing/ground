@@ -114,6 +114,7 @@ const stop = async (device: FolderDevice): Promise<void> => {
 };
 
 type Files = Record<string, string>;
+type Step = (root: string) => void;
 
 /** Two paired devices, each with its own notes from before. */
 const two = async (desk: Files, laptop: Files = {}) => {
@@ -334,6 +335,82 @@ describe("moving", () => {
 		await arrives(desk.root, "Page.md", "Page");
 		await arrives(desk.root, "Page/Sub.md", "Sub");
 		await leaves(desk.root, ".trash/Page.md");
+	});
+
+	test("the folder of a note moves first, and the note a while later", async () => {
+		const { desk, laptop } = await two({
+			".trash/Page.md": "Page\n",
+			".trash/Page/Sub.md": "Sub\n",
+			"Keep.md": "Keep\n",
+		});
+		await arrives(laptop.root, ".trash/Page.md", "Page");
+		await arrives(laptop.root, ".trash/Page/Sub.md", "Sub");
+		renameSync(join(laptop.root, ".trash/Page"), join(laptop.root, "Page"));
+		await arrives(desk.root, "Page/Sub.md", "Sub");
+		renameSync(
+			join(laptop.root, ".trash/Page.md"),
+			join(laptop.root, "Page.md")
+		);
+		await arrives(desk.root, "Page.md", "Page");
+		await sleep(QUIET_MS);
+		const notes = ["Keep.md", "Page.md", "Page/Sub.md"];
+		expect(notesIn(desk.root)).toEqual(notes);
+		expect(notesIn(laptop.root)).toEqual(notes);
+		expect(desk.workspace.listDocIds()).toHaveLength(3);
+	});
+});
+
+describe("a look in the middle of a move", () => {
+	/** Time between the two looks, long enough to move something in it. */
+	const LOOK_MS = 400;
+
+	/** Runs the two halves of a move with a look between them, and returns the pages before and after. */
+	const halfway = async (files: Files, first: Step, second: Step) => {
+		const root = await newRoot();
+		for (const [path, text] of Object.entries(files)) {
+			write(root, path, text);
+		}
+		const timing = { ...FAST_FOLDER, goneMs: LOOK_MS };
+		const workspace = await FolderWorkspace.open({
+			root,
+			timing,
+			watch: false,
+		});
+		const before = workspace.listDocIds().sort();
+		const heard = new Set<string>();
+		workspace.onUpdate(({ docId }) => heard.add(docId));
+		first(root);
+		const look = workspace.flush();
+		await sleep(LOOK_MS / 2);
+		second(root);
+		await look;
+		await workspace.flush();
+		const after = workspace.listDocIds().sort();
+		await workspace.close();
+		return { after, before, heard: [...heard] };
+	};
+
+	test("a note and its folder stay the pages they were", async () => {
+		const { after, before, heard } = await halfway(
+			{ "Keep.md": "Keep\n", "Page.md": "Page\n", "Page/Sub.md": "Sub\n" },
+			(root) => {
+				mkdirSync(join(root, ".trash"));
+				renameSync(join(root, "Page.md"), join(root, ".trash/Page.md"));
+			},
+			(root) => renameSync(join(root, "Page"), join(root, ".trash/Page"))
+		);
+		expect(after).toEqual(before);
+		expect(heard.filter((id) => !before.includes(id))).toEqual([]);
+	});
+
+	test("a note that is copied and then removed has moved", async () => {
+		const { after, before, heard } = await halfway(
+			{ "Keep.md": "Keep\n", "Page.md": "Page\n" },
+			(root) => cpSync(join(root, "Page.md"), join(root, "Moved.md")),
+			(root) => rmSync(join(root, "Page.md"))
+		);
+		expect(after).toEqual(before);
+		expect(heard.filter((id) => !before.includes(id))).toEqual([]);
 	});
 });
 

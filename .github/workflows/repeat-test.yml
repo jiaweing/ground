@@ -1,0 +1,36 @@
+name: Repeat a test
+
+# Runs one test file many times, to find a test that only fails now and then.
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: Test file, such as packages/sync/test/folder-workspace.test.ts
+        required: true
+      times:
+        description: How often each test runs
+        default: "25"
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Repeat
+        shell: bash
+        env:
+          FILE: ${{ inputs.file }}
+          TIMES: ${{ inputs.times }}
+        run: bun test "./$FILE" --rerun-each "$TIMES"

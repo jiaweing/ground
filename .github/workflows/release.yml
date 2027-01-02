@@ -68,6 +68,16 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ -n "$TAG" ]; then echo "release=true" >> "$GITHUB_OUTPUT"; else echo "release=false" >> "$GITHUB_OUTPUT"; fi
+      # GitHub lets a workflow make no release of a commit whose workflow files differ from main's,
+      # which they do once main moves on. So the draft is made now, and the builds add to it.
+      - name: Draft release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --draft --verify-tag --title "Ground $VERSION" --notes "Ground $VERSION"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json

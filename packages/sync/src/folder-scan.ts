@@ -124,9 +124,10 @@ export class FolderScan {
 		const missing = this.#missing(walked);
 		const { lost, pairs } = matchNotes(found, this.#pages.index, missing);
 		const away = this.#missingFolders(walked);
+		const moved = [...missing, ...away];
 		if (
-			lost.length + away.length > 0 &&
-			!(await this.#areGone([...lost, ...away], walked))
+			(moved.length > 0 || this.#hasLookalike(pairs)) &&
+			!(await this.#isStill(moved, walked))
 		) {
 			return { again: true, paused: false, walked };
 		}
@@ -136,8 +137,9 @@ export class FolderScan {
 			const jobs = this.#assign(settled, lost);
 			const goneFolders = this.#folders(walked, away, jobs);
 			this.#parents(walked, jobs);
-			await this.#apply(jobs);
+			// First what is gone, so its name is free on the other devices for what takes its place.
 			this.#drop([...lost, ...goneFolders]);
+			await this.#apply(jobs);
 		} catch (error) {
 			this.#pages.reload();
 			throw error;
@@ -259,21 +261,43 @@ export class FolderScan {
 			);
 	}
 
+	/** A new note with the text of a page that is still where it was: a copy, or half of a move. */
+	#hasLookalike(
+		pairs: readonly { note: ReadNote; record: PageRecord | null }[]
+	): boolean {
+		const fresh = pairs.filter(
+			({ note, record }) => record === null && note.size > 0
+		);
+		if (fresh.length === 0) {
+			return false;
+		}
+		const known = new Set(this.#pages.index.all().map(({ hash }) => hash));
+		return fresh.some(({ note }) => known.has(note.hash));
+	}
+
 	/**
-	 * Looks a second time a little later: a program that saves or moves a note takes the old file
-	 * away first.
+	 * Looks a second time a little later: a program that saves a note can take the old file away
+	 * first, and a note and the folder of its subpages move one after the other.
 	 */
-	async #areGone(lost: readonly PageRecord[], first: Walked): Promise<boolean> {
+	async #isStill(
+		moved: readonly PageRecord[],
+		first: Walked
+	): Promise<boolean> {
 		await sleep(this.#timing.goneMs);
 		const second = await this.#disk.walk();
 		if (!second) {
 			return false;
 		}
-		const isNew = (path: string) => isNotePath(path) && !first.files.has(path);
+		const isIn = ({ files }: Walked) => (path: string) =>
+			!isNotePath(path) || files.has(path);
 		const cameBack = ({ path }: PageRecord) =>
 			!(first.files.has(path) || first.dirs.has(path)) &&
 			(second.files.has(path) || second.dirs.has(path));
-		return !([...second.files.keys()].some(isNew) || lost.some(cameBack));
+		return (
+			[...second.files.keys()].every(isIn(first)) &&
+			[...first.files.keys()].every(isIn(second)) &&
+			!moved.some(cameBack)
+		);
 	}
 
 	/**
