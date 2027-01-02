@@ -133,7 +133,10 @@ export const waitFor = async (
 	}
 };
 
-export const bothOnline = (a: Device, b: Device) =>
+/** What pairing needs of a device, whatever its workspace is. */
+export type Paired = Pick<Device, "engine" | "id">;
+
+export const bothOnline = (a: Paired, b: Paired) =>
 	a.engine.isOnline(b.id) && b.engine.isOnline(a.id);
 
 /**
@@ -142,8 +145,8 @@ export const bothOnline = (a: Device, b: Device) =>
  * paired and connected for sync.
  */
 export const pair = async (
-	host: Device,
-	joiner: Device,
+	host: Paired,
+	joiner: Paired,
 	useQr = false
 ): Promise<void> => {
 	const shown = await host.engine.startPairing();

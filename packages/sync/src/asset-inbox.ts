@@ -20,7 +20,8 @@ const sizeOf = async (path: string): Promise<number> => {
 	}
 };
 
-const hashFile = async (path: string): Promise<string> => {
+/** The BLAKE3 hash of a file, read in pieces. */
+export const hashFile = async (path: string): Promise<string> => {
 	const hasher = blake3.create();
 	for await (const chunk of createReadStream(path)) {
 		hasher.update(chunk as Uint8Array);

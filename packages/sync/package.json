@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ground/core": "workspace:*",
+    "@ground/markdown": "workspace:*",
     "@noble/hashes": "^2.4.0",
     "@number0/iroh": "1.2.0",
     "lib0": "^0.2.120",
