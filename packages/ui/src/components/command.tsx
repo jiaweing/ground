@@ -5,9 +5,9 @@ import { DIALOG_BACKDROP } from "@ground/ui/components/dialog";
 import { DrawerHandle } from "@ground/ui/components/drawer-handle";
 import { usePhoneDrawer } from "@ground/ui/hooks/use-phone-drawer";
 import { cn } from "@ground/ui/lib/utils";
-import { Command as CommandPrimitive } from "cmdk";
+import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import { SearchIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 function Command({
 	className,
@@ -102,15 +102,26 @@ function CommandInput({
 function CommandList({
 	className,
 	...props
-}: ComponentProps<typeof CommandPrimitive.List>) {
+}: Omit<ComponentProps<typeof CommandPrimitive.List>, "ref">) {
+	const list = useRef<HTMLDivElement>(null);
+	const search = useCommandState((state) => state.search);
+	const shown = useRef(search);
+	// A new query starts at its first result. cmdk scrolls to the row that was
+	// selected before it, which can now be anywhere; this runs after that.
+	useEffect(() => {
+		if (shown.current !== search) {
+			shown.current = search;
+			list.current?.scrollTo(0, 0);
+		}
+	}, [search]);
 	return (
 		<CommandPrimitive.List
-			// Results that come in later push the rest down, not the first ones up.
 			className={cn(
-				"[overflow-anchor:none] min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5",
+				"min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5",
 				className
 			)}
 			data-slot="command-list"
+			ref={list}
 			{...props}
 		/>
 	);
