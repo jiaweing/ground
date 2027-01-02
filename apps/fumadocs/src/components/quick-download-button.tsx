@@ -19,6 +19,12 @@ interface Props {
 	variant?: "primary" | "secondary";
 }
 
+/** What the still button was given before it was replaced. */
+interface Before {
+	focused: boolean;
+	pressed: boolean;
+}
+
 /**
  * The download button, without waiting for what animates it: a still button
  * that looks the same stands in until the real one has loaded, which starts
@@ -29,8 +35,7 @@ export function DownloadButton(props: Props) {
 	const { "aria-label": label, variant } = props;
 	const [Moving, setMoving] = useState<typeof MovingButton | null>(null);
 	const place = useRef<HTMLSpanElement>(null);
-	/** What the still button was given before it was replaced. */
-	const before = useRef({ focused: false, pressed: false });
+	const before = useRef<Before>({ focused: false, pressed: false });
 
 	const load = useCallback(() => {
 		import("@ground/ui/components/download-button").then(
