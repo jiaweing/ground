@@ -9,10 +9,14 @@ import { file, gzipSync } from "bun";
 const OUT = join(import.meta.dir, "../../apps/web/out");
 const BUDGET_KB = 300;
 /** Scripts the page starts with. `noModule` ones are for browsers too old to run the app. */
-const SCRIPT = /<script\b(?![^>]*\bnomodule\b)[^>]*\bsrc="([^"]+\.js)[^"]*"/gi;
+const TAG = /<script\b(?![^>]*\bnomodule\b)[^>]*\bsrc="([^"]+\.js)[^"]*"/gi;
+/** The ones the page adds after the first paint (scripts/paint-first.mjs). */
+const LISTED = /\["(\/_next\/static\/chunks\/[^"]+\.js)"/g;
 
 const html = await file(join(OUT, "index.html")).text();
-const paths = new Set([...html.matchAll(SCRIPT)].map((match) => match[1]));
+const paths = new Set(
+	[...html.matchAll(TAG), ...html.matchAll(LISTED)].map((match) => match[1])
+);
 const sizes = await Promise.all(
 	[...paths].map(async (path) => {
 		const bytes = await file(join(OUT, path ?? "")).bytes();

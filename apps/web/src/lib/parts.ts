@@ -34,6 +34,23 @@ export const part = <T>(fetchPart: () => Promise<T>): Part<T> => {
 	};
 };
 
+const pause = (): Promise<void> =>
+	new Promise((resolve) => {
+		setTimeout(resolve);
+	});
+
+/**
+ * Runs each step in a task of its own, in order, so a tap, a key or a paint
+ * comes in between instead of waiting for all of them.
+ */
+export const inSteps = async (steps: readonly (() => unknown)[]) => {
+	for (const step of steps) {
+		step();
+		// biome-ignore lint/performance/noAwaitInLoops: the pause is the point
+		await pause();
+	}
+};
+
 interface PartState<T> {
 	failed: boolean;
 	part: T | null;

@@ -1,8 +1,15 @@
 "use client";
 
-import { Activity, useCallback, useEffect, useRef, useState } from "react";
+import {
+	Activity,
+	startTransition,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
-import { loadParts, pageView } from "@/components/app-parts";
+import { loadParts, pageView, semantic } from "@/components/app-parts";
 import { OpeningWorkspace } from "@/components/opening-workspace";
 import { WorkspaceView } from "@/components/workspace-view";
 import { entryInUrl, pageInUrl, workspaceInUrl } from "@/lib/address";
@@ -10,7 +17,6 @@ import { afterStart, pageShown } from "@/lib/after-start";
 import { useUpdateWatch } from "@/lib/computer-parts";
 import type { ScanOptions } from "@/lib/desktop-folder";
 import { openPages, type Pages } from "@/lib/open-pages";
-import { startSearchModel } from "@/lib/semantic";
 import { useSidebarLayout } from "@/lib/sidebar-layout";
 import type { Workspace } from "@/lib/workspace";
 import {
@@ -62,6 +68,8 @@ interface OpenOptions {
 	standIn?: boolean;
 	urlPage?: string | null;
 }
+
+const atOnce = (update: () => void): void => update();
 
 const isNamed = (error: unknown, name: string): boolean =>
 	error instanceof DOMException && error.name === name;
@@ -156,6 +164,9 @@ export function GroundApp() {
 			const { signal } = stop;
 			const mine = { id: entry.id, stop };
 			run.current = mine;
+			// The first workspace is built in short steps, so a slow phone still
+			// answers. It takes the place of the opening screen in the same step.
+			const show = openedRef.current ? atOnce : startTransition;
 			setOpening({ count: 0, entry, slow: false });
 			const change = (next: Partial<Opening>) => {
 				if (run.current === mine) {
@@ -185,7 +196,7 @@ export function GroundApp() {
 					standIn,
 				};
 				openedRef.current = next;
-				setOpened(next);
+				show(() => setOpened(next));
 				if (!standIn) {
 					setBlocked(null);
 					rememberWorkspace(entry.id).catch(() => undefined);
@@ -205,7 +216,7 @@ export function GroundApp() {
 					run.current = null;
 				}
 				if (run.current === null) {
-					setOpening(null);
+					show(() => setOpening(null));
 				}
 			}
 		},
@@ -241,7 +252,10 @@ export function GroundApp() {
 	useEffect(() => {
 		setFolderSupport(canOpenFolder());
 		afterStart(() => {
-			startSearchModel().catch(() => undefined);
+			semantic
+				.load()
+				.then(({ startSearchModel }) => startSearchModel())
+				.catch(() => undefined);
 			loadParts().catch(() => undefined);
 		});
 		start().catch(() =>

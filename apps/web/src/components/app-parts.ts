@@ -1,6 +1,6 @@
 import { later } from "@/components/later";
 import { guide } from "@/lib/open-pages";
-import { loadAll, part } from "@/lib/parts";
+import { inSteps, loadAll, part } from "@/lib/parts";
 
 /**
  * What the window does not need to show a page, each in a file of its own.
@@ -51,9 +51,13 @@ export const plugins = part(() =>
 	import("@/components/plugins").then((file) => file.Plugins)
 );
 /** A page with its editor. Fetched at the start, next to the folder being read. */
-export const pageView = part(() =>
-	import("@/components/page-view").then((file) => file.PageView)
-);
+export const pageView = part(async () => {
+	const { before, pageViewNow } = await import("@/components/page-steps");
+	await inSteps(before);
+	return pageViewNow();
+});
+/** Search by meaning: its index, kept up to date in the background. */
+export const semantic = part(() => import("@/lib/semantic"));
 /** The rows and views of a database page. */
 export const databaseView = part(async () => {
 	const [

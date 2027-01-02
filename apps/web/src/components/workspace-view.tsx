@@ -65,6 +65,7 @@ import {
 	ImportDialog,
 	NotionImportDialog,
 	SettingsDialog,
+	semantic,
 	TrashDialog,
 } from "@/components/app-parts";
 import { AskButton } from "@/components/ask-button";
@@ -113,7 +114,6 @@ import { pageSaved } from "@/lib/plugins/state";
 import { rememberRecent } from "@/lib/recent";
 import { rememberPages } from "@/lib/remembered-pages";
 import { openReport } from "@/lib/report-dialog";
-import { autoStartModel, indexPage, syncIndex } from "@/lib/semantic";
 import {
 	paletteShortcut,
 	settingsShortcut,
@@ -362,6 +362,14 @@ const useRescan = (
 	return read;
 };
 
+/** Has search by meaning read a saved page again. */
+const indexLater = (workspace: Workspace, path: string, text: string): void => {
+	semantic
+		.load()
+		.then(({ indexPage }) => indexPage(workspace, path, text))
+		.catch(() => undefined);
+};
+
 /**
  * One open workspace: a folder of Markdown pages, the page tree and the
  * editor. Another workspace gets its own view (ground-app.tsx).
@@ -542,7 +550,12 @@ export function WorkspaceView({
 	// Keep search by meaning in step with pages added, renamed or removed.
 	useEffect(() => {
 		if (tree && read) {
-			afterStart(() => syncIndex(workspace));
+			afterStart(() => {
+				semantic
+					.load()
+					.then(({ syncIndex }) => syncIndex(workspace))
+					.catch(() => undefined);
+			});
 		}
 	}, [workspace, tree, read]);
 
@@ -552,14 +565,17 @@ export function WorkspaceView({
 	useEffect(() => {
 		if (hasOwnPages) {
 			afterStart(() => {
-				autoStartModel(workspace).catch(() => undefined);
+				semantic
+					.load()
+					.then(({ autoStartModel }) => autoStartModel(workspace))
+					.catch(() => undefined);
 			});
 		}
 	}, [workspace, hasOwnPages]);
 
 	const onSaved = useCallback(
 		(path: string, text: string) => {
-			indexPage(workspace, path, text);
+			indexLater(workspace, path, text);
 			pageSaved();
 		},
 		[workspace]
@@ -882,7 +898,7 @@ export function WorkspaceView({
 			const { appendBlocks } = await changes.load();
 			const text = await appendBlocks(workspace, currentPath, to, blocks.nodes);
 			blocks.remove();
-			indexPage(workspace, to.path, text);
+			indexLater(workspace, to.path, text);
 			const count = blocks.nodes.length;
 			toast(
 				`Moved ${forCount(count, "a block", `${count} blocks`)} to ${to.title}`,

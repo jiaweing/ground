@@ -13,6 +13,7 @@ import {
 	createContext,
 	type JSX,
 	type ReactNode,
+	startTransition,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -218,7 +219,9 @@ function Chunk({
 			([entry]) => {
 				if (entry?.isIntersecting) {
 					setShown(true);
-					setNear(true);
+					// A gutter for each block is a lot at once on a slow phone: in short
+					// steps, behind the text and what is typed.
+					startTransition(() => setNear(true));
 				} else if (!node.querySelector("[data-popup-open], [data-dragging]")) {
 					// An open block menu or a drag that began here keeps its block.
 					setNear(false);

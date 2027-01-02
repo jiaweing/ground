@@ -15,6 +15,7 @@ import { mediaKind } from "@ground/markdown/urls";
 import { cn } from "@ground/ui/lib/utils";
 import {
 	type RefObject,
+	startTransition,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -250,7 +251,7 @@ export function PageView({
 		} else {
 			value.current = opened.file.value;
 			loaded.current += 1;
-			setLoads((count) => count + 1);
+			setLoads(loaded.current);
 		}
 		onSaved?.(opened.path, opened.text);
 	}, [childTitles, onSaved, onSaveState, put, workspace]);
@@ -337,14 +338,25 @@ export function PageView({
 			if (!live) {
 				return;
 			}
+			const first = pageRef.current === null;
 			pageRef.current = opened;
 			value.current = opened.file.value;
 			updated.current = null;
 			lastText.current = opened.text;
 			reached.current = opened.text;
-			setPage(opened);
 			loaded.current += 1;
-			setLoads((count) => count + 1);
+			const show = () => {
+				setPage(opened);
+				setLoads(loaded.current);
+			};
+			// The first editor is built in short steps, so a slow phone still answers.
+			// After that the old page would stay open to typing while its path and
+			// text here are already the next page's.
+			if (first) {
+				startTransition(show);
+			} else {
+				show();
+			}
 		};
 		load().catch(() => {
 			if (live) {

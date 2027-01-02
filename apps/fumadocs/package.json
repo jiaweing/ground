@@ -3,7 +3,7 @@
   "version": "0.0.71",
   "private": true,
   "scripts": {
-    "build": "bun scripts/sync-format.mjs && next build && bun scripts/place-markdown.mjs && bun scripts/paint-first.mjs",
+    "build": "bun scripts/sync-format.mjs && next build && bun scripts/place-markdown.mjs && bun ../../scripts/paint-first.mjs out",
     "deploy": "bun run build && bun x wrangler@4 deploy",
     "dev": "bun scripts/sync-format.mjs && next dev --port=4000",
     "format": "biome format --write",
