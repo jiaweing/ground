@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "../index.css";
 import Providers from "@/components/providers";
 import { MARK_FIRST_VISIT } from "@/lib/first-visit";
+import { WATCH_MISSING } from "@/lib/reload-missing";
 import { THEME_COLOR } from "@/lib/theme-color";
 
 const geistSans = Geist({
@@ -47,6 +48,8 @@ export default function RootLayout({
 			<head>
 				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant written above */}
 				<script dangerouslySetInnerHTML={{ __html: MOVED }} />
+				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from reload-missing.ts */}
+				<script dangerouslySetInnerHTML={{ __html: WATCH_MISSING }} />
 				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from first-visit.ts */}
 				<script dangerouslySetInnerHTML={{ __html: MARK_FIRST_VISIT }} />
 			</head>

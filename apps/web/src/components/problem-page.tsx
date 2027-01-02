@@ -1,6 +1,7 @@
 "use client";
 
-import { type ComponentType, lazy, Suspense } from "react";
+import { type ComponentType, lazy, Suspense, useEffect, useState } from "react";
+import { reloadMissing } from "@/lib/reload-missing";
 import { reloadApp } from "@/lib/test-problem";
 
 interface ProblemPageProps {
@@ -36,6 +37,19 @@ const ProblemScreen = lazy<ComponentType<ProblemPageProps>>(() =>
  * error pages of Next.js, so it stays small and imports no other component.
  */
 export function ProblemPage(props: ProblemPageProps) {
+	const { error } = props;
+	/** Null until it is known whether the app loads again by itself. */
+	const [reloads, setReloads] = useState<boolean | null>(null);
+	useEffect(() => setReloads(reloadMissing(error)), [error]);
+	if (reloads !== false) {
+		return (
+			<main className="flex min-h-dvh items-center justify-center bg-background text-muted-foreground text-sm">
+				<p className="m-0" role="status">
+					{reloads && "Loading Ground again\u2026"}
+				</p>
+			</main>
+		);
+	}
 	return (
 		<Suspense>
 			<ProblemScreen {...props} />

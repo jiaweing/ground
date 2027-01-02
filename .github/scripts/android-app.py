@@ -188,6 +188,20 @@ def press_handle(panel):
     time.sleep(1.5)
 
 
+def keyboard():
+    """Whether the on-screen keyboard is up."""
+    return "mInputShown=true" in shell("dumpsys input_method | grep mInputShown", check=False)
+
+
+def back():
+    shell("input keyevent 4")
+    time.sleep(1.5)
+
+
+def in_app():
+    return any(n.package == APP for n in tree()[0])
+
+
 def near(panel, other):
     return panel is not None and abs(panel.top - other.top) < 12
 
@@ -237,6 +251,11 @@ def drawers(theme):
     tap("Search")
     time.sleep(1.5)
     shot(f"{theme}-search-keyboard")
+    expect("search opens the keyboard", keyboard())
+    # Twice, so it is back at the height it had.
+    press_handle(drawer("Search"))
+    press_handle(drawer("Search"))
+    expect("a tap on the handle keeps the keyboard open", keyboard())
     shell("input keyevent 111")
     time.sleep(1.5)
     half = drawer("Search")
@@ -245,6 +264,10 @@ def drawers(theme):
     shot(f"{theme}-search-full")
     full = drawer("Search")
     expect("search pulls up", full is not None and full.top < half.top - 300)
+    press_handle(full)
+    shot(f"{theme}-search-handle")
+    expect("the handle changes its height", not near(drawer("Search"), full))
+    expect("the handle does not bring the keyboard back", not keyboard())
 
     # A long list of pages: half, full, half, closed.
     more_pages()
@@ -275,12 +298,32 @@ def drawers(theme):
     shot(f"{theme}-page-actions")
     find("Export")
 
-    # Only noted: what Android's own Back does while a drawer is open.
-    shell("input keyevent 4")
+    back()
+    expect("Back closes the page actions", in_app() and not matches(tree()[0], "Export"))
+    tap("Open pages")
+    shell("input swipe {0} {1} {0} {1} 900".format(*find(PAGE).middle))
     time.sleep(1.5)
-    nodes, _ = tree()
-    left = not any(n.package == APP for n in nodes)
-    say(f"note: Back with an open drawer {'leaves the app' if left else 'stays in the app'}")
+    find("Move to trash")
+    back()
+    expect("Back closes the menu on top", not matches(tree()[0], "Move to trash"))
+    expect("and leaves the drawer below it", drawer("Pages") is not None)
+    back()
+    expect("Back closes that drawer", in_app() and drawer("Pages") is None)
+
+    # Without a drawer Back goes to the page before, and out of the app from the first one.
+    tap("Open pages")
+    tap("Getting started")
+    tap("Open pages")
+    tap(PAGE)
+    find("Written in the older app", exact=False)
+    back()
+    find("Ground keeps your notes", exact=False)
+    say("ok: Back goes to the page before")
+    for _ in range(4):
+        back()
+        if not in_app():
+            break
+    expect("Back leaves the app from the first page", not in_app())
 
 
 failed = []

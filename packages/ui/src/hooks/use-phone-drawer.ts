@@ -1,5 +1,6 @@
 "use client";
 
+import { addLayer } from "@ground/ui/lib/back";
 import { isPhone, PHONE_QUERY } from "@ground/ui/lib/phone";
 import {
 	type Ref,
@@ -36,6 +37,7 @@ const assign = <T>(ref: Ref<T> | undefined, value: T | null) => {
  * when the finger starts on a list already scrolled. A tap on the handle
  * switches heights and typing takes the full one. While it is shown the
  * keyboard's height is kept in `--keyboard-inset`, so the drawer sits above it.
+ * At every width Back in the Android app closes it (lib/back.ts).
  * Returns the ref for the panel, joined with `ref` when the caller passes one.
  */
 export function usePhoneDrawer<T extends HTMLElement>(
@@ -56,8 +58,13 @@ export function usePhoneDrawer<T extends HTMLElement>(
 			}
 			let live = true;
 			let letGo: (() => void) | undefined;
+			const removeLayer = addLayer(
+				() => closeRef.current(),
+				() => panel.hasAttribute("data-closed")
+			);
 			detach.current = () => {
 				live = false;
+				removeLayer();
 				letGo?.();
 			};
 			import("@ground/ui/lib/phone-drawer")

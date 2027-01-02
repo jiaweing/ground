@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayer } from "@ground/ui/hooks/use-layer";
 import { SWIPE_SLOP } from "@ground/ui/lib/swipe";
 import { cn } from "@ground/ui/lib/utils";
 import {
@@ -169,6 +170,8 @@ export function Drawer({
 	}, [open]);
 
 	useEffect(() => () => window.clearTimeout(hideTimer.current), []);
+
+	useLayer(open, onClose);
 
 	// Focus moves to the drawer once, when it opens. Callers pass a new onClose
 	// on every render, so focusing in the effect below would pull the caret out

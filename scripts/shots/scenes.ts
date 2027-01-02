@@ -186,6 +186,69 @@ const problemScreen = async (page: Page): Promise<void> => {
 	await page.getByText(ERROR_ID).waitFor();
 };
 
+/** Loads the page while one of its scripts is missing, once. */
+const loadWithout = async (
+	page: Page,
+	lost: string,
+	isLost: (url: string) => boolean,
+	/** Whether the page cannot go on without it. */
+	needed: boolean
+): Promise<void> => {
+	let missed = false;
+	await page.evaluate(() => sessionStorage.removeItem("ground:reloads"));
+	await page.route("**/_next/static/**/*.js", async (route) => {
+		if (missed || !isLost(route.request().url())) {
+			await route.fallback();
+			return;
+		}
+		missed = true;
+		await route.fulfill({ body: "Not found", status: 404 });
+	});
+	const again = needed
+		? page.waitForRequest((request) => missed && request.isNavigationRequest())
+		: undefined;
+	await page.reload({ waitUntil: "commit" });
+	await again;
+	await page.getByRole("button", { name: "Page actions" }).click();
+	await page.getByRole("menuitem", { name: "Export" }).waitFor();
+	await page.unroute("**/_next/static/**/*.js");
+	if (!missed) {
+		throw new Error(`Nothing asked for ${lost}`);
+	}
+	process.stdout.write(`back without ${lost}\n`);
+};
+
+/**
+ * Right after a release some new files are missing for a moment (#53). Loses
+ * each script of the page once, then one that is fetched later, and expects the
+ * app back by itself each time.
+ */
+const missingFiles = async (page: Page): Promise<void> => {
+	await page.getByRole("button", { name: "Page actions" }).waitFor();
+	const all = await page
+		.locator("script[src]:not([nomodule])")
+		.evaluateAll((found) =>
+			found.map((one) => (one as HTMLScriptElement).src)
+		);
+	const html = await (await page.request.get(page.url())).text();
+	/** In the page itself, and not added by another script. */
+	const first = [...new Set(all)].filter((src) =>
+		html.includes(`src="${new URL(src).pathname}`)
+	);
+	await page.addInitScript(() => {
+		const { setTimeout: wait } = window;
+		// The waits are real in the app and short here.
+		window.setTimeout = ((run: TimerHandler, ms = 0) =>
+			wait(run, [2000, 10_000, 40_000].includes(ms) ? 200 : ms)) as never;
+	});
+	for (const lost of first) {
+		// biome-ignore lint/performance/noAwaitInLoops: one page loses one file at a time
+		await loadWithout(page, lost, (url) => url === lost, true);
+	}
+	// What is fetched later can also be tried again without a reload.
+	await loadWithout(page, "a later file", (url) => !first.includes(url), false);
+};
+
 /** The report of that error, and the file its stack leads back to. */
 const problemReport = async (page: Page): Promise<void> => {
 	await problemScreen(page);
@@ -2251,6 +2314,11 @@ export const SCENES: Scene[] = [
 		fresh: true,
 		name: "problem",
 		path: () => "/#test-problem",
+	},
+	{
+		act: missingFiles,
+		fresh: true,
+		name: "missing-files",
 	},
 	{
 		act: problemReport,

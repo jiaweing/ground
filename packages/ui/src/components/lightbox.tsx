@@ -1,6 +1,7 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { useLayer } from "@ground/ui/hooks/use-layer";
 import { isSwipe, SWIPE_SLOP } from "@ground/ui/lib/swipe";
 import { cn } from "@ground/ui/lib/utils";
 import { fitOf, type Size, zoomStep } from "@ground/ui/lib/zoom";
@@ -72,6 +73,7 @@ export function Lightbox({
 	/** The press that ends now moved the picture, so it is not a click. */
 	const dragged = useRef<boolean>(false);
 	const [open, setOpen] = useState(true);
+	useLayer(open, () => setOpen(false));
 	const [room, setRoom] = useState<Size>({ height: 0, width: 0 });
 	const [image, setImage] = useState<Size | null>(null);
 	const [failed, setFailed] = useState(false);

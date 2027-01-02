@@ -214,6 +214,18 @@ export const attachPhoneDrawer = (
 		}
 	};
 
+	/**
+	 * A tap on the handle, answered before the browser makes a click of it. That
+	 * click would bring back a keyboard that was put away, as the field behind it
+	 * still has the focus. An open keyboard stays, as the focus does not move.
+	 */
+	const onHandleTap = (event: TouchEvent) => {
+		if (drag && !drag.taken && event.cancelable) {
+			event.preventDefault();
+			onHandle();
+		}
+	};
+
 	const onStart = (event: TouchEvent) => {
 		if (drag?.taken) {
 			return;
@@ -322,6 +334,7 @@ export const attachPhoneDrawer = (
 	watchSize.observe(panel);
 	sync();
 	handle?.addEventListener("click", onHandle);
+	handle?.addEventListener("touchend", onHandleTap, { passive: false });
 	panel.addEventListener("click", onType);
 	panel.addEventListener("input", onType);
 	panel.addEventListener("touchstart", onStart, { passive: true });
@@ -332,6 +345,7 @@ export const attachPhoneDrawer = (
 		window.clearTimeout(settle);
 		watchSize.disconnect();
 		handle?.removeEventListener("click", onHandle);
+		handle?.removeEventListener("touchend", onHandleTap);
 		panel.removeEventListener("click", onType);
 		panel.removeEventListener("input", onType);
 		panel.removeEventListener("touchstart", onStart);
