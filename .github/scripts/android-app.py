@@ -264,9 +264,9 @@ def drawers(theme):
     start()
     tap("Open pages")
     tap("Search")
-    time.sleep(1.5)
+    up = soon(keyboard)
     shot(f"{theme}-search-keyboard")
-    expect("search opens the keyboard", keyboard())
+    expect("search opens the keyboard", up)
     # Twice, so it is back at the height it had.
     press_handle(drawer("Search"))
     press_handle(drawer("Search"))
@@ -353,7 +353,12 @@ try:
             step()
         except (RuntimeError, IndexError) as problem:
             say(f"FAILED {name}: {problem}")
-            shot(f"failed-{name.replace(', ', '-')}")
+            at = f"failed-{name.replace(', ', '-')}"
+            # First the log: the phone keeps only the newest lines.
+            (OUT / f"{at}-logcat.txt").write_text(
+                adb("logcat", "-d", "-t", "4000", check=False), encoding="utf-8"
+            )
+            shot(at)
             failed.append(name)
 finally:
     (OUT / "logcat.txt").write_text(
