@@ -77,7 +77,8 @@ const activeView = (page: Page): Promise<string[]> =>
 		.then((names) => names.map((name) => name.trim()));
 
 export async function expectView(page: Page, name: string): Promise<void> {
-	await page.waitForTimeout(300);
+	// On phones the views slide, and their tabs with them.
+	await page.waitForTimeout(500);
 	const active = await activeView(page);
 	if (!active.includes(name)) {
 		throw new Error(`Expected the ${name} view, found ${active.join(", ")}`);

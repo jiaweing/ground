@@ -17,54 +17,46 @@ const OWN =
 // One finger swipes one thing at a time, so one swipe is kept for all.
 let swipe: {
 	area: EventTarget;
-	/** A list that scrolls sideways under the finger has more to this side. */
-	held: { left: boolean; right: boolean };
 	t: number;
 	x: number;
 	y: number;
 } | null = null;
-/** The touch an inner area took already: a month inside a database. */
-let taken: Event | null = null;
 
 const cancel = () => {
 	swipe = null;
 };
 
 /**
- * Which ways a swipe from `target` belongs to what is under the finger, up to
- * `area`: a map, a slider or a field takes both. So does anything that scrolls
- * sideways, unless `atEdge` lets a swipe pass once it has no more to show.
+ * Whether a swipe from `target` belongs to what is under the finger, up to
+ * `area`: a map, a slider, a field, and anything that scrolls sideways.
  */
-const heldBy = (target: Element, area: Element, atEdge: boolean) => {
-	const held = { left: false, right: false };
+const isHeld = (target: Element, area: Element): boolean => {
 	let node: Element | null = target;
 	while (node) {
 		const style = getComputedStyle(node);
-		if (node.matches(OWN) || style.touchAction === "none") {
-			return { left: true, right: true };
-		}
-		const more = node.scrollWidth - node.clientWidth;
-		if (more > 1 && ["auto", "scroll"].includes(style.overflowX)) {
-			held.left ||= !atEdge || node.scrollLeft < more - 1;
-			held.right ||= !atEdge || node.scrollLeft > 1;
+		if (
+			node.matches(OWN) ||
+			style.touchAction === "none" ||
+			(node.scrollWidth - node.clientWidth > 1 &&
+				["auto", "scroll"].includes(style.overflowX))
+		) {
+			return true;
 		}
 		if (node === area) {
 			break;
 		}
 		node = node.parentElement;
 	}
-	return held;
+	return false;
 };
 
 /**
  * Handlers that call `onSwipe` with 1 when a finger flicks an area to the left
  * (the next one) and -1 to the right (the one before), on phones only. Always
- * next to buttons or tabs that do the same (docs/design/app-ui.md, Touch).
+ * next to buttons that do the same. What has tabs slides under the finger
+ * instead: `useTabSlide` (docs/design/app-ui.md, Touch).
  */
-export function swipeBetween(
-	onSwipe: (step: -1 | 1) => void,
-	{ atEdge = false }: { atEdge?: boolean } = {}
-) {
+export function swipeBetween(onSwipe: (step: -1 | 1) => void) {
 	return {
 		onTouchCancel: cancel,
 		onTouchEnd: (event: TouchEvent) => {
@@ -79,34 +71,29 @@ export function swipeBetween(
 			if (performance.now() - started.t > LONGEST) {
 				return;
 			}
-			if (!started.held.left && isSwipe(dx, dy, "left", DISTANCE)) {
+			if (isSwipe(dx, dy, "left", DISTANCE)) {
 				onSwipe(1);
-			} else if (!started.held.right && isSwipe(dx, dy, "right", DISTANCE)) {
+			} else if (isSwipe(dx, dy, "right", DISTANCE)) {
 				onSwipe(-1);
 			}
 		},
 		onTouchStart: (event: TouchEvent) => {
-			const { currentTarget: area, nativeEvent, target } = event;
+			const { currentTarget: area, target } = event;
 			// A menu opened from here is a child in React, not on the page.
 			if (!(target instanceof Element && area.contains(target))) {
 				return;
 			}
-			if (taken === nativeEvent) {
-				return;
-			}
-			taken = nativeEvent;
 			swipe = null;
 			const { 0: touch } = event.touches;
 			if (!touch || event.touches.length > 1 || !isPhone()) {
 				return;
 			}
 			const x = touch.clientX;
-			if (x < EDGE || x > window.innerWidth - EDGE) {
+			if (x < EDGE || x > window.innerWidth - EDGE || isHeld(target, area)) {
 				return;
 			}
 			swipe = {
 				area,
-				held: heldBy(target, area, atEdge),
 				t: performance.now(),
 				x,
 				y: touch.clientY,

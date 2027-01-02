@@ -14,6 +14,7 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@ground/ui/components/dropdown-menu";
+import { TAB, TAB_BAR, TabMark } from "@ground/ui/components/tab-slide";
 import { cn } from "@ground/ui/lib/utils";
 import {
 	CalendarDays,
@@ -26,7 +27,7 @@ import {
 	SquareKanban,
 	Table2,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { canGroupBy } from "@/lib/database-values";
 import { placePropertyOf } from "@/lib/places";
 import { datePropertyOf, endPropertyOf } from "@/lib/view-dates";
@@ -62,11 +63,13 @@ const ICON_BUTTON =
 
 export function ViewTabs({
 	active,
+	mark,
 	onAdd,
 	onPick,
 	views,
 }: {
 	active: View;
+	mark: RefObject<HTMLElement | null>;
 	onAdd: (type: ViewType) => void;
 	onPick: (id: string) => void;
 	views: View[];
@@ -78,7 +81,8 @@ export function ViewTabs({
 		const tab = box?.querySelector<HTMLElement>(
 			`[data-view-tab="${CSS.escape(active.id)}"]`
 		);
-		if (!(box && tab)) {
+		// A slide brings its tab into sight on the way.
+		if (!(box && tab) || "sliding" in box.dataset) {
 			return;
 		}
 		const left = tab.offsetLeft;
@@ -91,7 +95,10 @@ export function ViewTabs({
 	}, [active.id]);
 	return (
 		<div
-			className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
+			className={cn(
+				TAB_BAR,
+				"flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
+			)}
 			ref={strip}
 		>
 			{views.map((view) => {
@@ -102,8 +109,10 @@ export function ViewTabs({
 						aria-current={current ? "page" : undefined}
 						className={cn(
 							"flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted",
-							current && "bg-accent font-medium text-foreground"
+							current && "bg-accent font-medium text-foreground",
+							TAB
 						)}
+						data-tab={view.id}
 						data-view-tab={view.id}
 						key={view.id}
 						onClick={() => onPick(view.id)}
@@ -130,6 +139,7 @@ export function ViewTabs({
 					})}
 				</DropdownMenuContent>
 			</DropdownMenu>
+			<TabMark className="rounded-xl" mark={mark} />
 		</div>
 	);
 }

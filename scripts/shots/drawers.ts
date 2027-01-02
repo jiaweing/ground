@@ -7,128 +7,19 @@ import {
 	type WorkspaceFile,
 	writeFiles,
 } from "./database";
-import { sampleFiles } from "./samples";
+import { flick, glide, type Point, say } from "./finger";
 import type { Scene } from "./scenes";
 
 /**
- * The phone drawer and the touch gestures, driven with a real finger: touches
- * go in through the browser's own input, at a pace of their own, and the page
- * says how fast they came. Every scene prints what it measured.
+ * The phone drawer and the touch gestures, driven with a real finger
+ * (finger.ts). Every scene prints what it measured.
  */
 
-interface Point {
-	x: number;
-	y: number;
-}
-
-const FRAME_MS = 16;
 /** The drawer's slide and a little more. */
 const SETTLE_MS = 450;
-/** From this speed on, in px per ms, a finger counts as flicking. */
-const FLICK = 0.4;
-
-const say = (text: string): void => {
-	process.stdout.write(`measure ${text}\n`);
-};
-
-const pause = (ms: number): Promise<void> =>
-	new Promise((done) => {
-		setTimeout(done, Math.max(0, ms));
-	});
-
-/**
- * Moves a finger from one point to another in `ms`, rests it for `rest` ms and
- * lifts it. The moves go out on time, whatever the page is busy with. Returns
- * the speed the page saw, in px per ms.
- */
-async function glide(
-	page: Page,
-	from: Point,
-	to: Point,
-	{ ms, rest = 0 }: { ms: number; rest?: number }
-): Promise<number> {
-	await page.evaluate(() => {
-		const seen: [time: number, x: number, y: number][] = [];
-		Object.assign(window, { shotsFinger: seen });
-		const note = (event: TouchEvent) => {
-			const { 0: touch } = event.changedTouches;
-			if (touch) {
-				seen.push([event.timeStamp, touch.clientX, touch.clientY]);
-			}
-		};
-		const options = { capture: true, passive: true };
-		window.addEventListener("touchstart", note, options);
-		window.addEventListener("touchmove", note, options);
-		window.addEventListener(
-			"touchend",
-			() => {
-				window.removeEventListener("touchstart", note, options);
-				window.removeEventListener("touchmove", note, options);
-			},
-			{ capture: true, once: true }
-		);
-	});
-	const client = await page.context().newCDPSession(page);
-	const sent: Promise<unknown>[] = [];
-	const send = (
-		type: "touchEnd" | "touchMove" | "touchStart",
-		touchPoints: Point[]
-	) => {
-		sent.push(client.send("Input.dispatchTouchEvent", { touchPoints, type }));
-	};
-	const steps = Math.max(2, Math.round(ms / FRAME_MS));
-	const began = performance.now();
-	send("touchStart", [from]);
-	for (let step = 1; step <= steps; step += 1) {
-		// biome-ignore lint/performance/noAwaitInLoops: each move has its own time
-		await pause(began + (step * ms) / steps - performance.now());
-		send("touchMove", [
-			{
-				x: from.x + ((to.x - from.x) * step) / steps,
-				y: from.y + ((to.y - from.y) * step) / steps,
-			},
-		]);
-	}
-	await pause(rest);
-	send("touchEnd", []);
-	await Promise.all(sent);
-	await client.detach();
-	const seen = await page.evaluate(
-		() =>
-			(window as unknown as { shotsFinger: [number, number, number][] })
-				.shotsFinger
-	);
-	const [first] = seen;
-	const last = seen.at(-1);
-	if (!(first && last) || last[0] <= first[0]) {
-		throw new Error("The page saw no finger move");
-	}
-	return (
-		Math.hypot(last[1] - first[1], last[2] - first[2]) / (last[0] - first[0])
-	);
-}
-
 /** A finger that takes its time and rests before it lifts: no flick. */
 const pull = (page: Page, from: Point, by: number): Promise<number> =>
 	glide(page, from, { x: from.x, y: from.y + by }, { ms: 600, rest: 160 });
-
-/** A quick flick, up or down by `by` or sideways by `across`. */
-async function flick(
-	page: Page,
-	from: Point,
-	{ across = 0, by = 0 }: { across?: number; by?: number }
-): Promise<number> {
-	const speed = await glide(
-		page,
-		from,
-		{ x: from.x + across, y: from.y + by },
-		{ ms: 110 }
-	);
-	if (speed < FLICK) {
-		throw new Error(`The finger was too slow for a flick: ${speed.toFixed(2)}`);
-	}
-	return speed;
-}
 
 interface Drawer {
 	bottom: number;
@@ -572,33 +463,9 @@ const stillDrawer: Scene["act"] = async (page) => {
 	}
 };
 
-/** Views and months, each beside its tabs and its buttons. */
-const swipeViews: Scene["act"] = async (page, { shot }) => {
-	await openErrands(page, "list");
-	const box = await dbArea(page).getByText("Water the plants").boundingBox();
-	const row = { x: middleX, y: (box?.y ?? 400) + 10 };
-	let speed = await flick(page, { ...row, x: 290 }, { across: -160 });
-	say(`swipe to the next view at ${speed.toFixed(2)} px/ms`);
-	await expectView(page, "Gallery");
-	await shot?.("gallery");
-	speed = await flick(page, { ...row, x: 100 }, { across: 160 });
-	say(`swipe back at ${speed.toFixed(2)} px/ms`);
-	await expectView(page, "List");
-	// At the first view there is nothing before it, and a slow drag is no swipe.
-	await flick(page, { ...row, x: 100 }, { across: 160 });
-	await expectView(page, "List");
-	await glide(
-		page,
-		{ ...row, x: 290 },
-		{ ...row, x: 120 },
-		{ ms: 800, rest: 100 }
-	);
-	await expectView(page, "List");
-	await dbArea(page)
-		.locator("[data-view-tab]")
-		.filter({ hasText: "Calendar" })
-		.tap();
-	await expectView(page, "Calendar");
+/** A flick turns the months of a calendar; the view stays. */
+const swipeMonths: Scene["act"] = async (page, { shot }) => {
+	await openErrands(page, "calendar");
 	const month = dbArea(page).locator("[data-month]");
 	const names = [await month.getAttribute("data-month")];
 	const grid = { x: 290, y: 480 };
@@ -613,53 +480,6 @@ const swipeViews: Scene["act"] = async (page, { shot }) => {
 	await expectView(page, "Calendar");
 	if (names[0] === names[1] || names[0] !== names[2]) {
 		throw new Error(`The months did not follow: ${names.join(", ")}`);
-	}
-};
-
-/** The sheets of a spreadsheet, once one has no more columns to that side. */
-const swipeSheets: Scene["act"] = async (page, { shot }) => {
-	const book = (await sampleFiles(page))["Budget.xlsx"];
-	if (!book) {
-		throw new Error("The sample files have no Budget.xlsx");
-	}
-	await guideOpen(page);
-	await writeFiles(page, [["Budget.xlsx", book, "base64"]]);
-	await page.reload();
-	await guideOpen(page);
-	await page.getByRole("button", { name: "Open pages" }).tap();
-	await page
-		.getByRole("dialog")
-		.getByRole("button", { exact: true, name: "Budget.xlsx" })
-		.tap();
-	const grid = page.locator('[data-slot="file-scroll"]');
-	await grid.waitFor();
-	await page.waitForTimeout(600);
-	const shown = () =>
-		page.locator('[role="tab"][aria-selected="true"]').textContent();
-	const names = [await shown()];
-	const more = await grid.evaluate((box) => box.scrollWidth - box.clientWidth);
-	if (more > 1) {
-		// With columns left on that side a flick scrolls them and the sheet stays.
-		await flick(page, { x: 290, y: 400 }, { across: -160 });
-		await page.waitForTimeout(600);
-		names.push(await shown());
-		await grid.evaluate((box) => box.scrollTo(box.scrollWidth, 0));
-		await page.waitForTimeout(200);
-	}
-	say(`first sheet: ${more}px wider than the screen, ${names.join(", ")}`);
-	if (names.some((name) => name !== "Costs")) {
-		throw new Error("The sheet changed before its columns ran out");
-	}
-	await flick(page, { x: 290, y: 400 }, { across: -160 });
-	await page.waitForTimeout(500);
-	const next = await shown();
-	await shot?.("next");
-	await flick(page, { x: 100, y: 400 }, { across: 160 });
-	await page.waitForTimeout(500);
-	const back = await shown();
-	say(`sheets: ${next}, then ${back}`);
-	if (next !== "Steps" || back !== "Costs") {
-		throw new Error(`The sheets did not follow: ${next}, then ${back}`);
 	}
 };
 
@@ -814,8 +634,7 @@ export const DRAWER_SCENES: Scene[] = [
 	phone("drawer-short", shortDrawer),
 	phone("drawer-footer", footerDrawer),
 	phone("drawer-still", stillDrawer),
-	phone("swipe-views", swipeViews),
-	phone("swipe-sheets", swipeSheets),
+	phone("swipe-months", swipeMonths),
 	phone("hold-trash", holdTrash),
 	phone("hold-page", holdPage),
 	{

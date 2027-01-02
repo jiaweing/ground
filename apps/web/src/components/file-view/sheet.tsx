@@ -1,13 +1,20 @@
 // biome-ignore-all lint/a11y: a table element cannot place only the cells in view; the roles read the same, and nothing in it takes focus
 "use client";
 
+import {
+	TAB,
+	TAB_BAR,
+	TabMark,
+	TabPanes,
+} from "@ground/ui/components/tab-slide";
+import { useTabSlide } from "@ground/ui/hooks/use-tab-slide";
+import { isPhone } from "@ground/ui/lib/phone";
 import { cn } from "@ground/ui/lib/utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ViewerProps } from "@/components/file-view/viewer";
 import type { SheetReply, SheetRequest } from "@/lib/sheet-worker";
 import { columnLetters, type Sheet, type SheetRow, textOf } from "@/lib/sheets";
-import { swipeBetween } from "@/lib/swipe-between";
 
 const ROW = 30;
 /** The column of row numbers; `w-[52px]` below. */
@@ -21,15 +28,25 @@ const BAND = ["", "bg-muted/50"];
 /** A spreadsheet, sheet by sheet, with the values Excel last worked out. */
 export function SheetView({ handle, name, onFail, onReady }: ViewerProps) {
 	const [sheets, setSheets] = useState<Sheet[] | null>(null);
-	const [shown, setShown] = useState(0);
+	const [shown, setShown] = useState("0");
 	const tabs = useRef<HTMLDivElement>(null);
+	// A sheet slides once it has no more columns on the side the finger pulls.
+	const slide = useTabSlide({
+		atEdge: true,
+		onTab: setShown,
+		phone: isPhone,
+		tab: shown,
+		tabs: sheets?.map((_, index) => `${index}`) ?? [],
+	});
 
-	// A swipe can reach a sheet whose tab is out of sight.
+	// On phones the slide brings the tab into sight.
 	useEffect(() => {
-		tabs.current?.children[shown]?.scrollIntoView({
-			block: "nearest",
-			inline: "nearest",
-		});
+		if (!isPhone()) {
+			tabs.current?.children[Number(shown)]?.scrollIntoView({
+				block: "nearest",
+				inline: "nearest",
+			});
+		}
 	}, [shown]);
 
 	useEffect(() => {
@@ -64,55 +81,53 @@ export function SheetView({ handle, name, onFail, onReady }: ViewerProps) {
 		};
 	}, [handle, name, onFail, onReady]);
 
-	const sheet = sheets?.[shown];
-	if (!(sheets && sheet)) {
+	if (!sheets) {
 		return null;
 	}
-	// A flick goes to the sheet beside it, once this one has no more columns there.
-	const swipe = swipeBetween(
-		(step) => {
-			if (sheets[shown + step]) {
-				setShown(shown + step);
-			}
-		},
-		{ atEdge: true }
-	);
 	return (
 		<>
-			{sheet.rows.length > 0 ? (
-				<SheetGrid key={shown} sheet={sheet} {...swipe} />
-			) : (
-				<p
-					className="flex flex-1 items-center justify-center text-muted-foreground text-sm"
-					{...swipe}
-				>
-					This sheet is empty.
-				</p>
-			)}
+			<TabPanes fill slide={slide} tab={shown}>
+				{(each) => {
+					const sheet = sheets[Number(each)];
+					return sheet && sheet.rows.length > 0 ? (
+						<SheetGrid sheet={sheet} />
+					) : (
+						<p className="flex flex-1 items-center justify-center text-muted-foreground text-sm">
+							This sheet is empty.
+						</p>
+					);
+				}}
+			</TabPanes>
 			{sheets.length > 1 ? (
 				<div
 					aria-label="Sheets"
-					className="flex shrink-0 gap-1 overflow-x-auto px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]"
+					className={cn(
+						TAB_BAR,
+						"flex shrink-0 gap-1 overflow-x-auto px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]"
+					)}
 					ref={tabs}
 					role="tablist"
 				>
 					{sheets.map((each, index) => (
 						<button
-							aria-selected={index === shown}
+							aria-selected={`${index}` === shown}
 							className={cn(
 								"tap-h h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-sm outline-none hover:bg-accent focus-visible:bg-accent",
-								index === shown
-									? "bg-muted font-medium"
-									: "text-muted-foreground"
+								`${index}` === shown
+									? "bg-muted font-medium max-md:bg-accent"
+									: "text-muted-foreground",
+								TAB
 							)}
+							data-tab={index}
 							key={each.name}
-							onClick={() => setShown(index)}
+							onClick={() => slide.to(`${index}`)}
 							role="tab"
 							type="button"
 						>
 							{each.name}
 						</button>
 					))}
+					<TabMark className="rounded-full" mark={slide.mark} />
 				</div>
 			) : null}
 		</>
@@ -120,10 +135,7 @@ export function SheetView({ handle, name, onFail, onReady }: ViewerProps) {
 }
 
 /** One sheet: only the rows and columns in view are on the page. */
-function SheetGrid({
-	sheet,
-	...props
-}: ComponentProps<"div"> & { sheet: Sheet }) {
+function SheetGrid({ sheet }: { sheet: Sheet }) {
 	"use no memo";
 	const scroll = useRef<HTMLDivElement>(null);
 	const rows = useVirtualizer({
@@ -149,7 +161,6 @@ function SheetGrid({
 			className="min-h-0 flex-1 overflow-auto"
 			data-slot="file-scroll"
 			ref={scroll}
-			{...props}
 		>
 			<div
 				aria-colcount={sheet.columns.length}

@@ -15,6 +15,7 @@ import {
 import { DATABASE_VIEW_SCENES } from "./database-views";
 import { DRAWER_SCENES } from "./drawers";
 import { sampleFiles, zip } from "./samples";
+import { SLIDE_SCENES } from "./tab-slide";
 
 export interface Variant {
 	height: number;
@@ -2193,6 +2194,7 @@ export const SCENES: Scene[] = [
 	...DATABASE_SCENES,
 	...DATABASE_VIEW_SCENES,
 	...DRAWER_SCENES,
+	...SLIDE_SCENES,
 	{
 		act: (page) => guideOpen(page),
 		fresh: true,

@@ -20,6 +20,9 @@ import {
 	viewToFrontMatter,
 } from "@ground/core/model/view";
 import { Button } from "@ground/ui/components/button";
+import { TabPanes } from "@ground/ui/components/tab-slide";
+import { useTabSlide } from "@ground/ui/hooks/use-tab-slide";
+import { isPhone } from "@ground/ui/lib/phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DatabaseBoard } from "@/components/database-board";
@@ -42,7 +45,6 @@ import {
 } from "@/lib/pages";
 import { part, usePart } from "@/lib/parts";
 import { placePropertyOf } from "@/lib/places";
-import { swipeBetween } from "@/lib/swipe-between";
 import { datePropertyOf, endPropertyOf } from "@/lib/view-dates";
 import { groupPropertyOf, setUpView } from "@/lib/view-setup";
 import type { Workspace } from "@/lib/workspace";
@@ -329,6 +331,98 @@ const sortsFor = (schema: DatabaseSchema, view: View): Sort[] => {
 		: view.sorts;
 };
 
+/** Adds a row that shows in the view, and opens it. */
+const addRow = (
+	create: (values: Props) => Promise<DatabaseRow>,
+	schema: DatabaseSchema,
+	view: View,
+	onOpenRow: (path: string) => void,
+	values: Props = {}
+) =>
+	create({ ...valuesForView(schema, view), ...values }).then(
+		(row) => onOpenRow(row.path),
+		() => toast.error("The row could not be added to the folder.")
+	);
+
+/** One view under its tab: its rules and its rows. */
+function ViewPane({
+	onCreate,
+	onEdit,
+	onOpenFilter,
+	onOpenRow,
+	onOpenSort,
+	onRestore,
+	onSetUp,
+	onSortsChange,
+	onTrash,
+	onZoom,
+	place,
+	rows,
+	schema,
+	view,
+}: Omit<BodyProps, "onCreate" | "onTrash" | "storageKey"> & {
+	onCreate: (values: Props) => Promise<DatabaseRow>;
+	onOpenFilter: () => void;
+	onOpenSort: () => void;
+	onRestore: (paths: string[]) => void;
+	onSortsChange: (id: string, sorts: Sort[]) => void;
+	onTrash: (paths: string[]) => void;
+	/** What this view keeps in the browser goes by this. */
+	place: string;
+}) {
+	const shown = applyView(
+		rows,
+		schema,
+		{ filter: view.filter, sorts: sortsFor(schema, view) },
+		rowValue
+	);
+	const keepSorts = useCallback(
+		(sorts: Sort[]) => onSortsChange(view.id, sorts),
+		[onSortsChange, view.id]
+	);
+	return (
+		<>
+			<div className="pt-1.5">
+				<RuleChips
+					onOpenFilter={onOpenFilter}
+					onOpenSort={onOpenSort}
+					schema={schema}
+					view={view}
+				/>
+			</div>
+			{view.type === "table" ? (
+				<DatabaseTable
+					onCreate={() => onCreate(valuesForView(schema, view))}
+					onEdit={onEdit}
+					onOpenRow={onOpenRow}
+					onRestore={onRestore}
+					onSortsChange={keepSorts}
+					onTrash={onTrash}
+					rows={shown}
+					schema={schema}
+					storageKey={`ground:grid-view:${place}`}
+					view={view}
+				/>
+			) : (
+				<ViewBody
+					onCreate={(values) =>
+						addRow(onCreate, schema, view, onOpenRow, values)
+					}
+					onEdit={onEdit}
+					onOpenRow={onOpenRow}
+					onSetUp={onSetUp}
+					onTrash={(rowPath) => onTrash([rowPath])}
+					onZoom={onZoom}
+					rows={shown}
+					schema={schema}
+					storageKey={`ground:view-place:${place}:${view.type}`}
+					view={view}
+				/>
+			)}
+		</>
+	);
+}
+
 export function DatabaseView({
 	onChanged,
 	onOpenRow,
@@ -442,6 +536,28 @@ export function DatabaseView({
 		url.searchParams.set(VIEW_PARAM, id);
 		window.history.pushState(window.history.state, "", url.toString());
 	};
+
+	// On phones the views slide under their tabs. In a calendar a finger turns
+	// the months, so there only a tap on a tab does.
+	const slide = useTabSlide({
+		atEdge: true,
+		drag: view.type !== "calendar",
+		onTab: pick,
+		phone: isPhone,
+		tab: view.id,
+		tabs: views.map(({ id }) => id),
+	});
+
+	// A map that slides in is fetched before a finger gets to it.
+	const at = views.indexOf(view);
+	const mapBeside = [views[at - 1], views[at + 1]].some(
+		(item) => item?.type === "map"
+	);
+	useEffect(() => {
+		if (mapBeside && isPhone()) {
+			mapPart.load().catch(() => undefined);
+		}
+	}, [mapBeside]);
 
 	// Back and Forward between views of this database.
 	useEffect(() => {
@@ -610,17 +726,11 @@ export function DatabaseView({
 		[workspace, path, onChanged]
 	);
 
-	const newRow = (values: Props = {}) =>
-		create({ ...valuesForView(schema, view), ...values }).then(
-			(row) => onOpenRow(row.path),
-			() => toast.error("The row could not be added to the folder.")
-		);
-
 	const onSortsChange = useCallback(
-		(sorts: Sort[]) => {
+		(id: string, sorts: Sort[]) => {
 			setViews((list) => {
 				const next = list.map((item) =>
-					item.id === view.id ? { ...item, sorts } : item
+					item.id === id ? { ...item, sorts } : item
 				);
 				pending.current = next;
 				if (timer.current) {
@@ -630,32 +740,23 @@ export function DatabaseView({
 				return next;
 			});
 		},
-		[view.id, flush]
+		[flush]
 	);
 
 	if (!rows) {
 		return null;
 	}
 
-	const shown = applyView(
-		rows,
-		schema,
-		{ filter: view.filter, sorts: sortsFor(schema, view) },
-		rowValue
-	);
-
-	// A flick goes to the view beside it, as a tap on its tab does.
-	const swipe = swipeBetween((step) => {
-		const next = views[views.findIndex(({ id }) => id === view.id) + step];
-		if (next) {
-			pick(next.id);
-		}
-	});
-
 	return (
-		<div className="mb-2 flex flex-col" {...swipe}>
+		<div className="mb-2 flex flex-col">
 			<div className="flex h-9 items-center gap-1">
-				<ViewTabs active={view} onAdd={addView} onPick={pick} views={views} />
+				<ViewTabs
+					active={view}
+					mark={slide.mark}
+					onAdd={addView}
+					onPick={slide.to}
+					views={views}
+				/>
 				<FilterMenu
 					onChange={(filter: FilterGroup | null) => changeView({ filter })}
 					onOpenChange={(next) => setOpen(next ? "filter" : null)}
@@ -679,47 +780,41 @@ export function DatabaseView({
 					view={view}
 					views={views}
 				/>
-				<Button className="ml-1 h-7 px-2.5" onClick={() => newRow()} size="sm">
+				<Button
+					className="ml-1 h-7 px-2.5"
+					onClick={() => addRow(create, schema, view, onOpenRow)}
+					size="sm"
+				>
 					New
 				</Button>
 			</div>
-			<div className="pt-1.5">
-				<RuleChips
-					onOpenFilter={() => setOpen("filter")}
-					onOpenSort={() => setOpen("sort")}
-					schema={schema}
-					view={view}
-				/>
-			</div>
-			{view.type === "table" ? (
-				<DatabaseTable
-					key={view.id}
-					onCreate={() => create(valuesForView(schema, view))}
-					onEdit={edit}
-					onOpenRow={onOpenRow}
-					onRestore={restore}
-					onSortsChange={onSortsChange}
-					onTrash={trash}
-					rows={shown}
-					schema={schema}
-					storageKey={`ground:grid-view:${workspace.id}:${path}:${view.id}`}
-					view={view}
-				/>
-			) : (
-				<ViewBody
-					key={view.id}
-					onCreate={newRow}
-					onEdit={edit}
-					onOpenRow={onOpenRow}
-					onSetUp={() => showAs(view.type)}
-					onTrash={(rowPath) => trash([rowPath])}
-					onZoom={(zoom) => changeView({ zoom })}
-					rows={shown}
-					schema={schema}
-					storageKey={`ground:view-place:${workspace.id}:${path}:${view.id}:${view.type}`}
-					view={view}
-				/>
-			)}
+			<TabPanes
+				className="scroll-mt-12 max-md:-mx-5 max-md:px-5"
+				slide={slide}
+				tab={view.id}
+			>
+				{(id) => {
+					const each = views.find((item) => item.id === id) ?? view;
+					return (
+						<ViewPane
+							onCreate={create}
+							onEdit={edit}
+							onOpenFilter={() => setOpen("filter")}
+							onOpenRow={onOpenRow}
+							onOpenSort={() => setOpen("sort")}
+							onRestore={restore}
+							onSetUp={() => showAs(each.type)}
+							onSortsChange={onSortsChange}
+							onTrash={trash}
+							onZoom={(zoom) => changeView({ zoom })}
+							place={`${workspace.id}:${path}:${each.id}`}
+							rows={rows}
+							schema={schema}
+							view={each}
+						/>
+					);
+				}}
+			</TabPanes>
 		</div>
 	);
 }
