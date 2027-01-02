@@ -106,9 +106,13 @@ const openMove = async (
 	path: string,
 	{ mobile }: Variant
 ): Promise<void> => {
+	if (mobile) {
+		// The sheets of the move before are still on their way out.
+		await page.getByRole("dialog").first().waitFor({ state: "detached" });
+	}
 	const rows = mobile ? page.getByRole("dialog") : page.locator("aside");
 	const row = rows.locator(`[data-tree-path="${path}"] [data-row-main]`);
-	if (mobile && !(await row.isVisible())) {
+	if (mobile) {
 		await page.getByRole("button", { name: "Open pages" }).click();
 	}
 	await row.click({ button: "right" });

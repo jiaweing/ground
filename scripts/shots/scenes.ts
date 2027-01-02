@@ -1947,6 +1947,7 @@ const FILE_SCENES: Scene[] = [
 		act: async (page, { variant }) => {
 			await openTrip(page, variant);
 			await page.keyboard.press("ControlOrMeta+k");
+			await page.getByPlaceholder("Search pages or type a command").waitFor();
 			await page.keyboard.type("coast");
 			await page.getByRole("option", { name: "Coast guide.pdf" }).waitFor();
 			await page.getByRole("option", { name: "Coast talk.pptx" }).waitFor();

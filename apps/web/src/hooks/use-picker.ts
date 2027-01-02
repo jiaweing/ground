@@ -8,6 +8,19 @@ export interface Forgettable {
 	value: string;
 }
 
+/**
+ * Counts how often a dialog has opened, as the key of what is in it. A sheet
+ * that opens again while it still slides away keeps its content otherwise, with
+ * the old text and the old recent rows.
+ */
+export const useOpening = (isOpen: boolean): number => {
+	const [last, setLast] = useState({ count: 0, isOpen });
+	if (last.isOpen !== isOpen) {
+		setLast({ count: last.count + (isOpen ? 1 : 0), isOpen });
+	}
+	return last.count;
+};
+
 /** Ctrl or ⌘ + Z. */
 export const isUndo = ({
 	altKey,

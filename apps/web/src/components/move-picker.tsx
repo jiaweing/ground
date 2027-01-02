@@ -25,7 +25,7 @@ import {
 	UndoLine,
 } from "@/components/picker-parts";
 import { useForget, useMemory } from "@/hooks/use-memory";
-import { usePicker } from "@/hooks/use-picker";
+import { useOpening, usePicker } from "@/hooks/use-picker";
 import { type DropPlace, moveTargets, topLevelTarget } from "@/lib/page-moves";
 import { search, topOf } from "@/lib/picker-rules";
 import { memoryOf, PLACES, TOP_LEVEL } from "@/lib/recent";
@@ -76,6 +76,7 @@ export function MovePicker({
 	workspace: Workspace;
 }) {
 	const searchRef = useRef<HTMLInputElement | null>(null);
+	const opening = useOpening(open);
 	const [only] = moving;
 	const title =
 		moving.length > 1 ? `Move ${moving.length} pages` : `Move ${only?.title}`;
@@ -105,6 +106,7 @@ export function MovePicker({
 				</DialogClose>
 			</div>
 			<MoveList
+				key={opening}
 				moving={moving}
 				nodes={nodes}
 				onPick={(target, place) => {
@@ -118,7 +120,7 @@ export function MovePicker({
 	);
 }
 
-/** The search and the places; it mounts with the sheet, so each opening starts blank. */
+/** The search and the places; each opening has its own, so it starts blank. */
 function MoveList({
 	moving,
 	nodes,

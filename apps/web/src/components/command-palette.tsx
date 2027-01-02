@@ -50,7 +50,7 @@ import {
 } from "@/components/picker-parts";
 import { WorkspaceIcon } from "@/components/workspace-name";
 import { useForget, useMemory } from "@/hooks/use-memory";
-import { usePicker } from "@/hooks/use-picker";
+import { useOpening, usePicker } from "@/hooks/use-picker";
 import { chatReady, useChatModel } from "@/lib/chat-model";
 import { type Found, TYPO } from "@/lib/find";
 import { openDocs } from "@/lib/help";
@@ -159,6 +159,7 @@ export function CommandPalette(props: PaletteProps) {
 	const { onOpenChange, open, tree, workspace } = props;
 	const [texts, setTexts] = useState<ReadonlyMap<string, string[]>>(new Map());
 	const { active: model } = useSearchModel();
+	const opening = useOpening(open);
 	const pages = useMemo(() => pagesOf(tree), [tree]);
 
 	// Read every page when the palette opens, so the text search sees the latest saves.
@@ -201,12 +202,12 @@ export function CommandPalette(props: PaletteProps) {
 			open={open}
 			title="Search"
 		>
-			<PaletteBody {...props} pages={pages} texts={texts} />
+			<PaletteBody {...props} key={opening} pages={pages} texts={texts} />
 		</CommandDialog>
 	);
 }
 
-/** The search and its rows; it mounts with the dialog, so each opening starts blank. */
+/** The search and its rows; each opening has its own, so it starts blank. */
 function PaletteBody({
 	dictate,
 	entries,
