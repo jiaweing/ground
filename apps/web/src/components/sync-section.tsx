@@ -7,7 +7,7 @@ import { Dialog } from "@ground/ui/components/dialog";
 import { Input } from "@ground/ui/components/input";
 import { Switch } from "@ground/ui/components/switch";
 import { MonitorSmartphoneIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { PairingDialog, type PairingSide } from "@/components/pairing-dialog";
 import { ProgressBar } from "@/components/progress-bar";
 import { SecondaryButton } from "@/components/secondary-button";
@@ -77,13 +77,7 @@ export function SyncSection({
 	);
 }
 
-function Failed({
-	failure,
-	folder,
-}: {
-	failure: SyncFailure;
-	folder: string;
-}) {
+function Failed({ failure, folder }: { failure: SyncFailure; folder: string }) {
 	const copied = failure.reason === "key-missing";
 	return (
 		<div className="flex flex-col items-start gap-3">
@@ -194,6 +188,7 @@ function Devices({ status }: { status: FolderSyncStatus }) {
 
 /** Saved on Enter and when the field loses the focus. Empty puts the old name back. */
 function DeviceName({ name }: { name: string }) {
+	const id = useId();
 	const [typed, setTyped] = useState(name);
 	const save = () => {
 		const next = typed.trim();
@@ -204,11 +199,12 @@ function DeviceName({ name }: { name: string }) {
 		}
 	};
 	return (
-		<label className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-medium text-sm">
-			Device name
+		<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-medium text-sm">
+			<label htmlFor={id}>Device name</label>
 			<Input
 				autoComplete="off"
 				className="h-8 font-normal md:w-60"
+				id={id}
 				maxLength={NAME_MAX}
 				onBlur={save}
 				onChange={(event) => setTyped(event.target.value)}
@@ -220,7 +216,7 @@ function DeviceName({ name }: { name: string }) {
 				spellCheck={false}
 				value={typed}
 			/>
-		</label>
+		</div>
 	);
 }
 

@@ -72,12 +72,12 @@ describe("mergeText", () => {
 
 describe("changedRuns", () => {
 	test("tells what was added, removed and replaced", () => {
-		expect(changedRuns(["a", "b", "c", "d"], ["a", "x", "c", "d", "e"])).toEqual(
-			[
-				{ added: 1, from: 1, removed: 1, to: 1 },
-				{ added: 1, from: 4, removed: 0, to: 4 },
-			]
-		);
+		expect(
+			changedRuns(["a", "b", "c", "d"], ["a", "x", "c", "d", "e"])
+		).toEqual([
+			{ added: 1, from: 1, removed: 1, to: 1 },
+			{ added: 1, from: 4, removed: 0, to: 4 },
+		]);
 		expect(changedRuns(["a"], ["a"])).toEqual([]);
 	});
 });

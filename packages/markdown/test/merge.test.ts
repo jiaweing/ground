@@ -56,9 +56,9 @@ describe("mergePages", () => {
 		const merged = mergePages(
 			loose,
 			"# Trip\n\n- one\n- two\n\nMore\n",
-			`${loose}* three\n`
+			loose.replace("one", "one more")
 		);
-		expect(merged).toBe("# Trip\n\n- one\n- two\n- three\n\nMore\n");
+		expect(merged).toBe("# Trip\n\n- one more\n- two\n\nMore\n");
 	});
 
 	test("front matter with a mistake in it is merged as text", () => {

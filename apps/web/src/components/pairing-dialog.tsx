@@ -1,9 +1,6 @@
 "use client";
 
-import {
-	isWholePairingCode,
-	typedPairingCode,
-} from "@ground/sync/code-format";
+import { isWholePairingCode, typedPairingCode } from "@ground/sync/code-format";
 import type { PairingView } from "@ground/sync/pairing";
 import { Button } from "@ground/ui/components/button";
 import { Dialog, DialogClose } from "@ground/ui/components/dialog";
@@ -13,6 +10,7 @@ import {
 	type ReactNode,
 	type RefObject,
 	useEffect,
+	useId,
 	useRef,
 	useState,
 } from "react";
@@ -240,6 +238,7 @@ function EnterStep({
 			input.current?.focus();
 		}
 	}, [input, wrong]);
+	const id = useId();
 	const whole = isWholePairingCode(typed);
 	return (
 		<form
@@ -251,14 +250,15 @@ function EnterStep({
 				}
 			}}
 		>
-			<label className="flex flex-col gap-2 text-[13px] text-muted-foreground">
-				Code from the other device
+			<div className="flex flex-col gap-2 text-[13px] text-muted-foreground">
+				<label htmlFor={id}>Code from the other device</label>
 				<Input
 					aria-invalid={wrong}
 					autoCapitalize="characters"
 					autoComplete="off"
 					className="h-11 px-4 text-[18px] text-foreground tabular-nums tracking-[0.06em] md:text-[18px]"
 					disabled={connecting}
+					id={id}
 					onChange={(event) => onTyped(typedPairingCode(event.target.value))}
 					placeholder="7KQ2M-X9D4R"
 					ref={input}
@@ -270,7 +270,7 @@ function EnterStep({
 						{FAILURES["wrong-code"].line}
 					</span>
 				) : null}
-			</label>
+			</div>
 			<Buttons>
 				<Button onClick={close} size="sm" type="button" variant="secondary">
 					Cancel
@@ -380,9 +380,7 @@ function Buttons({ children }: { children: ReactNode }) {
 
 function Countdown({ until }: { until: number }) {
 	const now = useNow(1000);
-	return (
-		<p className="m-0 tabular-nums">Expires in {timeLeft(until, now)}</p>
-	);
+	return <p className="m-0 tabular-nums">Expires in {timeLeft(until, now)}</p>;
 }
 
 /** Shows only when the wait is long enough to notice. */
