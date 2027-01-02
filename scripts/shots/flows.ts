@@ -76,11 +76,10 @@ const pages = async (page: Page): Promise<void> => {
 	await expectInFile(page, "Minutes 1.md", "Everybody agreed");
 
 	await rowMenu(page, "Minutes 1.md", "Move to…");
-	await page.getByRole("textbox", { name: "Search pages" }).fill("Plan");
-	await page.keyboard.press("Tab");
+	await page.getByRole("combobox", { name: "Search pages" }).fill("Plan");
 	await page
 		.getByRole("dialog")
-		.getByRole("button", { exact: true, name: "Plan" })
+		.getByRole("option", { exact: true, name: "Plan" })
 		.click();
 	await expectInFile(page, "Plan/Minutes 1.md", "Everybody agreed");
 	await expectNoFile(page, "Minutes 1.md");

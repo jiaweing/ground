@@ -17,7 +17,9 @@ import { CheckIcon, ImageIcon, SmileIcon } from "lucide-react";
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { IconPicker } from "@/components/icon-picker";
 import { PageIconGlyph, useWorkspaceImage } from "@/components/page-icon";
-import { loadEmoji, randomEmoji, rememberEmoji, savedTone } from "@/lib/emoji";
+import { loadEmoji, randomEmoji, savedTone } from "@/lib/emoji";
+import { rememberEmoji } from "@/lib/recent";
+import type { Workspace } from "@/lib/workspace";
 
 /**
  * The page header (docs/design/app-ui.md, Page header): an optional cover,
@@ -353,11 +355,13 @@ export function PageHeading({
 	meta,
 	onChange,
 	onUpload,
+	workspace,
 }: {
 	children: ReactNode;
 	meta: NoteMeta;
 	onChange: (edit: MetaEdit) => void;
 	onUpload: (file: File) => Promise<string>;
+	workspace: Workspace;
 }) {
 	const [picking, setPicking] = useState(false);
 	/** Counts openings, so each opens the picker fresh: empty search, current recents. */
@@ -367,7 +371,7 @@ export function PageHeading({
 	const addIcon = async () => {
 		const groups = await loadEmoji().catch(() => null);
 		const emoji = groups ? randomEmoji(groups, savedTone()) : "📄";
-		rememberEmoji(emoji);
+		rememberEmoji(workspace, emoji);
 		onChange(withIcon(emoji));
 	};
 
@@ -425,6 +429,7 @@ export function PageHeading({
 								onChange(withIcon(null));
 							}}
 							onUpload={uploadIcon}
+							workspace={workspace}
 						/>
 					</PopoverContent>
 				</Popover>

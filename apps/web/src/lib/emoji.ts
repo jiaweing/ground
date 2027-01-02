@@ -1,4 +1,5 @@
 import type { EmojiMartData } from "@emoji-mart/data";
+import { search } from "@/lib/picker-rules";
 
 /**
  * Emoji for page icons, from the emoji-mart data set. Loaded on first use,
@@ -9,10 +10,10 @@ export interface EmojiEntry {
 	id: string;
 	/** The name a screen reader reads and a tooltip shows, such as "Rocket". */
 	name: string;
-	/** Lower-case name and keywords, for search. */
-	search: string;
 	/** The emoji, then its five skin tones when it has them. */
 	skins: string[];
+	/** Other words it is found by. */
+	words: string[];
 }
 
 export interface EmojiGroup {
@@ -25,8 +26,6 @@ export const SKIN_TONES = 6;
 
 /** Emoji 15 is newer than many phones and Windows 10 draw, so it would show as boxes. */
 const NEWEST_VERSION = 14;
-
-const SPACES = /\s+/;
 
 const LABELS: Record<string, string> = {
 	activity: "Activities",
@@ -54,8 +53,8 @@ export const loadEmoji = (): Promise<EmojiGroup[]> => {
 					{
 						id,
 						name: emoji.name,
-						search: [emoji.name, ...emoji.keywords].join(" ").toLowerCase(),
 						skins: emoji.skins.map((skin) => skin.native),
+						words: emoji.keywords,
 					},
 				];
 			}),
@@ -73,25 +72,23 @@ export const loadEmoji = (): Promise<EmojiGroup[]> => {
 export const withTone = (emoji: EmojiEntry, tone: number): string =>
 	emoji.skins[tone] ?? emoji.skins[0] ?? "";
 
-/** Emoji whose name or keywords start with every word typed, names first. */
+/** Emoji by name, then by keyword. Of equal hits the one in `recent` first wins. */
 export const searchEmoji = (
 	groups: EmojiGroup[],
-	query: string
+	query: string,
+	recent: readonly string[]
 ): EmojiEntry[] => {
-	const words = query.toLowerCase().split(SPACES).filter(Boolean);
-	if (words.length === 0) {
-		return [];
-	}
-	const found: EmojiEntry[] = [];
-	for (const group of groups) {
-		for (const emoji of group.emojis) {
-			const terms = emoji.search.split(" ");
-			if (words.every((word) => terms.some((term) => term.startsWith(word)))) {
-				found.push(emoji);
-			}
-		}
-	}
-	return found;
+	const all = groups.flatMap(({ emojis }) => emojis);
+	// What is remembered is the emoji itself, in the tone it was picked in.
+	const ids = new Map(
+		all.flatMap(({ id, skins }) => skins.map((skin) => [skin, id] as const))
+	);
+	const used = new Set(recent.flatMap((emoji) => ids.get(emoji) ?? []));
+	return search(
+		{ all, idOf: ({ id }) => id, recent: [...used] },
+		query,
+		({ name, skins, words }) => ({ more: [...words, ...skins], name })
+	).map(({ one }) => one);
 };
 
 /** Any emoji except flags, for "Random". */
@@ -103,9 +100,7 @@ export const randomEmoji = (groups: EmojiGroup[], tone: number): string => {
 	return pick ? withTone(pick, tone) : "📄";
 };
 
-const RECENT_KEY = "ground.recentEmoji";
 const TONE_KEY = "ground.emojiTone";
-const RECENT_COUNT = 18;
 
 const readJson = <T>(key: string, fallback: T): T => {
 	try {
@@ -114,18 +109,6 @@ const readJson = <T>(key: string, fallback: T): T => {
 	} catch {
 		return fallback;
 	}
-};
-
-export const recentEmoji = (): string[] => {
-	const list = readJson<unknown>(RECENT_KEY, []);
-	return Array.isArray(list)
-		? list.filter((item): item is string => typeof item === "string")
-		: [];
-};
-
-export const rememberEmoji = (emoji: string): void => {
-	const next = [emoji, ...recentEmoji().filter((item) => item !== emoji)];
-	localStorage.setItem(RECENT_KEY, JSON.stringify(next.slice(0, RECENT_COUNT)));
 };
 
 export const savedTone = (): number => {

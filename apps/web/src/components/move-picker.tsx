@@ -1,7 +1,15 @@
 "use client";
 
+import {
+	Command,
+	CommandEmpty,
+	CommandGroup,
+	CommandInput,
+	CommandItem,
+	CommandList,
+} from "@ground/ui/components/command";
 import { Dialog, DialogClose } from "@ground/ui/components/dialog";
-import { Input } from "@ground/ui/components/input";
+import { cn } from "@ground/ui/lib/utils";
 import {
 	CornerUpLeftIcon,
 	FileTextIcon,
@@ -10,18 +18,41 @@ import {
 } from "lucide-react";
 import { type RefObject, useMemo, useRef, useState } from "react";
 import { PageIconGlyph } from "@/components/page-icon";
+import {
+	ClearRow,
+	ROW_GROUP,
+	RowActions,
+	UndoLine,
+} from "@/components/picker-parts";
+import { useForget, useMemory } from "@/hooks/use-memory";
+import { usePicker } from "@/hooks/use-picker";
 import { type DropPlace, moveTargets, topLevelTarget } from "@/lib/page-moves";
-import type { TreeNode } from "@/lib/workspace";
+import { search, topOf } from "@/lib/picker-rules";
+import { memoryOf, PLACES, TOP_LEVEL } from "@/lib/recent";
+import type { TreeNode, Workspace } from "@/lib/workspace";
 
-const ROW =
-	"flex min-h-10 pointer-coarse:min-h-12 w-full items-center gap-2.5 rounded-2xl px-3 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent";
+/** Somewhere to move to: inside the page or folder `node`, or the top level. */
+interface Place {
+	/** What it is remembered by. */
+	id: string;
+	name: string;
+	node: TreeNode | null;
+	trail: readonly string[];
+}
 
-function TargetIcon({ node }: { node: TreeNode }) {
+const idOf = (place: Place): string => place.id;
+const valueOf = (place: Place): string => `place:${place.id}`;
+/** A page is also found by the pages above it, after every page of that name. */
+const wordsOf = ({ name, trail }: Place) => ({ more: trail, name });
+
+function PlaceIcon({ node }: { node: TreeNode | null }) {
+	if (!node) {
+		return <CornerUpLeftIcon />;
+	}
 	if (node.icon) {
 		return <PageIconGlyph className="size-4 text-sm" icon={node.icon} />;
 	}
-	const Icon = node.kind === "folder" ? FolderIcon : FileTextIcon;
-	return <Icon className="size-4 shrink-0 text-muted-foreground" />;
+	return node.kind === "folder" ? <FolderIcon /> : <FileTextIcon />;
 }
 
 /**
@@ -34,12 +65,15 @@ export function MovePicker({
 	onMove,
 	onOpenChange,
 	open,
+	workspace,
 }: {
 	moving: TreeNode[];
 	nodes: TreeNode[];
 	onMove: (nodes: TreeNode[], target: TreeNode, place: DropPlace) => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
+	/** Whose recent and pinned places these are. */
+	workspace: Workspace;
 }) {
 	const searchRef = useRef<HTMLInputElement | null>(null);
 	const [only] = moving;
@@ -78,6 +112,7 @@ export function MovePicker({
 					onMove(moving, target, place);
 				}}
 				searchRef={searchRef}
+				workspace={workspace}
 			/>
 		</Dialog>
 	);
@@ -89,77 +124,151 @@ function MoveList({
 	nodes,
 	onPick,
 	searchRef,
+	workspace,
 }: {
 	moving: TreeNode[];
 	nodes: TreeNode[];
 	onPick: (target: TreeNode, place: DropPlace) => void;
 	searchRef: RefObject<HTMLInputElement | null>;
+	workspace: Workspace;
 }) {
 	const [query, setQuery] = useState("");
-	const targets = useMemo(() => moveTargets(nodes, moving), [nodes, moving]);
+	const memory = memoryOf(workspace);
+	const known = useMemory(memory, PLACES);
+	const { forget, note } = useForget(memory);
+	const picker = usePicker(searchRef, note);
 	const top = useMemo(() => topLevelTarget(nodes, moving), [nodes, moving]);
-	const search = query.trim().toLowerCase();
-	const shown = search
-		? targets.filter(({ node }) => node.title.toLowerCase().includes(search))
-		: targets;
-	const topRow = top && !search ? top : null;
-	return (
-		<>
-			<div className="shrink-0 px-3 pb-2">
-				<Input
-					aria-label="Search pages"
-					enterKeyHint="go"
-					onChange={(event) => setQuery(event.target.value)}
-					onKeyDown={(event) => {
-						const [first] = shown;
-						if (event.key === "Enter" && first) {
-							event.preventDefault();
-							onPick(first.node, "inside");
-						}
-					}}
-					placeholder="Search pages"
-					ref={searchRef}
-					value={query}
+	const places = useMemo((): Place[] => {
+		const inside = moveTargets(nodes, moving).map(({ node, trail }) => ({
+			id: node.path,
+			name: node.title,
+			node,
+			trail,
+		}));
+		return top
+			? [{ id: TOP_LEVEL, name: "Top level", node: null, trail: [] }, ...inside]
+			: inside;
+	}, [nodes, moving, top]);
+	const typed = query.trim();
+	const { pinned, recent, rest } = topOf({
+		all: places,
+		idOf,
+		pinned: known.pinned,
+		recent: known.recent,
+	});
+	const found = search(
+		{ all: places, idOf, recent: known.recent },
+		typed,
+		wordsOf
+	).map(({ one }) => one);
+	const pins = new Set(known.pinned);
+	const forgettable = recent.map((place) => ({
+		forget: () => forget(PLACES, `Removed “${place.name}”`, place.id),
+		value: valueOf(place),
+	}));
+
+	const pick = (place: Place) => {
+		const target = place.node ?? top;
+		if (target) {
+			memory.add(PLACES, { id: place.id });
+			onPick(target, place.node ? "inside" : "after");
+		}
+	};
+
+	const rowOf = (place: Place, isRecent = false) => {
+		const value = valueOf(place);
+		return (
+			<CommandItem
+				aria-label={[place.name, ...place.trail].join(", ")}
+				className={cn(
+					ROW_GROUP,
+					"h-auto min-h-10 pointer-coarse:min-h-12 py-0.5"
+				)}
+				key={place.id}
+				onSelect={() => pick(place)}
+				value={value}
+			>
+				<PlaceIcon node={place.node} />
+				<span className="flex min-w-0 flex-1 flex-col">
+					<span className="truncate">{place.name}</span>
+					{place.trail.length > 0 ? (
+						<span className="truncate text-[12px] text-muted-foreground">
+							{place.trail.join(" / ")}
+						</span>
+					) : null}
+				</span>
+				<RowActions
+					isPinned={pins.has(place.id)}
+					isSelected={picker.selected === value}
+					name={place.name}
+					onPin={() =>
+						picker.change(() => memory.pin(PLACES, { id: place.id }), value)
+					}
+					onRemove={
+						isRecent ? () => picker.remove(forgettable, value) : undefined
+					}
 				/>
-			</div>
-			<ul className="m-0 flex min-h-0 list-none flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 pb-3">
-				{topRow ? (
-					<li>
-						<button
-							className={ROW}
-							onClick={() => onPick(topRow, "after")}
-							type="button"
-						>
-							<CornerUpLeftIcon className="size-4 shrink-0 text-muted-foreground" />
-							Top level
-						</button>
-					</li>
-				) : null}
-				{shown.map(({ node, trail }) => (
-					<li key={node.path}>
-						<button
-							className={ROW}
-							onClick={() => onPick(node, "inside")}
-							type="button"
-						>
-							<TargetIcon node={node} />
-							<span className="flex min-w-0 flex-1 flex-col">
-								<span className="truncate">{node.title}</span>
-								{trail.length > 0 ? (
-									<span className="truncate text-[12px] text-muted-foreground">
-										{trail.join(" / ")}
-									</span>
-								) : null}
-							</span>
-						</button>
-					</li>
-				))}
-				{shown.length === 0 && !topRow ? (
-					<li className="px-3 py-6 text-center text-muted-foreground text-sm">
-						{search ? "No pages match" : "No other pages to move into"}
-					</li>
-				) : null}
-			</ul>
-		</>
+			</CommandItem>
+		);
+	};
+
+	return (
+		<Command
+			className="h-auto min-h-0"
+			label="Search pages"
+			loop
+			onKeyDown={(event) =>
+				picker.onKeyDown(event, query === "" ? forgettable : null)
+			}
+			onValueChange={picker.setSelected}
+			shouldFilter={false}
+			value={picker.selected}
+		>
+			<CommandInput
+				enterKeyHint="go"
+				onValueChange={setQuery}
+				placeholder="Search pages"
+				ref={searchRef}
+				value={query}
+			/>
+			<CommandList>
+				<CommandEmpty>
+					{typed ? "No pages match" : "No other pages to move into"}
+				</CommandEmpty>
+				{typed ? (
+					found.map((place) => rowOf(place))
+				) : (
+					<>
+						{recent.length > 0 ? (
+							<CommandGroup heading="Recent">
+								{recent.map((place) => rowOf(place, true))}
+								<ClearRow
+									label="Clear recent places"
+									onClear={() =>
+										picker.change(() => forget(PLACES, "Cleared recent places"))
+									}
+									value="clear:places"
+								/>
+							</CommandGroup>
+						) : null}
+						{pinned.length > 0 ? (
+							<CommandGroup heading="Pinned">
+								{pinned.map((place) => rowOf(place))}
+							</CommandGroup>
+						) : null}
+						{rest.length > 0 ? (
+							<CommandGroup
+								heading={
+									recent.length + pinned.length > 0 ? "All places" : undefined
+								}
+							>
+								{rest.map((place) => rowOf(place))}
+							</CommandGroup>
+						) : null}
+					</>
+				)}
+			</CommandList>
+			<UndoLine note={note} onUndo={picker.undo} />
+		</Command>
 	);
 }

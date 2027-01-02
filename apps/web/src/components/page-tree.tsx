@@ -645,6 +645,7 @@ export function PageTree({
 					onMove={context.onMove}
 					onOpenChange={setPicking}
 					open={picking}
+					workspace={workspace}
 				/>
 			</div>
 		</TreeContext.Provider>

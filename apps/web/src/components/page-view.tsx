@@ -680,7 +680,12 @@ export function PageView({
 					column
 				)}
 			>
-				<PageHeading meta={meta} onChange={changeMeta} onUpload={uploadImage}>
+				<PageHeading
+					meta={meta}
+					onChange={changeMeta}
+					onUpload={uploadImage}
+					workspace={workspace}
+				>
 					<TitleInput
 						autoFocus={focusTitle}
 						key={`title-${loads}`}

@@ -111,7 +111,7 @@ import {
 import type { DropPlace } from "@/lib/page-moves";
 import { findPath } from "@/lib/page-rows";
 import { pageSaved } from "@/lib/plugins/state";
-import { rememberRecent } from "@/lib/recent";
+import { followMoves, rememberRecent } from "@/lib/recent";
 import { rememberPages } from "@/lib/remembered-pages";
 import { openReport } from "@/lib/report-dialog";
 import {
@@ -503,6 +503,7 @@ export function WorkspaceView({
 				return;
 			}
 			noteRename(workspace.id, from, to);
+			followMoves(workspace, from, to);
 			setTree(nodes);
 			setExpanded(
 				(old) => new Set([...old].map((path) => movedPath(path, from, to)))
@@ -868,6 +869,7 @@ export function WorkspaceView({
 				place,
 				(from, to, into) => {
 					followMove(workspace, from, to, into);
+					followMoves(workspace, from, to);
 					opened = opened && movedPath(opened, from, to);
 				}
 			);
@@ -949,6 +951,7 @@ export function WorkspaceView({
 		async (from: string, to: string) => {
 			lastMove.current = { from, to };
 			noteRename(workspace.id, from, to);
+			followMoves(workspace, from, to);
 			loads.current += 1;
 			setTree(await scanWorkspace(workspace));
 			setExpanded(

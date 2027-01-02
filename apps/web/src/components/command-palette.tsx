@@ -25,6 +25,7 @@ import {
 	FileArchiveIcon,
 	FileTextIcon,
 	FolderPlusIcon,
+	HistoryIcon,
 	MicIcon,
 	MoonIcon,
 	PlusIcon,
@@ -36,17 +37,28 @@ import {
 	UploadIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toggleDictation } from "@/components/dictation";
 import { PageIconGlyph } from "@/components/page-icon";
 import { VIEW_LOOKS } from "@/components/pages-view-menu";
+import {
+	ClearRow,
+	keepFocus,
+	ROW_GROUP,
+	RowActions,
+	UndoLine,
+} from "@/components/picker-parts";
 import { WorkspaceIcon } from "@/components/workspace-name";
+import { useForget, useMemory } from "@/hooks/use-memory";
+import { usePicker } from "@/hooks/use-picker";
 import { chatReady, useChatModel } from "@/lib/chat-model";
+import { type Found, TYPO } from "@/lib/find";
 import { openDocs } from "@/lib/help";
 import { limited } from "@/lib/limit";
 import { PAGES_VIEWS, setPagesView, usePagesView } from "@/lib/pages-view";
+import { search, topOf } from "@/lib/picker-rules";
 import { usePlugins } from "@/lib/plugins/state";
-import { readRecent } from "@/lib/recent";
+import { memoryOf, OPENED, SEARCHES } from "@/lib/recent";
 import { openReport } from "@/lib/report-dialog";
 import { searchByMeaning, useSearchModel, warmSearch } from "@/lib/semantic";
 import { askShortcut, createShortcut, settingsShortcut } from "@/lib/shortcuts";
@@ -55,9 +67,12 @@ import { readText, type TreeNode, type Workspace } from "@/lib/workspace";
 import { placeOf, type WorkspaceEntry } from "@/lib/workspaces";
 
 const RECENT_SHOWN = 8;
+const SEARCHES_SHOWN = 5;
 /** Shortest query that searches by meaning; shorter ones match too loosely. */
 const MEANING_MIN = 3;
 const MEANING_DELAY = 120;
+/** Pages listed for a query, by title. */
+const PAGES_SHOWN = 20;
 /** Files listed for a query, by name. */
 const FILES_SHOWN = 8;
 /** Pages read at once for the text search. */
@@ -85,53 +100,35 @@ const filesOf = (nodes: TreeNode[], parents: string[] = []): PageEntry[] =>
 			: filesOf(node.children, [...parents, node.title])
 	);
 
-const SPACES = /\s+/;
+const pathOf = (page: PageEntry): string => page.path;
+const wordsOfPage = (page: PageEntry) => ({ name: page.title });
+const rowValue = (path: string): string => `page:${path}`;
+const searchValue = (id: string): string => `search:${id}`;
 
-/** The files whose name has every word of `query`; a name that starts with it first. */
-const filesNamed = (files: PageEntry[], query: string): PageEntry[] => {
-	const needle = query.toLowerCase();
-	const words = needle.split(SPACES).filter(Boolean);
-	const found = files.filter(({ title }) => {
-		const name = title.toLowerCase();
-		return words.every((word) => name.includes(word));
-	});
-	const starts = (file: PageEntry) =>
-		file.title.toLowerCase().startsWith(needle) ? 0 : 1;
-	return found.sort((a, b) => starts(a) - starts(b)).slice(0, FILES_SHOWN);
-};
+/** Of two titles that fit as well, the shorter is the closer one. */
+const byTitle = (a: PageEntry, b: PageEntry): number =>
+	a.title.length - b.title.length || a.title.localeCompare(b.title);
 
-/**
- * Search and commands (docs/design/app-ui.md, Command palette): recent pages and files with no
- * query; page titles, file names, page text, pages close in meaning (once a search model is in use) and
- * actions with one. Enter opens, Ctrl Enter makes a page named after the query.
- */
-export function CommandPalette({
-	dictate,
-	entries,
-	entry,
-	onAsk,
-	onExport,
-	onGuide,
-	onImport,
-	onImportNotion,
-	onNewPage,
-	onOpen,
-	onOpenChange,
-	onOpenFolder,
-	onOpenSettings,
-	onSwitchWorkspace,
-	onTrash,
-	open,
-	tree,
-	workspace,
-}: {
-	/** Opens Ask AI, offered once a chat model answers. */
-	onAsk: () => void;
+/** Something the palette runs, in the order it lists them. */
+interface Action {
+	icon: ReactNode;
+	id: string;
+	label: string;
+	run: () => void;
+	shortcut?: string;
+}
+
+/** The same wording as the workspace menu in workspace-view.tsx. */
+const OPEN_FOLDER = "Open a Markdown folder";
+
+interface PaletteProps {
 	/** Offer Dictate: a page is open and the browser can record. */
 	dictate: boolean;
 	entries: WorkspaceEntry[];
 	/** The open workspace. */
 	entry: WorkspaceEntry;
+	/** Opens Ask AI, offered once a chat model answers. */
+	onAsk: () => void;
 	onExport: () => void;
 	/** Opens the Getting started page, adding it back when it is gone. */
 	onGuide: () => void;
@@ -149,25 +146,26 @@ export function CommandPalette({
 	open: boolean;
 	tree: TreeNode[];
 	workspace: Workspace;
-}) {
-	const { resolvedTheme, setTheme } = useTheme();
-	const [query, setQuery] = useState("");
+}
+
+/**
+ * Search and commands (docs/design/app-ui.md, Command palette): recent and
+ * pinned pages and files, and recent searches, with no query; page titles,
+ * file names, page text, pages close in meaning (once a search model is in
+ * use) and actions with one. Enter opens, Ctrl Enter makes a page named after
+ * the query.
+ */
+export function CommandPalette(props: PaletteProps) {
+	const { onOpenChange, open, tree, workspace } = props;
 	const [texts, setTexts] = useState<ReadonlyMap<string, string[]>>(new Map());
-	const [recent, setRecent] = useState<string[]>([]);
-	const [meaning, setMeaning] = useState<MeaningHit[]>([]);
 	const { active: model } = useSearchModel();
-	const recording = useVoice().recordingSince !== null;
-	const askReady = chatReady(useChatModel());
 	const pages = useMemo(() => pagesOf(tree), [tree]);
-	const files = useMemo(() => filesOf(tree), [tree]);
 
 	// Read every page when the palette opens, so the text search sees the latest saves.
 	useEffect(() => {
 		if (!open) {
-			setQuery("");
 			return;
 		}
-		setRecent(readRecent(workspace));
 		let live = true;
 		const limit = limited(READS);
 		Promise.all(
@@ -189,6 +187,68 @@ export function CommandPalette({
 		};
 	}, [open, pages, workspace]);
 
+	// Start the search model as the palette opens, so the first query does not wait for it.
+	useEffect(() => {
+		if (open && model) {
+			warmSearch();
+		}
+	}, [open, model]);
+
+	return (
+		<CommandDialog
+			description="Search pages and run commands"
+			onOpenChange={onOpenChange}
+			open={open}
+			title="Search"
+		>
+			<PaletteBody {...props} pages={pages} texts={texts} />
+		</CommandDialog>
+	);
+}
+
+/** The search and its rows; it mounts with the dialog, so each opening starts blank. */
+function PaletteBody({
+	dictate,
+	entries,
+	entry,
+	onAsk,
+	onExport,
+	onGuide,
+	onImport,
+	onImportNotion,
+	onNewPage,
+	onOpen,
+	onOpenChange,
+	onOpenFolder,
+	onOpenSettings,
+	onSwitchWorkspace,
+	onTrash,
+	pages,
+	texts,
+	tree,
+	workspace,
+}: PaletteProps & {
+	pages: PageEntry[];
+	/** The lines of each page, by path. */
+	texts: ReadonlyMap<string, string[]>;
+}) {
+	const { resolvedTheme, setTheme } = useTheme();
+	const [query, setQuery] = useState("");
+	const [meaning, setMeaning] = useState<MeaningHit[]>([]);
+	const searchRef = useRef<HTMLInputElement | null>(null);
+	const { active: model } = useSearchModel();
+	const recording = useVoice().recordingSince !== null;
+	const askReady = chatReady(useChatModel());
+	const pagesView = usePagesView();
+	const { actions: pluginActions } = usePlugins();
+
+	const memory = memoryOf(workspace);
+	const opened = useMemory(memory, OPENED);
+	const searches = useMemory(memory, SEARCHES);
+	const { forget, note } = useForget(memory);
+	const picker = usePicker(searchRef, note);
+
+	const files = useMemo(() => filesOf(tree), [tree]);
 	const docs = useMemo<SearchDoc[]>(
 		() =>
 			pages.map((page) => ({
@@ -204,22 +264,10 @@ export function CommandPalette({
 		[pages]
 	);
 	const trimmed = query.trim();
-	const fileHits = useMemo(
-		() => (trimmed ? filesNamed(files, trimmed) : []),
-		[files, trimmed]
-	);
-	const result = useMemo(() => searchDocs(docs, trimmed), [docs, trimmed]);
-
-	// Start the search model as the palette opens, so the first query does not wait for it.
-	useEffect(() => {
-		if (open && model) {
-			warmSearch();
-		}
-	}, [open, model]);
 
 	// Pages close in meaning, a moment after typing stops.
 	useEffect(() => {
-		if (!(open && model) || trimmed.length < MEANING_MIN) {
+		if (!model || trimmed.length < MEANING_MIN) {
 			setMeaning([]);
 			return;
 		}
@@ -234,330 +282,362 @@ export function CommandPalette({
 			live = false;
 			clearTimeout(timer);
 		};
-	}, [open, model, trimmed, workspace]);
+	}, [model, trimmed, workspace]);
 
-	const shown = new Set([
-		...result.pages.map((hit) => hit.path),
-		...result.content.map((hit) => hit.path),
-	]);
-	const meaningHits = meaning.filter(
-		(hit) => byPath.has(hit.path) && !shown.has(hit.path)
-	);
-	const recentPages = recent
-		.map((path) => byPath.get(path) ?? files.find((file) => file.path === path))
-		.filter((page): page is PageEntry => page !== undefined)
-		.slice(0, RECENT_SHOWN);
-
-	const pagesView = usePagesView();
 	const run = (action: () => void) => {
 		onOpenChange(false);
 		action();
 	};
+	/** Opens a page or file, and keeps the search that led to it. */
+	const openPath = (path: string) => {
+		if (trimmed) {
+			memory.add(SEARCHES, { id: trimmed.toLowerCase(), text: trimmed });
+		}
+		run(() => onOpen(path));
+	};
+
 	const dark = resolvedTheme === "dark";
-	const themeLabel = dark ? "Switch to light theme" : "Switch to dark theme";
-	const offered = (label: string) =>
-		!trimmed || label.toLowerCase().includes(trimmed.toLowerCase());
-	const showTheme = offered(themeLabel);
-	const showSettings = offered("Open settings");
-	const showExport = offered("Export workspace");
-	const showImport = offered("Import Markdown");
-	const showImportNotion = offered("Import from Notion");
-	const dictateLabel = recording ? "Stop dictation" : "Dictate";
-	const showDictate = dictate && offered(dictateLabel);
-	const showAsk = askReady && offered("Ask AI");
-	const showHelp = offered("Help and docs");
-	const showReport = offered("Report a problem");
-	const showGuide = offered("Getting started");
-
-	const switches = entries
-		.filter(({ id }) => id !== entry.id)
-		.map((other) => {
-			const place = placeOf(other, entries);
+	const actions: Action[] = [
+		...(askReady
+			? [
+					{
+						icon: <SparklesIcon />,
+						id: "ask",
+						label: "Ask AI",
+						run: onAsk,
+						shortcut: askShortcut(),
+					},
+				]
+			: []),
+		{
+			icon: dark ? <SunIcon /> : <MoonIcon />,
+			id: "theme",
+			label: dark ? "Switch to light theme" : "Switch to dark theme",
+			run: () => setTheme(dark ? "light" : "dark"),
+		},
+		{
+			icon: <SettingsIcon />,
+			id: "settings",
+			label: "Open settings",
+			run: onOpenSettings,
+			shortcut: settingsShortcut(),
+		},
+		...(dictate
+			? [
+					{
+						icon: <MicIcon />,
+						id: "dictate",
+						label: recording ? "Stop dictation" : "Dictate",
+						run: () => toggleDictation(recording),
+					},
+				]
+			: []),
+		...entries
+			.filter(({ id }) => id !== entry.id)
+			.map((other) => {
+				const place = placeOf(other, entries);
+				return {
+					icon: <WorkspaceIcon entry={other} />,
+					id: `switch:${other.id}`,
+					label: `Switch to ${other.name}${place ? ` (${place})` : ""}`,
+					run: () => onSwitchWorkspace(other),
+				};
+			}),
+		...(onOpenFolder
+			? [
+					{
+						icon: <FolderPlusIcon />,
+						id: "open-folder",
+						label: OPEN_FOLDER,
+						run: onOpenFolder,
+					},
+				]
+			: []),
+		...PAGES_VIEWS.filter((choice) => choice !== pagesView).map((choice) => {
+			const Icon = VIEW_LOOKS[choice].icon;
 			return {
-				label: `Switch to ${other.name}${place ? ` (${place})` : ""}`,
-				other,
+				icon: <Icon />,
+				id: `view:${choice}`,
+				label: `Show pages as a ${choice}`,
+				run: () => setPagesView(choice),
 			};
-		});
+		}),
+		...pluginActions.map(({ key, label, run: start }) => ({
+			icon: <BlocksIcon />,
+			id: `plugin:${key}`,
+			label,
+			run: start,
+		})),
+		{
+			icon: <UploadIcon />,
+			id: "import",
+			label: "Import Markdown",
+			run: onImport,
+		},
+		{
+			icon: <FileArchiveIcon />,
+			id: "import-notion",
+			label: "Import from Notion",
+			run: onImportNotion,
+		},
+		{
+			icon: <DownloadIcon />,
+			id: "export",
+			label: "Export workspace",
+			run: onExport,
+		},
+		...(onTrash
+			? [{ icon: <Trash2Icon />, id: "trash", label: "Trash", run: onTrash }]
+			: []),
+		{
+			icon: <SignpostIcon />,
+			id: "guide",
+			label: "Getting started",
+			run: onGuide,
+		},
+		{
+			icon: <BookOpenIcon />,
+			id: "help",
+			label: "Help and docs",
+			run: openDocs,
+		},
+		{
+			icon: <BugIcon />,
+			id: "report",
+			label: "Report a problem",
+			run: openReport,
+		},
+	];
 
-	const views = PAGES_VIEWS.filter((choice) => choice !== pagesView).map(
-		(choice) => ({ choice, label: `Show pages as a ${choice}` })
+	const { recent: lately } = opened;
+	const pagesFound = useMemo(
+		() =>
+			search(
+				{ all: pages, idOf: pathOf, recent: lately },
+				trimmed,
+				wordsOfPage,
+				byTitle
+			),
+		[pages, lately, trimmed]
 	);
-
-	const { actions: pluginActions } = usePlugins();
-
+	const filesFound = useMemo(
+		() =>
+			search(
+				{ all: files, idOf: pathOf, recent: lately },
+				trimmed,
+				wordsOfPage
+			),
+		[files, lately, trimmed]
+	);
+	const actionsFound = search(
+		{ all: actions, idOf: ({ id }) => id },
+		trimmed,
+		({ label }) => ({ name: label })
+	);
+	const inText = useMemo(
+		() => searchDocs(docs, trimmed).content,
+		[docs, trimmed]
+	);
+	// What only looks like the text is listed when nothing really fits it.
+	const isExact =
+		inText.length > 0 ||
+		[pagesFound, filesFound, actionsFound].some((found) =>
+			found.some(({ at }) => at < TYPO)
+		);
+	const hitsOf = <T,>(found: Found<T>[]): T[] =>
+		found.filter(({ at }) => !isExact || at < TYPO).map(({ one }) => one);
+	const pageHits = hitsOf(pagesFound).slice(0, PAGES_SHOWN);
+	const fileHits = hitsOf(filesFound).slice(0, FILES_SHOWN);
+	const actionHits = trimmed ? hitsOf(actionsFound) : actions;
 	// A typed action name runs that action on Enter: New page then goes last
 	// and keeps its own shortcut.
-	const actionNamed = namesAction(trimmed, [
-		["Ask AI", askReady],
-		[themeLabel, true],
-		["Open settings", true],
-		[dictateLabel, dictate],
-		...switches.map(({ label }): [string, boolean] => [label, true]),
-		[OPEN_FOLDER, onOpenFolder],
-		...views.map(({ label }): [string, boolean] => [label, true]),
-		...pluginActions.map(({ label }): [string, boolean] => [label, true]),
-		["Import Markdown", true],
-		["Import from Notion", true],
-		["Export workspace", true],
-		["Trash", onTrash],
-		["Getting started", true],
-		["Help and docs", true],
-		["Report a problem", true],
-	]);
+	const isActionNamed = actionsFound.some(({ at }) => at < TYPO);
 
-	return (
-		<CommandDialog
-			description="Search pages and run commands"
-			onOpenChange={onOpenChange}
-			open={open}
-			title="Search"
-		>
-			<Command
-				loop
-				onKeyDown={(event) => {
-					if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-						event.preventDefault();
-						run(() => onNewPage(trimmed || null));
-					}
-				}}
-				shouldFilter={false}
-			>
-				<CommandInput
-					onValueChange={setQuery}
-					placeholder="Search pages or type a command"
-					value={query}
-				/>
-				<CommandList>
-					{trimmed ? null : (
-						<PageGroup
-							heading="Recent"
-							onOpen={(path) => run(() => onOpen(path))}
-							pages={recentPages}
-						/>
-					)}
-					{trimmed ? (
-						<PageGroup
-							heading="Pages"
-							onOpen={(path) => run(() => onOpen(path))}
-							pages={result.pages.map((hit) => ({
-								icon: byPath.get(hit.path)?.icon ?? null,
-								parents: [...hit.parents],
-								path: hit.path,
-								title: hit.title,
-							}))}
-						/>
-					) : null}
-					<PageGroup
-						heading="Files"
-						onOpen={(path) => run(() => onOpen(path))}
-						pages={fileHits}
-					/>
-					{result.content.length > 0 ? (
-						<CommandGroup heading="Content">
-							{result.content.map((hit) => (
-								<CommandItem
-									key={hit.path}
-									onSelect={() => run(() => onOpen(hit.path))}
-									value={`content:${hit.path}`}
-								>
-									<PageIcon icon={byPath.get(hit.path)?.icon ?? null} />
-									<span className="max-w-[40%] shrink-0 truncate">
-										{hit.title}
-									</span>
-									<span className="min-w-0 truncate text-[13px] text-muted-foreground">
-										{hit.before}
-										<mark className="rounded-sm bg-page-yellow-bg px-0.5 text-foreground">
-											{hit.match}
-										</mark>
-										{hit.after}
-									</span>
-								</CommandItem>
-							))}
-						</CommandGroup>
-					) : null}
-					{meaningHits.length > 0 ? (
-						<CommandGroup heading="By meaning">
-							{meaningHits.map((hit) => (
-								<CommandItem
-									key={hit.path}
-									onSelect={() => run(() => onOpen(hit.path))}
-									value={`meaning:${hit.path}`}
-								>
-									<PageIcon icon={byPath.get(hit.path)?.icon ?? null} />
-									<span className="max-w-[40%] shrink-0 truncate">
-										{byPath.get(hit.path)?.title}
-									</span>
-									<span className="min-w-0 truncate text-[13px] text-muted-foreground">
-										{hit.text.replaceAll("\n", " ")}
-									</span>
-								</CommandItem>
-							))}
-						</CommandGroup>
-					) : null}
-					<CommandGroup heading="Actions">
-						<NewPageAction
-							onNewPage={onNewPage}
-							query={trimmed}
-							run={run}
-							shown={!actionNamed}
-						/>
-						{showAsk ? (
-							<CommandItem onSelect={() => run(onAsk)} value="action:ask">
-								<SparklesIcon />
-								Ask AI
-								<CommandShortcut className="hidden md:inline">
-									{askShortcut()}
-								</CommandShortcut>
-							</CommandItem>
-						) : null}
-						{showTheme ? (
-							<CommandItem
-								onSelect={() => run(() => setTheme(dark ? "light" : "dark"))}
-								value="action:theme"
-							>
-								{dark ? <SunIcon /> : <MoonIcon />}
-								{themeLabel}
-							</CommandItem>
-						) : null}
-						{showSettings ? (
-							<CommandItem
-								onSelect={() => run(onOpenSettings)}
-								value="action:settings"
-							>
-								<SettingsIcon />
-								Open settings
-								<CommandShortcut className="hidden md:inline">
-									{settingsShortcut()}
-								</CommandShortcut>
-							</CommandItem>
-						) : null}
-						{showDictate ? (
-							<CommandItem
-								onSelect={() => run(() => toggleDictation(recording))}
-								value="action:dictate"
-							>
-								<MicIcon />
-								{dictateLabel}
-							</CommandItem>
-						) : null}
-						{switches.map(({ label, other }) => (
-							<WorkspaceAction
-								action={() => onSwitchWorkspace(other)}
-								icon={<WorkspaceIcon entry={other} />}
-								key={other.id}
-								label={label}
-								query={trimmed}
-								run={run}
-								value={`action:switch:${other.id}`}
-							/>
-						))}
-						<WorkspaceAction
-							action={onOpenFolder}
-							icon={<FolderPlusIcon />}
-							label={OPEN_FOLDER}
-							query={trimmed}
-							run={run}
-							value="action:open-folder"
-						/>
-						{views.map(({ choice, label }) => {
-							const Icon = VIEW_LOOKS[choice].icon;
-							return (
-								<WorkspaceAction
-									action={() => setPagesView(choice)}
-									icon={<Icon />}
-									key={choice}
-									label={label}
-									query={trimmed}
-									run={run}
-									value={`action:view:${choice}`}
-								/>
-							);
-						})}
-						{pluginActions.map(({ key, label, run: start }) => (
-							<WorkspaceAction
-								action={start}
-								icon={<BlocksIcon />}
-								key={key}
-								label={label}
-								query={trimmed}
-								run={run}
-								value={`action:plugin:${key}`}
-							/>
-						))}
-						{showImport ? (
-							<CommandItem onSelect={() => run(onImport)} value="action:import">
-								<UploadIcon />
-								Import Markdown
-							</CommandItem>
-						) : null}
-						{showImportNotion ? (
-							<CommandItem
-								onSelect={() => run(onImportNotion)}
-								value="action:import-notion"
-							>
-								<FileArchiveIcon />
-								Import from Notion
-							</CommandItem>
-						) : null}
-						{showExport ? (
-							<CommandItem onSelect={() => run(onExport)} value="action:export">
-								<DownloadIcon />
-								Export workspace
-							</CommandItem>
-						) : null}
-						<WorkspaceAction
-							action={onTrash}
-							icon={<Trash2Icon />}
-							label="Trash"
-							query={trimmed}
-							run={run}
-							value="action:trash"
-						/>
-						{showGuide ? (
-							<CommandItem onSelect={() => run(onGuide)} value="action:guide">
-								<SignpostIcon />
-								Getting started
-							</CommandItem>
-						) : null}
-						{showHelp ? (
-							<CommandItem onSelect={() => run(openDocs)} value="action:help">
-								<BookOpenIcon />
-								Help and docs
-							</CommandItem>
-						) : null}
-						{showReport ? (
-							<CommandItem
-								onSelect={() => run(openReport)}
-								value="action:report"
-							>
-								<BugIcon />
-								Report a problem
-							</CommandItem>
-						) : null}
-						<NewPageAction
-							onNewPage={onNewPage}
-							query={trimmed}
-							run={run}
-							shown={actionNamed}
-						/>
-					</CommandGroup>
-				</CommandList>
-			</Command>
-		</CommandDialog>
+	const shown = new Set(pageHits.map(pathOf));
+	const textHits = inText.filter(({ path }) => !shown.has(path));
+	const inTextToo = new Set(textHits.map(({ path }) => path));
+	const meaningHits = meaning.filter(
+		({ path }) => byPath.has(path) && !(shown.has(path) || inTextToo.has(path))
 	);
-}
 
-/** True when the typed text names an action the palette can run right now. */
-function namesAction(
-	query: string,
-	actions: [label: string, ready: unknown][]
-): boolean {
-	const needle = query.toLowerCase();
+	const top = topOf(
+		{
+			all: [...pages, ...files],
+			idOf: pathOf,
+			pinned: opened.pinned,
+			recent: lately,
+		},
+		RECENT_SHOWN
+	);
+	const pins = new Set(opened.pinned);
+	const recentSearches = searches.rows
+		.slice(0, SEARCHES_SHOWN)
+		.map(({ id, text = id }) => ({ id, text }));
+	const forgettable = [
+		...top.recent.map(({ path, title }) => ({
+			forget: () => forget(OPENED, `Removed “${title}”`, path),
+			value: rowValue(path),
+		})),
+		...recentSearches.map(({ id, text }) => ({
+			forget: () => forget(SEARCHES, `Removed “${text}”`, id),
+			value: searchValue(id),
+		})),
+	];
+
+	/** What every list of pages needs to open and pin its rows. */
+	const rows = {
+		isPinned: (path: string) => pins.has(path),
+		onOpen: openPath,
+		onPin: (path: string) =>
+			picker.change(() => memory.pin(OPENED, { id: path }), rowValue(path)),
+		selected: picker.selected,
+	};
+	const newPage = (
+		<NewPageAction onNewPage={onNewPage} query={trimmed} run={run} />
+	);
+
 	return (
-		needle !== "" &&
-		actions.some(
-			([label, ready]) => Boolean(ready) && label.toLowerCase().includes(needle)
-		)
+		<Command
+			loop
+			onKeyDown={(event) => {
+				if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+					event.preventDefault();
+					run(() => onNewPage(trimmed || null));
+					return;
+				}
+				picker.onKeyDown(event, query === "" ? forgettable : null);
+			}}
+			onValueChange={picker.setSelected}
+			shouldFilter={false}
+			value={picker.selected}
+		>
+			<CommandInput
+				onValueChange={setQuery}
+				placeholder="Search pages or type a command"
+				ref={searchRef}
+				value={query}
+			/>
+			<CommandList>
+				{trimmed ? null : (
+					<>
+						<PageGroup
+							{...rows}
+							heading="Recent"
+							onRemove={(path) => picker.remove(forgettable, rowValue(path))}
+							pages={top.recent}
+						>
+							<ClearRow
+								label="Clear recent pages"
+								onClear={() =>
+									picker.change(() => forget(OPENED, "Cleared recent pages"))
+								}
+								value="clear:pages"
+							/>
+						</PageGroup>
+						<PageGroup {...rows} heading="Pinned" pages={top.pinned} />
+						{recentSearches.length > 0 ? (
+							<CommandGroup heading="Recent searches">
+								{recentSearches.map(({ id, text }) => (
+									<CommandItem
+										aria-label={text}
+										className={ROW_GROUP}
+										key={id}
+										onMouseDown={keepFocus}
+										onSelect={() => setQuery(text)}
+										value={searchValue(id)}
+									>
+										<span className="flex size-5 shrink-0 items-center justify-center">
+											<HistoryIcon />
+										</span>
+										<span className="truncate">{text}</span>
+										<RowActions
+											isSelected={picker.selected === searchValue(id)}
+											name={text}
+											onRemove={() =>
+												picker.remove(forgettable, searchValue(id))
+											}
+										/>
+									</CommandItem>
+								))}
+								<ClearRow
+									label="Clear recent searches"
+									onClear={() =>
+										picker.change(() =>
+											forget(SEARCHES, "Cleared recent searches")
+										)
+									}
+									value="clear:searches"
+								/>
+							</CommandGroup>
+						) : null}
+					</>
+				)}
+				<PageGroup {...rows} heading="Pages" pages={pageHits} />
+				<PageGroup {...rows} heading="Files" pages={fileHits} />
+				{textHits.length > 0 ? (
+					<CommandGroup heading="Content">
+						{textHits.map((hit) => (
+							<CommandItem
+								key={hit.path}
+								onSelect={() => openPath(hit.path)}
+								value={`content:${hit.path}`}
+							>
+								<PageIcon icon={byPath.get(hit.path)?.icon ?? null} />
+								<span className="max-w-[40%] shrink-0 truncate">
+									{hit.title}
+								</span>
+								<span className="min-w-0 truncate text-[13px] text-muted-foreground">
+									{hit.before}
+									<mark className="rounded-sm bg-page-yellow-bg px-0.5 text-foreground">
+										{hit.match}
+									</mark>
+									{hit.after}
+								</span>
+							</CommandItem>
+						))}
+					</CommandGroup>
+				) : null}
+				{meaningHits.length > 0 ? (
+					<CommandGroup heading="By meaning">
+						{meaningHits.map((hit) => (
+							<CommandItem
+								key={hit.path}
+								onSelect={() => openPath(hit.path)}
+								value={`meaning:${hit.path}`}
+							>
+								<PageIcon icon={byPath.get(hit.path)?.icon ?? null} />
+								<span className="max-w-[40%] shrink-0 truncate">
+									{byPath.get(hit.path)?.title}
+								</span>
+								<span className="min-w-0 truncate text-[13px] text-muted-foreground">
+									{hit.text.replaceAll("\n", " ")}
+								</span>
+							</CommandItem>
+						))}
+					</CommandGroup>
+				) : null}
+				<CommandGroup heading="Actions">
+					{isActionNamed ? null : newPage}
+					{actionHits.map((action) => (
+						<CommandItem
+							key={action.id}
+							onSelect={() => run(action.run)}
+							value={`action:${action.id}`}
+						>
+							{action.icon}
+							<span className="truncate">{action.label}</span>
+							{action.shortcut ? (
+								<CommandShortcut className="hidden md:inline">
+									{action.shortcut}
+								</CommandShortcut>
+							) : null}
+						</CommandItem>
+					))}
+					{isActionNamed ? newPage : null}
+				</CommandGroup>
+			</CommandList>
+			<UndoLine note={note} onUndo={picker.undo} />
+		</Command>
 	);
 }
 
@@ -566,16 +646,11 @@ function NewPageAction({
 	onNewPage,
 	query,
 	run,
-	shown,
 }: {
 	onNewPage: (title: string | null) => void;
 	query: string;
 	run: (action: () => void) => void;
-	shown: boolean;
 }) {
-	if (!shown) {
-		return null;
-	}
 	return (
 		<CommandItem
 			onSelect={() => run(() => onNewPage(query || null))}
@@ -594,69 +669,58 @@ function NewPageAction({
 	);
 }
 
-/** The same wording as the workspace menu in workspace-view.tsx. */
-const OPEN_FOLDER = "Open a Markdown folder";
-
-/**
- * A workspace menu action in the palette. It shows when there is something
- * to run (`action` is null when the menu hides the row too) and the label
- * matches what was typed.
- */
-function WorkspaceAction({
-	action,
-	icon,
-	label,
-	query,
-	run,
-	value,
-}: {
-	action: (() => void) | null;
-	icon: ReactNode;
-	label: string;
-	query: string;
-	run: (action: () => void) => void;
-	value: string;
-}) {
-	if (!(action && label.toLowerCase().includes(query.toLowerCase()))) {
-		return null;
-	}
-	return (
-		<CommandItem onSelect={() => run(action)} value={value}>
-			{icon}
-			<span className="truncate">{label}</span>
-		</CommandItem>
-	);
-}
-
 function PageGroup({
+	children,
 	heading,
+	isPinned,
 	onOpen,
+	onPin,
+	onRemove,
 	pages,
+	selected,
 }: {
+	/** Goes under the pages. */
+	children?: ReactNode;
 	heading: string;
+	isPinned: (path: string) => boolean;
 	onOpen: (path: string) => void;
+	onPin: (path: string) => void;
+	/** Takes a page out of recent, in the group that lists those. */
+	onRemove?: (path: string) => void;
 	pages: PageEntry[];
+	/** The value of the selected row. */
+	selected: string;
 }) {
 	if (pages.length === 0) {
 		return null;
 	}
 	return (
 		<CommandGroup heading={heading}>
-			{pages.map((page) => (
+			{pages.map(({ icon, parents, path, title }) => (
 				<CommandItem
-					key={page.path}
-					onSelect={() => onOpen(page.path)}
-					value={`${heading}:${page.path}`}
+					aria-label={[title, ...parents].join(", ")}
+					className={ROW_GROUP}
+					key={path}
+					onSelect={() => onOpen(path)}
+					value={rowValue(path)}
 				>
-					<PageIcon icon={page.icon} path={page.path} />
-					<span className="truncate">{page.title}</span>
-					{page.parents.length > 0 ? (
+					<PageIcon icon={icon} path={path} />
+					<span className="truncate">{title}</span>
+					{parents.length > 0 ? (
 						<span className="min-w-0 truncate text-muted-foreground text-xs">
-							{page.parents.join(" / ")}
+							{parents.join(" / ")}
 						</span>
 					) : null}
+					<RowActions
+						isPinned={isPinned(path)}
+						isSelected={selected === rowValue(path)}
+						name={title}
+						onPin={() => onPin(path)}
+						onRemove={onRemove ? () => onRemove(path) : undefined}
+					/>
 				</CommandItem>
 			))}
+			{children}
 		</CommandGroup>
 	);
 }
