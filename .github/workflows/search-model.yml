@@ -73,7 +73,7 @@ jobs:
           cargo test finds_by_meaning -- --ignored --nocapture | tee -a "$GITHUB_STEP_SUMMARY"
       - name: A program ends with the app
         if: runner.os == 'Windows'
-        run: cargo test tie::
+        run: cargo test "tie::tests"
       - name: What the server said
         if: failure()
         run: tail -n 40 "$RUNNER_TEMP/llama/search.log"
