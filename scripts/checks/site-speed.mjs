@@ -26,7 +26,11 @@ const PAGES = [
     url: `${SITE}/`,
     taps: ["[data-menu-open]", "#menu [data-theme-toggle]", "Escape"],
   },
-  { name: "Web app", url: "https://app.ground.jiaweing.com/", taps: ["button"] },
+  {
+    name: "Web app",
+    url: "https://app.ground.jiaweing.com/",
+    taps: ['[aria-label="Open pages"]', "Escape"],
+  },
   { name: "Docs", url: "https://docs-ground.amajor.ai/docs", taps: ["[data-search]", "Escape"] },
 ].filter(({ name }) => !process.env.PAGE || name === process.env.PAGE);
 
