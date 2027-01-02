@@ -1,10 +1,8 @@
 import type { Page } from "@playwright/test";
 import {
-	drag,
 	expectInFile,
 	expectNoFile,
 	guideOpen,
-	middleOf,
 	readFile,
 	saved,
 	type WorkspaceFile,
@@ -87,9 +85,7 @@ const pages = async (page: Page): Promise<void> => {
 	await expectInFile(page, "Plan/Minutes 1.md", "Everybody agreed");
 	await expectNoFile(page, "Minutes 1.md");
 
-	await drag(page, false, await middleOf(row(page, "Ideas.md")), () =>
-		middleOf(row(page, "Plan.md"))
-	);
+	await row(page, "Ideas.md").dragTo(row(page, "Plan.md"));
 	await expectInFile(page, "Plan/Ideas.md", "A list of ideas");
 
 	await rowMenu(page, "Plan.md", "New page inside");
@@ -219,6 +215,8 @@ const writing = async (page: Page): Promise<void> => {
 	// The block menu turns the line into a heading; Ctrl Z turns it back.
 	await body(page).getByText("The last line").hover();
 	await page
+		.locator('[class~="group/block"]')
+		.filter({ hasText: "The last line" })
 		.getByRole("button", { name: "Drag to move, click for options" })
 		.click();
 	await menuItem(page, "Turn into").click();
@@ -286,7 +284,7 @@ const look = async (page: Page): Promise<void> => {
 	await expectInFile(page, file, "icon:");
 	await page.getByRole("button", { name: "Change icon" }).click();
 	await page.getByRole("textbox", { name: "Search emoji" }).fill("rocket");
-	await page.getByRole("button", { exact: true, name: "rocket" }).click();
+	await page.getByRole("button", { exact: true, name: "Rocket" }).click();
 	await expectInFile(page, file, "🚀");
 	await page.locator('[aria-label="Page title"]').hover();
 	await page.getByRole("button", { name: "Add cover" }).click();
@@ -344,7 +342,7 @@ const shortcuts = async (page: Page, { scheme }: Variant): Promise<void> => {
 	const other = scheme === "dark" ? "light" : "dark";
 	await page.keyboard.press("ControlOrMeta+k");
 	await search.fill(`${other} theme`);
-	await page.getByRole("option", { name: new RegExp(other, "i") }).click();
+	await page.getByRole("option", { name: `Switch to ${other} theme` }).click();
 	await page.locator(`html.${other}`).waitFor({ state: "attached" });
 	await page.reload();
 	await page.locator(`html.${other}`).waitFor({ state: "attached" });

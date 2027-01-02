@@ -197,20 +197,29 @@ function menuGroups(
 	);
 }
 
-/**
- * The slash input can hold focus while the caret still sits in the editor's own
- * text beside it, and a key typed then goes nowhere. This puts the caret back
- * in the input; it does nothing when the caret is already there.
- */
-function keepCaretInInput(input: HTMLInputElement) {
-	if (document.activeElement !== input) {
-		return;
-	}
+type Caret = readonly [start: number, end: number];
+
+const caretOf = (input: HTMLInputElement): Caret => [
+	input.selectionStart ?? input.value.length,
+	input.selectionEnd ?? input.value.length,
+];
+
+const hasCaret = (input: HTMLInputElement): boolean => {
 	const anchor = document.getSelection()?.anchorNode;
-	if (anchor === input || anchor === input.parentNode) {
-		return;
+	return anchor === input || anchor === input.parentNode;
+};
+
+/**
+ * The slash input can hold focus while the caret sits in the editor's own text
+ * beside it: the editor puts it there when it draws. A key typed then goes
+ * nowhere, and the input says its caret is at the start, so letters typed fast
+ * would change places. This puts the caret back where it last was in the input;
+ * it does nothing when the caret is already there.
+ */
+function keepCaretInInput(input: HTMLInputElement, [start, end]: Caret) {
+	if (document.activeElement === input && !hasCaret(input)) {
+		input.setSelectionRange(start, end);
 	}
-	input.setSelectionRange(input.selectionStart, input.selectionEnd);
 }
 
 /** The `/` typed in a block: an inline input that filters the block list below it. */
@@ -221,6 +230,8 @@ export function SlashInputElement(props: PlateElementProps) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const anchorRef = useRef<HTMLSpanElement>(null);
 	const insertPoint = useRef<PointRef | null>(null);
+	/** Where the caret last was in the input. */
+	const caret = useRef<Caret>([0, 0]);
 	/** Set once the menu has closed, so the blur that follows does not close it again. */
 	const closed = useRef<boolean>(false);
 	const [query, setQuery] = useState("");
@@ -309,11 +320,12 @@ export function SlashInputElement(props: PlateElementProps) {
 					className="absolute inset-y-0 right-0 left-[0.5ch] w-[calc(100%-0.5ch)] min-w-px bg-transparent p-0 outline-none"
 					onBlur={inputProps.onBlur}
 					onChange={(event) => {
+						caret.current = caretOf(event.target);
 						setQuery(event.target.value);
 						setActive(0);
 					}}
 					onKeyDown={(event) => {
-						keepCaretInInput(event.currentTarget);
+						keepCaretInInput(event.currentTarget, caret.current);
 						if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 							event.preventDefault();
 							const step = event.key === "ArrowDown" ? 1 : -1;
@@ -327,6 +339,11 @@ export function SlashInputElement(props: PlateElementProps) {
 							return;
 						}
 						inputProps.onKeyDown(event);
+					}}
+					onSelect={(event) => {
+						if (hasCaret(event.currentTarget)) {
+							caret.current = caretOf(event.currentTarget);
+						}
 					}}
 					ref={inputRef}
 					role="combobox"

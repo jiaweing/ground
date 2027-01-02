@@ -188,14 +188,14 @@ describe("two devices", () => {
 		await waitFor("the offline edits", () => samePage(desk, laptop, page));
 		const merged = desk.workspace.snapshot(page);
 		expect(merged.props).toEqual({ owner: "desk", reviewed: 1 });
-		// Both replaced the same block, so Yjs keeps both new blocks, in an order both devices agree on.
-		expect(merged.text).toHaveLength(5);
-		expect(merged.text.slice(1, 3).sort()).toEqual([
-			"Body from desk",
-			"Body from laptop",
-		]);
+		// Both added words to the same block: it stays one block with both, in an order both devices agree on.
+		expect(merged.text).toHaveLength(4);
+		expect([
+			"Body from desk from laptop",
+			"Body from laptop from desk",
+		]).toContain(merged.text[1] as string);
 		expect(merged.text[0]).toBe("Intro (desk)");
-		expect(merged.text.slice(3)).toEqual(["End", "Laptop PS"]);
+		expect(merged.text.slice(2)).toEqual(["End", "Laptop PS"]);
 	});
 
 	test("a page deleted on one device is deleted on the other and stays deleted", async () => {
