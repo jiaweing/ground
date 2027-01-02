@@ -30,6 +30,7 @@ import {
 } from "@ground/ui/components/select";
 import { cn } from "@ground/ui/lib/utils";
 import { ArrowUpDown, ListFilter, Plus, X } from "lucide-react";
+import { DatePicker } from "@/components/date-picker";
 import { optionsOf, valueText } from "@/lib/database-values";
 
 /**
@@ -212,10 +213,16 @@ function ValueInput({
 			</Select>
 		);
 	}
-	const inputType =
-		property.type === "date" || property.type === "number"
-			? property.type
-			: "text";
+	if (property.type === "date") {
+		return (
+			<DatePicker
+				className="h-8"
+				label={property.name}
+				onChange={onChange}
+				value={String(condition.value ?? "")}
+			/>
+		);
+	}
 	return (
 		<Input
 			aria-label="Value"
@@ -227,7 +234,7 @@ function ValueInput({
 				);
 			}}
 			placeholder="Value"
-			type={inputType}
+			type={property.type === "number" ? "number" : "text"}
 			value={String(condition.value ?? "")}
 		/>
 	);

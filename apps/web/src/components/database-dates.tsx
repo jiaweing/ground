@@ -1,7 +1,6 @@
 "use client";
 
 import type { PropertyDef } from "@ground/core/model/database";
-import { Input } from "@ground/ui/components/input";
 import {
 	Popover,
 	PopoverContent,
@@ -9,9 +8,9 @@ import {
 	PopoverTrigger,
 } from "@ground/ui/components/popover";
 import { cn } from "@ground/ui/lib/utils";
+import { DatePicker } from "@/components/date-picker";
 import { DOT_COLOR, optionColor, rowValue } from "@/lib/database-values";
 import type { DatabaseRow } from "@/lib/pages";
-import { dayOf } from "@/lib/view-dates";
 
 /** What the calendar and the timeline share. */
 
@@ -72,17 +71,11 @@ export function UndatedRows({
 							>
 								{row.title}
 							</button>
-							<Input
-								aria-label={`Date of ${row.title}`}
-								className="h-8 w-36"
-								onChange={(event) => {
-									// A year half typed is a date too: 0002-01-01.
-									const { value } = event.target;
-									if ((dayOf(value) ?? -1) > 0) {
-										onSetDate(row.path, value);
-									}
-								}}
-								type="date"
+							<DatePicker
+								className="h-8 w-36 shrink-0"
+								label={`Date of ${row.title}`}
+								onChange={(value) => onSetDate(row.path, value)}
+								value=""
 							/>
 						</li>
 					))}

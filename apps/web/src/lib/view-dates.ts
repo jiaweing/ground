@@ -14,8 +14,15 @@ const ZONED = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 const numberOf = (year: number, month: number, date: number): number =>
 	Math.round(Date.UTC(year, month, date) / DAY_MS);
 
-const localDay = (at: Date): number =>
+/** The day a moment falls on, here. */
+export const localDay = (at: Date): number =>
 	numberOf(at.getFullYear(), at.getMonth(), at.getDate());
+
+/** A day as its midnight here, how a calendar of `Date`s wants it. */
+export const localDate = (day: number): Date => {
+	const at = new Date(day * DAY_MS);
+	return new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+};
 
 export const today = (): number => localDay(new Date());
 

@@ -387,7 +387,7 @@ Default downloads by itself once the workspace has a page besides Getting starte
 
 - **Voice model.** The model that writes down dictation, in the same picker: Parakeet v3 (the default; 409 MB, 25 European languages), Whisper small (250 MB), Whisper base (80 MB) and Moonshine base (63 MB, English only). Picking one downloads it when missing, with the progress bar and Cancel under the picker (no Cancel while a recording waits for it); the picked model also downloads by itself the first time you dictate, and until then the picker reads "Downloads the first time you dictate." under it. "Delete unused downloads" removes the others. The picker is disabled while a recording is open or waits to be written down.
 
-- **Pickers.** Every select in the app is the shared shadcn select on Base UI (`packages/ui/src/components/select.tsx`): `--muted` fill, a chevron on the right, a `--popover` list with `shadow-float`, the highlighted option in `--accent` and a check on the picked one.
+- **Pickers.** Every select in the app is the shared shadcn select on Base UI (`packages/ui/src/components/select.tsx`): `--muted` fill, a chevron on the right, a `--popover` list with `shadow-float`, the highlighted option in `--accent` and a check on the picked one. Dates use the shared date picker (`apps/web/src/components/date-picker.tsx`): the same `--muted` field, a calendar in a popover and a line on top to type the date; a typed date is set on Enter or when the calendar is left, and Esc drops it. Never the browser's own date field or select.
 
 ## Dictation
 
