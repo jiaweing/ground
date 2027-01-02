@@ -43,8 +43,11 @@ const AUTO_KEY = "ground:search-model-auto";
 const FIRST_MODEL: PresetId = "default";
 const DB_NAME = "ground-search";
 const STORE = "pages";
-/** Passages sent to the model at once: small batches keep memory flat. */
-const BATCH = 8;
+/**
+ * Passages sent to the model at once. Eight together are 20 % faster, but the
+ * runtime then grows to 2.9 GB instead of 1.7 GB, and never gives it back.
+ */
+const BATCH = 1;
 /** An unused model is let go after this long: in memory it is over 1 GB. */
 const IDLE_UNLOAD = 60_000;
 

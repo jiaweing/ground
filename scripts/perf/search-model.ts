@@ -31,11 +31,12 @@ interface Variant {
 	threads?: boolean;
 }
 
+const plain = {};
 const lean = { enableCpuMemArena: false, enableMemPattern: false };
 const unpacked = { extra: { session: { disable_prepacking: "1" } } };
 const VARIANTS: readonly Variant[] = [
-	{ batch: 8, name: "As it was" },
-	{ batch: 1, name: "One passage at a time" },
+	{ batch: 8, name: "As it was", session: plain },
+	{ batch: 1, name: "One passage at a time", session: plain },
 	{ batch: 8, name: "No arena", session: lean },
 	{ batch: 1, name: "No arena, one at a time", session: lean },
 	{
@@ -43,7 +44,7 @@ const VARIANTS: readonly Variant[] = [
 		name: "No arena, one at a time, not packed",
 		session: { ...lean, ...unpacked },
 	},
-	{ batch: 8, name: "Threads", threads: true },
+	{ batch: 8, name: "Threads", session: plain, threads: true },
 	{
 		batch: 1,
 		name: "Threads, no arena, one at a time",

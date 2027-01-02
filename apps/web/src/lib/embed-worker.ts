@@ -41,6 +41,12 @@ type SessionOptions = NonNullable<
 	>["session_options"]
 >;
 
+/** The runtime gives memory back after each run instead of keeping it. */
+const LEAN: SessionOptions = {
+	enableCpuMemArena: false,
+	enableMemPattern: false,
+};
+
 type Embed = (texts: string[]) => Promise<Float32Array[]>;
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -77,7 +83,7 @@ const load = async (
 		dtype: request.dtype,
 		model_file_name: request.fileName,
 		progress_callback,
-		session_options: request.session,
+		session_options: request.session ?? LEAN,
 	} as const;
 	if (request.pooling === "sentence_embedding") {
 		const [tokenizer, model] = await Promise.all([
