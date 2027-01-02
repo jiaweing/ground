@@ -467,13 +467,14 @@ export class FolderFlush {
 		};
 		if (!next.same) {
 			state.stage(record, saved, record.hash);
-			const now = await this.#disk.stat(path);
-			if (now?.mtime !== file?.stat.mtime || now?.size !== file?.stat.size) {
+			const stat = await this.#disk.write(path, next.bytes, {
+				seen: file?.stat ?? null,
+				time: file ? null : new Date(meta.updated),
+			});
+			if (!stat) {
 				state.settle(id, false);
 				throw new StaleDiskError(path);
 			}
-			const time = file ? null : new Date(meta.updated);
-			const stat = await this.#disk.write(path, next.bytes, time);
 			record.mtime = stat.mtime;
 			record.size = stat.size;
 		}

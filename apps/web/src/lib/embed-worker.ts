@@ -36,7 +36,9 @@ export type WorkerReply =
 setUpModelDownloads();
 
 type SessionOptions = NonNullable<
-	NonNullable<Parameters<typeof AutoModel.from_pretrained>[1]>["session_options"]
+	NonNullable<
+		Parameters<typeof AutoModel.from_pretrained>[1]
+	>["session_options"]
 >;
 
 type Embed = (texts: string[]) => Promise<Float32Array[]>;

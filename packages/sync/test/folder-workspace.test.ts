@@ -574,7 +574,10 @@ describe("when something is wrong", () => {
 		expect(desk.workspace.status().pending).toBe(1);
 		write(desk.root, "Page.md", broken.replace("[good", "great"));
 		await arrives(desk.root, "Page.md", "Text from the laptop");
-		expect(desk.workspace.status().changes).toBeGreaterThan(changes);
+		await waitFor(
+			"the app to hear of it",
+			() => desk.workspace.status().changes > changes
+		);
 		await arrives(laptop.root, "Page.md", "Mood: great");
 		expect(desk.workspace.status()).toEqual({
 			changes: expect.any(Number),

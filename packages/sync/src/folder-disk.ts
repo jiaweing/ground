@@ -188,12 +188,16 @@ export class FolderDisk {
 		return { bytes, hash: blake3Hex(bytes), stat };
 	}
 
-	/** Writes a whole file at once: a crash leaves the old one or the new one. */
+	/**
+	 * Writes a whole file at once: a crash leaves the old one or the new one. With `seen`, what the
+	 * file was when it was read (null for no file), nothing is written and null comes back when
+	 * somebody changed it since.
+	 */
 	async write(
 		path: string,
 		bytes: Uint8Array,
-		time: Date | null = null
-	): Promise<FileStat> {
+		{ seen, time = null }: { seen?: FileStat | null; time?: Date | null } = {}
+	): Promise<FileStat | null> {
 		const target = this.absolute(path);
 		const old = await orMissing(lstat(target));
 		await mkdir(this.#temp, { mode: 0o700, recursive: true });
@@ -210,13 +214,20 @@ export class FolderDisk {
 			if (time) {
 				await utimes(temp, time, time);
 			}
+			// Read before the move, which keeps it: right after, somebody may have changed the file
+			// already, and their change would count as the one written here.
+			const written = statOf(await lstat(temp));
+			if (seen !== undefined && !sameStat(seen, await this.stat(path))) {
+				await unlink(temp);
+				return null;
+			}
 			await renameHeld(temp, target);
+			this.#changes += 1;
+			return written;
 		} catch (error) {
 			await unlink(temp).catch(() => undefined);
 			throw error;
 		}
-		this.#changes += 1;
-		return statOf(await lstat(target));
 	}
 
 	async makeDir(path: string): Promise<void> {
@@ -234,9 +245,10 @@ export class FolderDisk {
 	/** Brings a file from outside the notes, such as a received picture, to its place. */
 	async bringIn(source: string, to: string): Promise<FileStat> {
 		await this.makeDir(dirname(to));
+		const stat = statOf(await lstat(source));
 		await renameHeld(source, this.absolute(to));
 		this.#changes += 1;
-		return statOf(await lstat(this.absolute(to)));
+		return stat;
 	}
 
 	/**
