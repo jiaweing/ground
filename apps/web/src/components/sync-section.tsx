@@ -59,7 +59,7 @@ export function SyncSection({
 					<span className="font-medium text-sm">Sync this folder</span>
 					<span className="text-[13px] text-muted-foreground">
 						Straight between your devices, encrypted, with no account. The first
-						time it downloads a part of about 40 MB.
+						time it downloads a part of about 60 MB.
 					</span>
 				</div>
 				<Switch

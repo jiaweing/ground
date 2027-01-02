@@ -20,7 +20,7 @@
     },
     "apps/cli": {
       "name": "@ground/cli",
-      "version": "0.2.16",
+      "version": "0.2.17",
       "bin": {
         "ground": "./src/main.ts",
       },
@@ -86,7 +86,7 @@
     },
     "apps/web": {
       "name": "web",
-      "version": "0.2.16",
+      "version": "0.2.17",
       "dependencies": {
         "@aiden0z/pptx-renderer": "^1.4.0",
         "@base-ui/react": "^1.9.0",
