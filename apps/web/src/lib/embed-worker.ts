@@ -22,6 +22,8 @@ export type WorkerRequest =
 			id: number;
 			model: string;
 			pooling: Pooling;
+			/** Other settings for the runtime, to measure them (scripts/perf/search-model.ts). */
+			session?: SessionOptions;
 			type: "load";
 	  }
 	| { id: number; texts: string[]; type: "embed" };
@@ -32,6 +34,10 @@ export type WorkerReply =
 	| { id: number; message: string; type: "error" };
 
 setUpModelDownloads();
+
+type SessionOptions = NonNullable<
+	NonNullable<Parameters<typeof AutoModel.from_pretrained>[1]>["session_options"]
+>;
 
 type Embed = (texts: string[]) => Promise<Float32Array[]>;
 
@@ -69,6 +75,7 @@ const load = async (
 		dtype: request.dtype,
 		model_file_name: request.fileName,
 		progress_callback,
+		session_options: request.session,
 	} as const;
 	if (request.pooling === "sentence_embedding") {
 		const [tokenizer, model] = await Promise.all([

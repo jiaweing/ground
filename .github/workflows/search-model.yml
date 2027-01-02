@@ -1,0 +1,38 @@
+# How much memory the search model takes and how fast it reads, for different settings
+# (scripts/perf/search-model.ts, jiaweing/ground#48). Run it by hand. The table is in the summary.
+name: Search model
+
+on:
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: Search model, default, long, fastest or best (apps/web/src/lib/search-models.ts).
+        default: default
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Settings ${{ matrix.settings }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Places in the list of settings in the script. Each part measures the first ones as well.
+        settings: ["1,2", "3,4", "5,6"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Measure
+        env:
+          PRESET: ${{ inputs.preset }}
+          SETTINGS: ${{ matrix.settings }}
+        run: |
+          set -o pipefail
+          bun scripts/perf/search-model.ts "$PRESET" "$SETTINGS" | tee -a "$GITHUB_STEP_SUMMARY"
