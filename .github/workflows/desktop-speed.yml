@@ -1,0 +1,53 @@
+# Installs the Windows app, and measures how long it takes from its start to a page that can be
+# edited, and its memory when idle (scripts/perf/desktop.ts, jiaweing/ground#48). Run it by hand
+# with a released tag or with the number of a Release trial run. The tables are in the summary.
+name: Desktop speed
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Released tag to measure, for example v0.2.16.
+        default: ""
+      run:
+        description: Or the run number of a Release trial.
+        default: ""
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - name: Install the app
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          RUN: ${{ inputs.run }}
+        run: |
+          $folder = "$env:RUNNER_TEMP/setup"
+          if ($env:RUN) {
+            gh run download $env:RUN --pattern "ground-*-windows*" --dir $folder
+          } else {
+            gh release download $env:TAG --pattern "Ground_*_x64-setup.exe" --dir $folder
+          }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $setup = Get-ChildItem $folder -Recurse -Filter "Ground_*_x64-setup.exe" | Select-Object -First 1
+          if (-not $setup) { Write-Output "No setup found"; exit 1 }
+          Write-Output "Installing $($setup.Name)"
+          exit (Start-Process $setup.FullName -ArgumentList "/S" -PassThru -Wait).ExitCode
+      - name: Measure
+        shell: pwsh
+        run: |
+          bun scripts/perf/desktop.ts "$env:LOCALAPPDATA\Ground\ground-desktop.exe" | Tee-Object -FilePath "$env:RUNNER_TEMP/speed.md"
+          $failed = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP/speed.md" | Add-Content $env:GITHUB_STEP_SUMMARY
+          exit $failed
