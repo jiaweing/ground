@@ -161,8 +161,7 @@ export const syncInTerminal = (
 
 const findDevice = (devices: DeviceStatus[], name: string): DeviceStatus => {
 	const found = devices.filter(
-		(device) =>
-			device.id === name || device.name.toLowerCase() === name.toLowerCase()
+		(one) => one.id === name || one.name.toLowerCase() === name.toLowerCase()
 	);
 	const [device] = found;
 	if (!device) {

@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { join } from "node:path";
-import type { AssetMeta } from "@ground/core/model/asset";
+import { dirname } from "@ground/core/files/paths";
+import { type AssetMeta, ATTACHMENTS_DIR } from "@ground/core/model/asset";
 import {
 	ORIGIN_LOCAL,
 	type Origin,
@@ -12,7 +13,12 @@ import { ownCopyOf, settleOnHost } from "./adopt";
 import { AssetInbox } from "./asset-inbox";
 import { ASSET_CHUNK_BYTES } from "./constants";
 import type { Tombstone } from "./messages";
-import { type SyncAsset, syncAssetSchema, wireFileName } from "./schemas";
+import {
+	assetFolderSchema,
+	type SyncAsset,
+	syncAssetSchema,
+	wireFileName,
+} from "./schemas";
 import { TombstoneBook } from "./tombstones";
 import { type DocState, docStateOf } from "./ydoc";
 
@@ -46,7 +52,11 @@ export interface AssetSource {
 
 /** What sync sends about an asset, or null for one too large to send; an odd name is made safe, never skipped. */
 const toSyncAsset = (meta: AssetMeta): SyncAsset | null => {
+	const folder = dirname(meta.path);
+	const elsewhere =
+		folder !== ATTACHMENTS_DIR && assetFolderSchema.safeParse(folder).success;
 	const parsed = syncAssetSchema.safeParse({
+		...(elsewhere && { folder }),
 		hash: meta.hash,
 		name: wireFileName(meta.name),
 		size: meta.size,
@@ -196,9 +206,9 @@ export class SyncStore {
 	}
 
 	/**
-	 * Moves a fully received asset into the workspace, where core picks its path under
-	 * `attachments/`. The partial file is checked against the size and hash, then moved, so the
-	 * asset is never held in memory whole. False when it does not match; the file is dropped.
+	 * Moves a fully received asset into the workspace, to the folder it has on the other device. The
+	 * partial file is checked against the size and hash, then moved, so the asset is never held in
+	 * memory whole. False when it does not match; the file is dropped.
 	 */
 	async commitAsset(asset: SyncAsset): Promise<boolean> {
 		const path = await this.inbox.complete(asset);

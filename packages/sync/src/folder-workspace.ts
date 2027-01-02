@@ -8,7 +8,7 @@ import type {
 	TreeChangeEvent,
 	Unsubscribe,
 } from "@ground/core/model/events";
-import { StoreError } from "@ground/core/store/types";
+import { type ReceivedAsset, StoreError } from "@ground/core/store/types";
 import type { Doc } from "yjs";
 import { prepareSyncDir } from "./files";
 import { FolderAssets } from "./folder-assets";
@@ -236,10 +236,7 @@ export class FolderWorkspace implements SyncWorkspace {
 		return this.#assets.get(hash);
 	}
 
-	putAssetFile(
-		sourcePath: string,
-		asset: Pick<AssetMeta, "hash" | "name" | "size">
-	): Promise<AssetMeta> {
+	putAssetFile(sourcePath: string, asset: ReceivedAsset): Promise<AssetMeta> {
 		return this.#assets.put(sourcePath, asset);
 	}
 

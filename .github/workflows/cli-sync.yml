@@ -50,6 +50,7 @@ jobs:
         if: ${{ !inputs.run }}
         run: |
           bun install --frozen-lockfile
+          mkdir -p program
           cd apps/cli
           bun build --compile --minify ./src/main.ts --outfile "../../program/${{ matrix.file }}"
       - name: Download the program

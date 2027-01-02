@@ -1,4 +1,5 @@
 import { attachmentFileName, isReservedName } from "@ground/core/files/names";
+import { isIgnoredPath } from "@ground/core/files/paths";
 import { assetMetaSchema } from "@ground/core/model/asset";
 import { isValidId } from "@ground/core/model/ids";
 import { hasHiddenChars, stripHiddenChars } from "@ground/core/text/hidden";
@@ -47,7 +48,7 @@ const isSafeFileName = (name: string): boolean =>
 
 /**
  * A plain file name from a peer: no folders, no dot files, no hidden characters, nothing Windows
- * refuses or renames. The store chooses where it goes under `attachments/`, so a peer can never pick a path.
+ * refuses or renames.
  */
 export const fileNameSchema = z
 	.string()
@@ -55,17 +56,44 @@ export const fileNameSchema = z
 	.max(MAX_FILE_NAME)
 	.refine(isSafeFileName, "Unsafe file name");
 
+const isPlainName = (name: string): boolean =>
+	fileNameSchema.safeParse(name).success;
+
+/** The longest file name on Linux and macOS, in bytes. */
+const MAX_FILE_NAME_BYTES = 255;
+
 /**
- * The name sync sends for a local asset: core's attachment naming, so it always passes
- * fileNameSchema and an oddly named file still reaches the peer instead of being skipped.
+ * The name sync sends for a local asset: its own where every system takes it, so links to it keep
+ * working, otherwise core's attachment naming. It always passes fileNameSchema, and an oddly
+ * named file still reaches the peer instead of being skipped.
  */
 export const wireFileName = (name: string): string =>
-	attachmentFileName(name, new Set());
+	isPlainName(name) && Buffer.byteLength(name) <= MAX_FILE_NAME_BYTES
+		? name
+		: attachmentFileName(name, new Set());
 
-/** What sync sends about an asset; the path and mime type stay local. */
+const MAX_FOLDER = 1024;
+
+/**
+ * The folder of a file from a peer, inside the workspace: empty for its top, otherwise names that
+ * each pass fileNameSchema. So never `..`, a drive, `.trash`, `.ground` or another hidden folder.
+ */
+export const assetFolderSchema = z
+	.string()
+	.max(MAX_FOLDER)
+	.refine(
+		(folder) =>
+			folder === "" ||
+			(!isIgnoredPath(folder) && folder.split("/").every(isPlainName)),
+		"Unsafe folder"
+	);
+
+/** What sync sends about an asset; the mime type stays local. */
 export const syncAssetSchema = assetMetaSchema
 	.pick({ hash: true, name: true, size: true })
 	.extend({
+		/** Left out for `attachments/`, where files added in Ground go. */
+		folder: assetFolderSchema.optional(),
 		name: fileNameSchema,
 		size: z.number().int().nonnegative().max(MAX_ASSET_BYTES),
 	});

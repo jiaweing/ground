@@ -137,7 +137,7 @@ CSV is an export format only (written by `@ground/export` on demand); the vault 
 
 ## Attachments
 
-Files added in Ground go to `attachments/` with their readable name (`cover.png`, a clash becomes `cover 1.png`) and are embedded as `![[cover.png]]`. The cache indexes every non-Markdown file in the workspace by BLAKE3 hash, so the same bytes added twice reuse the existing file, and sync fetches attachments by hash.
+Files added in Ground go to `attachments/` with their readable name (`cover.png`, a clash becomes `cover 1.png`) and are embedded as `![[cover.png]]`. The cache indexes every non-Markdown file in the workspace by BLAKE3 hash, so the same bytes added twice reuse the existing file, and sync fetches attachments by hash. Sync sends the files in `attachments/` and the files beside the notes that Ground opens, each to the same folder and name on the other device.
 
 ## Trash
 

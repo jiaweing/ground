@@ -11,9 +11,10 @@ const loadTransport = async (): Promise<SyncTransport> => {
 	try {
 		const { irohTransport } = await import("@ground/sync/iroh-transport");
 		return irohTransport({ mode: "n0" });
-	} catch {
+	} catch (cause) {
 		throw new PageError(
-			`Sync does not work on this kind of computer yet (${process.platform} ${process.arch}). Every other command does.`
+			`Sync does not work on this kind of computer yet (${process.platform} ${process.arch}). Every other command does.`,
+			{ cause }
 		);
 	}
 };
@@ -25,10 +26,13 @@ const open = async (root: string): Promise<FolderSync> => {
 	} catch (error) {
 		if (error instanceof FolderBusyError) {
 			throw new PageError(
-				`${error.message}. Close it there first: Ground itself syncs the folder while it is open.`
+				`${error.message}. Close it there first: Ground itself syncs the folder while it is open.`,
+				{ cause: error }
 			);
 		}
-		throw error instanceof Error ? new PageError(error.message) : error;
+		throw error instanceof Error
+			? new PageError(error.message, { cause: error })
+			: error;
 	}
 };
 

@@ -26,6 +26,12 @@ export interface MarkdownCodec {
 	serialize: (value: PageValue) => string;
 }
 
+/** A file that sync received. */
+export type ReceivedAsset = Pick<AssetMeta, "hash" | "name" | "size"> & {
+	/** The workspace folder it goes to; `attachments` without one. */
+	folder?: string;
+};
+
 export interface CreatePageInput {
 	cover?: Cover | null;
 	icon?: string | null;
@@ -107,15 +113,15 @@ export interface WorkspaceStore {
 	putAsset: (bytes: Uint8Array, name: string) => Promise<AssetMeta>;
 	/**
 	 * `putAsset` for a file already on disk in the same workspace (sync's received asset): it is
-	 * moved into `attachments/` under the same naming rule, never read into memory. The caller has
-	 * checked the file against `hash` and `size`; the source path is gone afterwards.
-	 * The target is derived only via `attachmentPathFor(asset.name, taken)`, never from
-	 * `sourcePath`, and a `sourcePath` outside `<syncDir>/partial` (`.ground/sync/partial/`) must
-	 * be refused, so no caller can move an arbitrary file into the workspace.
+	 * moved into `folder`, or `attachments/` without one, and never replaces a file there. It is
+	 * never read into memory. The caller has checked the file against `hash` and `size`, and that
+	 * `folder` is a plain one inside the workspace; the source path is gone afterwards.
+	 * The target is never derived from `sourcePath`, and a `sourcePath` outside `<syncDir>/partial`
+	 * (`.ground/sync/partial/`) must be refused, so no caller can move an arbitrary file into the workspace.
 	 */
 	putAssetFile: (
 		sourcePath: string,
-		asset: Pick<AssetMeta, "hash" | "name" | "size">
+		asset: ReceivedAsset
 	) => Promise<AssetMeta>;
 	removeView: (databaseId: string, viewId: string, origin?: Origin) => void;
 	/** Renames the file and fixes `[[links]]` to it in other pages. */

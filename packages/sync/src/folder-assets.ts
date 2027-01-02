@@ -1,15 +1,16 @@
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { fileKindOf, fileTypeOf } from "@ground/core/files/kinds";
-import { attachmentPathFor, nameKey } from "@ground/core/files/names";
+import { attachmentFileName, nameKey } from "@ground/core/files/names";
 import {
 	basename,
 	isBasePath,
 	isInTrash,
 	isNotePath,
 	isWithin,
+	joinPath,
 } from "@ground/core/files/paths";
 import { type AssetMeta, ATTACHMENTS_DIR } from "@ground/core/model/asset";
-import { StoreError } from "@ground/core/store/types";
+import { type ReceivedAsset, StoreError } from "@ground/core/store/types";
 import { hashFile } from "./asset-inbox";
 import { MAX_ASSET_BYTES } from "./constants";
 import {
@@ -19,6 +20,7 @@ import {
 	type Walked,
 } from "./folder-disk";
 import type { AssetRow, FolderState } from "./folder-state";
+import { wireFileName } from "./schemas";
 
 const ANY_FILE = "application/octet-stream";
 
@@ -87,11 +89,8 @@ export class FolderAssets {
 		return this.#run(() => this.#update(walked));
 	}
 
-	/** Moves a received file into `attachments/`. It was checked against its hash already. */
-	put(
-		source: string,
-		asset: Pick<AssetMeta, "hash" | "name" | "size">
-	): Promise<AssetMeta> {
+	/** Moves a received file to its folder. It was checked against its hash already. */
+	put(source: string, asset: ReceivedAsset): Promise<AssetMeta> {
 		return this.#run(() => this.#put(source, asset));
 	}
 
@@ -148,7 +147,7 @@ export class FolderAssets {
 
 	async #put(
 		source: string,
-		{ hash, name }: Pick<AssetMeta, "hash" | "name" | "size">
+		{ folder = ATTACHMENTS_DIR, hash, name }: ReceivedAsset
 	): Promise<AssetMeta> {
 		const inside = relative(resolve(this.#partial), resolve(source));
 		if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) {
@@ -158,8 +157,16 @@ export class FolderAssets {
 		if (existing) {
 			return metaOf(existing);
 		}
-		const names = await this.#disk.list(ATTACHMENTS_DIR);
-		const path = attachmentPathFor(name, new Set(names.map(nameKey)));
+		if (isNotePath(name) || isBasePath(name)) {
+			throw new StoreError("invalid", "A note is not received as a file");
+		}
+		const taken = new Set((await this.#disk.list(folder)).map(nameKey));
+		// Its own name, as links have it, unless there is another file with that name.
+		const wanted = wireFileName(name);
+		const path = joinPath(
+			folder,
+			taken.has(nameKey(wanted)) ? attachmentFileName(name, taken) : wanted
+		);
 		const { mtime, size } = await this.#disk.bringIn(source, path);
 		const row: AssetRow = { hash, mtime, path, size };
 		this.#add(row);

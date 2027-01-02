@@ -168,15 +168,15 @@ await timed("An edit", SECONDS_MS, async () => {
 await timed("A new page with a file", SECONDS_MS * 2, async () => {
 	mkdirSync(join(folders.laptop, "assets"), { recursive: true });
 	const bytes = crypto.getRandomValues(new Uint8Array(50_000));
-	await writeFile(join(folders.laptop, "assets", "photo.bin"), bytes);
+	await writeFile(join(folders.laptop, "assets", "photo.png"), bytes);
 	await writeFile(
 		join(folders.laptop, "With a file.md"),
-		"[photo.bin](assets/photo.bin)\n"
+		"![](assets/photo.png)\n"
 	);
 	await wait("The page", () => text("desk", "With a file.md"));
 	await wait("The file", async () =>
 		(
-			await readFile(join(folders.desk, "assets", "photo.bin")).catch(() =>
+			await readFile(join(folders.desk, "assets", "photo.png")).catch(() =>
 				Buffer.alloc(0)
 			)
 		).equals(bytes)

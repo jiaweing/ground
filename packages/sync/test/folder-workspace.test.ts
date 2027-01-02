@@ -393,6 +393,27 @@ describe("other files", () => {
 		expect(has(laptop.root, "attachments/photo.png")).toBe(false);
 	});
 
+	test("a picture beside the notes keeps its folder and name", async () => {
+		const { desk, laptop } = await two({ "Page.md": "Page\n" });
+		const bytes = crypto.getRandomValues(new Uint8Array(1000));
+		write(laptop.root, "Trips/photos/Map.PNG", bytes.slice(1));
+		await waitFor("the other picture", () =>
+			has(desk.root, "Trips/photos/Map.PNG")
+		);
+		write(desk.root, "Trips/photos/Beach.JPG", bytes);
+		write(desk.root, "Top.png", bytes.slice(2));
+		await waitFor(
+			"the pictures",
+			() =>
+				has(laptop.root, "Trips/photos/Beach.JPG") &&
+				has(laptop.root, "Top.png")
+		);
+		expect(
+			new Uint8Array(readFileSync(join(laptop.root, "Trips/photos/Beach.JPG")))
+		).toEqual(bytes);
+		expect(has(laptop.root, "attachments")).toBe(false);
+	});
+
 	test("a database made elsewhere becomes a note with its rows", async () => {
 		const network = new MemoryNetwork();
 		const phone = await lab.start(network.transport, "Phone");
