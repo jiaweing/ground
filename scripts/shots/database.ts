@@ -236,14 +236,24 @@ export async function middleOf(target: Locator): Promise<Point> {
 /** Long enough for a change to be in its file. */
 export const saved = (page: Page): Promise<void> => page.waitForTimeout(900);
 
-/** Fails unless the file of a row or a database holds this text. */
+/** How long a slow machine may take to write a change to its file. */
+const WRITTEN_MS = 5000;
+
+/** Fails unless the file of a row or a database comes to hold this text. */
 export async function expectInFile(
 	page: Page,
 	path: string,
 	text: string
 ): Promise<void> {
-	const found = await readFile(page, path);
-	if (!found?.includes(text)) {
-		throw new Error(`${path} does not hold "${text}": ${found?.slice(0, 600)}`);
+	const until = Date.now() + WRITTEN_MS;
+	let found = await readFile(page, path);
+	while (!found?.includes(text)) {
+		if (Date.now() > until) {
+			throw new Error(
+				`${path} does not hold "${text}": ${found?.slice(0, 600)}`
+			);
+		}
+		await page.waitForTimeout(200);
+		found = await readFile(page, path);
 	}
 }
