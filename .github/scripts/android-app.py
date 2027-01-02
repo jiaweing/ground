@@ -264,7 +264,8 @@ def drawers(theme):
     start()
     tap("Open pages")
     tap("Search")
-    up = soon(keyboard)
+    # An emulator short of memory ends its keyboard, and has it back after 30 s.
+    up = soon(keyboard, wait=45)
     shot(f"{theme}-search-keyboard")
     expect("search opens the keyboard", up)
     # Twice, so it is back at the height it had.
