@@ -40,7 +40,6 @@ export function Shot({ alt, name, phone }: ShotProps) {
 							width={PHONE.width}
 						/>
 					) : null}
-					{/* biome-ignore lint/performance/noImgElement: a static export has no image server */}
 					<img
 						alt={alt}
 						className="h-auto w-full rounded-lg"

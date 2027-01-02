@@ -617,7 +617,7 @@ function PaletteBody({
 					</CommandGroup>
 				) : null}
 				<CommandGroup heading="Actions">
-					{isActionNamed ? null : newPage}
+					{!isActionNamed && newPage}
 					{actionHits.map((action) => (
 						<CommandItem
 							key={action.id}
@@ -633,7 +633,7 @@ function PaletteBody({
 							) : null}
 						</CommandItem>
 					))}
-					{isActionNamed ? newPage : null}
+					{isActionNamed && newPage}
 				</CommandGroup>
 			</CommandList>
 			<UndoLine note={note} onUndo={picker.undo} />
