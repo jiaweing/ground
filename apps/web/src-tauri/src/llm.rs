@@ -3,7 +3,7 @@
 //! and a GGUF model from Hugging Face into the app's data folder, then runs
 //! llama-server on 127.0.0.1; the page talks to its OpenAI-style API. Each job
 //! has its own server, which stops after a while without use and when the app
-//! quits.
+//! quits, on Windows also when the app is ended by force (tie.rs).
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -451,6 +451,8 @@ impl Engine {
       command.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child = command.spawn().map_err(|error| format!("llama-server did not start: {error}"))?;
+    #[cfg(windows)]
+    crate::tie::to_app(&child);
     let _ = fs::write(home.join(self.job.pid()), child.id().to_string());
     let health = format!("http://127.0.0.1:{port}/health");
     let http = client(Some(Duration::from_secs(5)))?;

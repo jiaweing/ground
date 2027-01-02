@@ -6,7 +6,8 @@
 # both in the default folder and in a folder of its own; the others through the wizard.
 # Fails on any error box, when the setup does not end, when the app in the folder it was in
 # is not the new version, when the old Software\amajor\Ground key is left, when the notes
-# folder setting or the notes change, or when the new version does not start. In the wizard also
+# folder setting or the notes change, when the new version does not start, or when a model
+# server stays after the app was ended by force. In the wizard also
 # when the setup window stays after Finish or the app does not come to the front (jiaweing/ground#17).
 #
 # It removes the Ground that is on the machine, with its settings, so it runs only in CI
@@ -263,7 +264,16 @@ function Test-Upgrade([string]$Old, [string]$How, [string]$Folder) {
 	}
 	Start-Sleep 8
 	Save-Shot $app.MainWindowHandle "$case-app"
+	# Ending the app by force, as Task Manager does, must take its model servers along
+	# (src-tauri/src/tie.rs): one that stays keeps its files locked.
+	$servers = @(Get-Process llama-server -ErrorAction SilentlyContinue)
 	Stop-Ground
+	foreach ($i in 1..10) {
+		if (-not (Get-Process llama-server -ErrorAction SilentlyContinue)) { break }
+		if ($i -eq 10) { throw "a model server still runs after the app was ended" }
+		Start-Sleep -Milliseconds 500
+	}
+	Write-Output "  model servers running before the app was ended: $($servers.Count), after: 0"
 	$saved = Get-ChildItem $appData -Filter "folder*" | ForEach-Object { [IO.File]::ReadAllText($_.FullName).Replace("\\", "\") }
 	if (-not ("$saved".Contains($notes))) { throw "the notes folder setting is now: $saved" }
 	if ([IO.File]::ReadAllText("$notes\Kept.md") -ne $page) { throw "the page changed" }

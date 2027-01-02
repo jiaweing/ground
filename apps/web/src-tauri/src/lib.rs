@@ -6,6 +6,8 @@ mod plugin;
 mod problem;
 #[cfg(desktop)]
 mod sync;
+#[cfg(windows)]
+mod tie;
 #[cfg(desktop)]
 mod update;
 
