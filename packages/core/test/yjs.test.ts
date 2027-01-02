@@ -3,7 +3,7 @@ import { applyUpdate, encodeStateAsUpdate } from "yjs";
 import type { PageValue } from "../src/model/content";
 import { defaultDatabaseSchema } from "../src/model/database";
 import { normalizeView } from "../src/model/view";
-import { readValue, replaceValue } from "../src/yjs/content";
+import { readValue, replaceValue, sameValue } from "../src/yjs/content";
 import {
 	readSchema,
 	readViews,
@@ -97,6 +97,55 @@ describe("page doc layout", () => {
 		const expected = [p("one!"), p("two"), p("THREE"), p("four")];
 		expect(readValue(a)).toEqual(expected);
 		expect(readValue(b)).toEqual(expected);
+	});
+
+	test("edits of different words of one paragraph merge", () => {
+		const a = createPageDoc("page0006");
+		replaceValue(a, [p("Meet Ana at noon in the park")], "local");
+		const b = createPageDoc("page0006");
+		applyUpdate(b, encodeStateAsUpdate(a));
+
+		replaceValue(a, [p("Meet Ana and Ben at noon in the park")], "file");
+		replaceValue(b, [p("Meet Ana at noon in the big park \u{1F333}")], "file");
+
+		applyUpdate(a, encodeStateAsUpdate(b));
+		applyUpdate(b, encodeStateAsUpdate(a));
+		const expected = [p("Meet Ana and Ben at noon in the big park \u{1F333}")];
+		expect(readValue(a)).toEqual(expected);
+		expect(readValue(b)).toEqual(expected);
+	});
+
+	test("a block changes its type, marks and links in place", () => {
+		const doc = createPageDoc("page0007");
+		const pad = { text: "" };
+		const link = (url: string) => ({
+			children: [{ text: "the plan" }],
+			type: "a",
+			url,
+		});
+		const first: PageValue = [
+			p("Plan the trip"),
+			{ children: [pad, link("a.md"), pad], type: "p" },
+		];
+		replaceValue(doc, first, "local");
+		// The editor pads links with empty text, which Yjs leaves out: still the same page.
+		expect(replaceValue(doc, first, "local")).toBe(false);
+		expect(sameValue(readValue(doc), first)).toBe(true);
+		const block = getContent(doc).toDelta()[0].insert;
+		const next: PageValue = [
+			{
+				children: [
+					{ text: "Plan " },
+					{ bold: true, text: "the" },
+					{ text: " trip" },
+				],
+				type: "h2",
+			},
+			{ children: [link("b.md")], type: "p" },
+		];
+		expect(replaceValue(doc, next, "local")).toBe(true);
+		expect(readValue(doc)).toEqual(next);
+		expect(getContent(doc).toDelta()[0].insert).toBe(block);
 	});
 
 	test("inserting in the middle of a long page touches one block", () => {
