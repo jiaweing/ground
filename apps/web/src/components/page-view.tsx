@@ -2,7 +2,7 @@
 
 import type { JsonValue, NoteMeta } from "@ground/core/files/front-matter";
 import type { PageValue } from "@ground/core/model/content";
-import type { DictationHandle } from "@ground/editor/lib/dictation";
+import type { PageHandle } from "@ground/editor/lib/page-update";
 import {
 	type AddedFile,
 	type CreatedSubpage,
@@ -10,6 +10,7 @@ import {
 	GroundEditor,
 	type LinkPage,
 } from "@ground/editor/react/ground-editor";
+import { mergePages } from "@ground/markdown/merge";
 import { mediaKind } from "@ground/markdown/urls";
 import { cn } from "@ground/ui/lib/utils";
 import {
@@ -24,12 +25,14 @@ import { databaseView } from "@/components/app-parts";
 import { PageCover, PageHeading } from "@/components/page-header";
 import { pageShown } from "@/lib/after-start";
 import { chatReady, useChatModel } from "@/lib/chat-model";
+import { onFolderChange } from "@/lib/folder-changes";
 import {
 	createPage,
 	type OpenedPage,
 	openPage,
 	pageText,
 	pageWithMeta,
+	parsePage,
 	renamePage,
 	setNoteMeta,
 } from "@/lib/pages";
@@ -37,6 +40,7 @@ import { usePart } from "@/lib/parts";
 import { registerDictationTarget } from "@/lib/voice";
 import {
 	fileUrl,
+	hasFile,
 	readText,
 	saveAttachment,
 	saveImage,
@@ -53,13 +57,12 @@ const SAVE_DELAY = 400;
  * Leaving the site or closing the tab right after an edit (a ticked to-do, a
  * folded toggle) can stop the save before it runs or cut the write off. When
  * the page is hidden, the text not yet on disk is kept here, synchronously, and
- * written the next time that page opens, if the file still holds a text the
- * edit started from.
+ * written the next time that page opens, beside what changed in the file since.
  */
 const UNSAVED_KEY = "ground:unsaved";
 
 interface Unsaved {
-	/** Texts the file may hold if the edit did not reach it. */
+	/** The text the edit started from comes first. */
 	bases: string[];
 	path: string;
 	text: string;
@@ -94,8 +97,8 @@ const unsavedFor = (workspace: Workspace, path: string): Unsaved | null => {
 };
 
 /**
- * Writes the text kept by `keepUnsaved` to its page, unless the file changed
- * since. Never rejects: a failed write keeps the entry for the next open.
+ * Writes the text kept by `keepUnsaved` to its page, beside what changed in the
+ * file since. Never rejects: a failed write keeps the entry for the next open.
  */
 const recoverUnsaved = async (workspace: Workspace, path: string) => {
 	const entry = unsavedFor(workspace, path);
@@ -104,8 +107,12 @@ const recoverUnsaved = async (workspace: Workspace, path: string) => {
 	}
 	try {
 		const now = await readText(workspace.root, path).catch(() => null);
-		if (now !== null && now !== entry.text && entry.bases.includes(now)) {
-			await writeText(workspace.root, path, entry.text);
+		const [base] = entry.bases;
+		if (now !== null && base !== undefined) {
+			const text = mergePages(base, entry.text, now);
+			if (text !== now) {
+				await writeText(workspace.root, path, text);
+			}
 		}
 		keepUnsaved(null);
 	} catch {
@@ -113,11 +120,22 @@ const recoverUnsaved = async (workspace: Workspace, path: string) => {
 	}
 };
 
+/**
+ * Whether nobody typed since the page was read from its file: looking at a page
+ * does not write it again. `updated` is the body right after the last update.
+ */
+const isUntouched = (
+	page: OpenedPage,
+	value: PageValue,
+	updated: PageValue | null
+): boolean => value === page.file.value || value === updated;
+
 /** One page: its title (the file name) and its body, saved to the Markdown file as you type. */
 export function PageView({
 	childTitles,
 	flushRef,
 	focusTitle,
+	idRef,
 	linkPage,
 	onOpenNew,
 	onOpenPath,
@@ -135,6 +153,8 @@ export function PageView({
 	/** Set to a function that writes pending edits now, before the file moves. */
 	flushRef?: RefObject<(() => Promise<void>) | null>;
 	focusTitle: boolean;
+	/** Set to the open page's id, by which it is found again when its file moves. */
+	idRef?: RefObject<string | null>;
 	/** Turns a page dragged in from the sidebar into a link, or null to refuse it. */
 	linkPage?: LinkPage;
 	/** Opens a subpage just made from the slash menu, with its title ready to type. */
@@ -163,8 +183,14 @@ export function PageView({
 	const pageRef = useRef<OpenedPage | null>(null);
 	const value = useRef<PageValue | null>(null);
 	const lastText = useRef("");
-	/** The last text known to be in the file (lastText may still be on its way). */
-	const written = useRef("");
+	/**
+	 * The last text of the editor that is in the file (lastText may still be on its
+	 * way). What the file holds beside it came from another app or device.
+	 */
+	const reached = useRef("");
+	const editor = useRef<PageHandle | null>(null);
+	/** The editor's blocks right after an update from the file, which is not typing. */
+	const updated = useRef<PageValue | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const saving = useRef<Promise<void>>(Promise.resolve());
 	const chat = useChatModel();
@@ -177,6 +203,67 @@ export function PageView({
 		[ready, chat.settings]
 	);
 
+	/** Writes the page, beside what another app or device wrote to its file since. */
+	const put = useCallback(
+		async (to: string, text: string): Promise<string> => {
+			const now = await readText(workspace.root, to).catch(() => null);
+			const next = now === null ? text : mergePages(reached.current, text, now);
+			if (next !== now) {
+				await writeText(workspace.root, to, next);
+			}
+			reached.current = text;
+			return next;
+		},
+		[workspace]
+	);
+
+	// Shows what another app or device wrote to the file. While something is being
+	// typed this waits: the save that follows brings both together.
+	const absorb = useCallback(async () => {
+		const { current } = pageRef;
+		if (!current || timer.current) {
+			return;
+		}
+		if (lastText.current !== reached.current) {
+			// A save failed before: what was typed goes first.
+			await put(current.path, lastText.current);
+			onSaveState("saved");
+		}
+		const opened = await openPage(workspace, current.path, childTitles).catch(
+			() => null
+		);
+		const busy = timer.current !== null || pageRef.current !== current;
+		if (!opened || busy || opened.text === lastText.current) {
+			return;
+		}
+		const before = parsePage(lastText.current, current.path, childTitles);
+		pageRef.current = opened;
+		lastText.current = opened.text;
+		reached.current = opened.text;
+		setPage(opened);
+		if (editor.current) {
+			updated.current = editor.current.update(
+				before.file.value as EditorValue,
+				opened.file.value as EditorValue
+			) as PageValue;
+			value.current = updated.current;
+		} else {
+			value.current = opened.file.value;
+			loaded.current += 1;
+			setLoads((count) => count + 1);
+		}
+		onSaved?.(opened.path, opened.text);
+	}, [childTitles, onSaved, onSaveState, put, workspace]);
+
+	const reread = useCallback(() => {
+		saving.current = saving.current.then(absorb).catch(() => undefined);
+	}, [absorb]);
+	/** For a save, which can end after the render it was made in. */
+	const rereadRef = useRef(reread);
+	useEffect(() => {
+		rereadRef.current = reread;
+	}, [reread]);
+
 	const save = useCallback(() => {
 		if (timer.current) {
 			clearTimeout(timer.current);
@@ -184,7 +271,7 @@ export function PageView({
 		}
 		const { current } = pageRef;
 		const next = value.current;
-		if (!(current && next)) {
+		if (!(current && next) || isUntouched(current, next, updated.current)) {
 			return saving.current;
 		}
 		const text = pageText(current, next);
@@ -194,88 +281,98 @@ export function PageView({
 		lastText.current = text;
 		onSaveState("saving");
 		saving.current = saving.current
-			.then(() => writeText(workspace.root, current.path, text))
+			.then(() => put(current.path, text))
 			.then(
-				() => {
-					written.current = text;
+				(stored) => {
 					if (unsavedFor(workspace, current.path)?.text === text) {
 						keepUnsaved(null);
 					}
 					onSaveState("saved");
-					onSaved?.(current.path, text);
+					onSaved?.(current.path, stored);
+					if (stored !== text) {
+						rereadRef.current();
+					}
 				},
 				() => onSaveState("error")
 			);
 		return saving.current;
-	}, [onSaved, onSaveState, workspace]);
+	}, [onSaved, onSaveState, put, workspace]);
+
+	/** The open page is at `to` now when another device renamed or moved it. */
+	const follow = useCallback(
+		async (to: string): Promise<boolean> => {
+			const { current } = pageRef;
+			const id = current?.file.frontMatter.meta.id;
+			if (!(current && id) || (await hasFile(workspace, current.path))) {
+				return false;
+			}
+			const opened = await openPage(workspace, to, []).catch(() => null);
+			if (opened?.file.frontMatter.meta.id !== id) {
+				return false;
+			}
+			pageRef.current = { ...current, path: to, title: opened.title };
+			setPage(pageRef.current);
+			return true;
+		},
+		[workspace]
+	);
 
 	useEffect(() => {
 		if (pageRef.current?.path === path) {
 			return;
 		}
-		// Write the page being left before its value is replaced.
 		let live = true;
 		setError(null);
-		save()
-			.then(() => recoverUnsaved(workspace, path))
-			.then(() => openPage(workspace, path, childTitles))
-			.then(
-				(opened) => {
-					if (!live) {
-						return;
-					}
-					pageRef.current = opened;
-					value.current = opened.file.value;
-					lastText.current = opened.text;
-					written.current = opened.text;
-					setPage(opened);
-					loaded.current += 1;
-					setLoads((count) => count + 1);
-				},
-				() => {
-					if (live) {
-						setError("This page could not be read from the folder.");
-					}
-				}
-			);
+		const load = async () => {
+			await saving.current;
+			if (await follow(path)) {
+				save();
+				rereadRef.current();
+				return;
+			}
+			// Write the page being left before its value is replaced.
+			await save();
+			await recoverUnsaved(workspace, path);
+			const opened = await openPage(workspace, path, childTitles);
+			if (!live) {
+				return;
+			}
+			pageRef.current = opened;
+			value.current = opened.file.value;
+			updated.current = null;
+			lastText.current = opened.text;
+			reached.current = opened.text;
+			setPage(opened);
+			loaded.current += 1;
+			setLoads((count) => count + 1);
+		};
+		load().catch(() => {
+			if (live) {
+				setError("This page could not be read from the folder.");
+			}
+		});
 		return () => {
 			live = false;
 		};
-	}, [workspace, path, childTitles, save]);
+	}, [workspace, path, childTitles, follow, save]);
 
-	// Pick up edits made in another app when Ground comes back into focus.
+	// Pick up edits made in another app when Ground comes back into focus, and
+	// what sync brings in while it is in front.
 	useEffect(() => {
-		const reread = async () => {
-			const { current } = pageRef;
-			if (!current || timer.current || document.visibilityState !== "visible") {
-				return;
-			}
-			await saving.current;
-			const opened = await openPage(workspace, current.path, childTitles).catch(
-				() => null
-			);
-			if (
-				opened &&
-				opened.text !== lastText.current &&
-				!timer.current &&
-				pageRef.current === current
-			) {
-				pageRef.current = opened;
-				value.current = opened.file.value;
-				lastText.current = opened.text;
-				written.current = opened.text;
-				setPage(opened);
-				loaded.current += 1;
-				setLoads((count) => count + 1);
+		const look = () => {
+			if (document.visibilityState === "visible") {
+				reread();
 			}
 		};
-		window.addEventListener("focus", reread);
-		document.addEventListener("visibilitychange", reread);
+		const stop = onFolderChange(look);
+		window.addEventListener("focus", look);
+		document.addEventListener("visibilitychange", look);
 		return () => {
-			window.removeEventListener("focus", reread);
-			document.removeEventListener("visibilitychange", reread);
+			stop();
+			window.removeEventListener("focus", look);
+			document.removeEventListener("visibilitychange", look);
 		};
-	}, [workspace, childTitles]);
+	}, [reread]);
 
 	// Write what is pending when leaving the page.
 	useEffect(
@@ -291,13 +388,13 @@ export function PageView({
 		const leave = () => {
 			const { current } = pageRef;
 			const next = value.current;
-			if (!(current && next)) {
+			if (!(current && next) || isUntouched(current, next, updated.current)) {
 				return;
 			}
 			const text = pageText(current, next);
-			if (text !== written.current) {
+			if (text !== reached.current) {
 				keepUnsaved({
-					bases: [written.current, lastText.current],
+					bases: [reached.current],
 					path: current.path,
 					text,
 					workspace: workspace.id,
@@ -330,14 +427,21 @@ export function PageView({
 
 	// Dictation puts its words into this editor while it shows its page.
 	const onEditor = useCallback(
-		(handle: DictationHandle) => {
+		(handle: PageHandle) => {
+			editor.current = handle;
 			const mine = loaded.current;
-			return registerDictationTarget({
+			const stop = registerDictationTarget({
 				handle,
 				path: () =>
 					loaded.current === mine ? (pageRef.current?.path ?? null) : null,
 				workspace,
 			});
+			return () => {
+				stop();
+				if (editor.current === handle) {
+					editor.current = null;
+				}
+			};
 		},
 		[workspace]
 	);
@@ -420,10 +524,22 @@ export function PageView({
 		}
 	}, [page, error]);
 
+	const shownId = page?.file.frontMatter.meta.id ?? null;
+	useEffect(() => {
+		if (!idRef) {
+			return;
+		}
+		idRef.current = shownId;
+		return () => {
+			idRef.current = null;
+		};
+	}, [idRef, shownId]);
+
 	// The rename waits behind pending writes and later ones wait for it, so a
 	// page opened right after reads the renamed files.
 	const rename = (title: string) => {
 		save();
+		reread();
 		saving.current = saving.current.then(async () => {
 			const { current } = pageRef;
 			if (!current || title.trim() === current.title) {
@@ -439,7 +555,7 @@ export function PageView({
 				);
 				pageRef.current = renamed;
 				lastText.current = renamed.text;
-				written.current = renamed.text;
+				reached.current = renamed.text;
 				setPage(renamed);
 				onSaveState("saved");
 				await onRenamed(current.path, renamed.path);
@@ -452,6 +568,7 @@ export function PageView({
 	// An icon or cover change: written behind pending body saves, with the body.
 	const changeMeta = (edit: (meta: NoteMeta) => NoteMeta) => {
 		save();
+		reread();
 		saving.current = saving.current.then(async () => {
 			const { current } = pageRef;
 			if (!current) {
@@ -468,10 +585,12 @@ export function PageView({
 			setPage(next);
 			onSaveState("saving");
 			try {
-				await writeText(workspace.root, next.path, next.text);
-				written.current = next.text;
+				const stored = await put(next.path, next.text);
 				onSaveState("saved");
-				onSaved?.(next.path, next.text);
+				onSaved?.(next.path, stored);
+				if (stored !== next.text) {
+					rereadRef.current();
+				}
 				if (next.file.frontMatter.meta.icon !== before.icon) {
 					onIconChange?.();
 				}
@@ -588,6 +707,9 @@ export function PageView({
 					key={`editor-${loads}`}
 					linkPage={linkPage}
 					onChange={(next) => {
+						if (next === updated.current) {
+							return;
+						}
 						value.current = next as PageValue;
 						if (timer.current) {
 							clearTimeout(timer.current);
@@ -623,6 +745,14 @@ function TitleInput({
 	title: string;
 }) {
 	const [draft, setDraft] = useState(title);
+	const [shown, setShown] = useState(title);
+	if (shown !== title) {
+		// Renamed elsewhere, as on another device.
+		setShown(title);
+		if (draft === shown) {
+			setDraft(title);
+		}
+	}
 	/** A new page opens with its starting name selected, so typing replaces it. */
 	const selectOnFocus = useRef(autoFocus);
 	return (

@@ -87,6 +87,7 @@ import { SidebarSections } from "@/components/sidebar-sections";
 import { WorkspaceIcon, WorkspaceName } from "@/components/workspace-name";
 import { entryInUrl, pageInUrl, showInUrl } from "@/lib/address";
 import { afterStart, pageShown } from "@/lib/after-start";
+import { onFolderChange } from "@/lib/folder-changes";
 import { GUIDE_PATH, writeGuide } from "@/lib/guide";
 import { openDocs, openLink, openSource } from "@/lib/help";
 import { LONG_PRESS_CLASS, longPress } from "@/lib/long-press";
@@ -153,6 +154,13 @@ const linkedPath = (from: string, url: string): string | null => {
 	}
 	return resolvePath(dirname(from), decodeLocalPath(url.split("#")[0] ?? ""));
 };
+
+/** The paths of all pages. */
+const pagePaths = (nodes: TreeNode[]): string[] =>
+	nodes.flatMap(({ children, kind, path }) => [
+		...(kind === "page" ? [path] : []),
+		...pagePaths(children),
+	]);
 
 /** How many pages have `title`, open or not. */
 const countTitle = (nodes: TreeNode[], title: string): number =>
@@ -290,21 +298,24 @@ const useWindowKeys = (
 
 /**
  * Picks up pages added, renamed or removed in another app when the window is
- * back in front, and right after the start when the list is from last time.
- * `loads` counts newer reads, which win. Says whether the folder was read.
+ * back in front, by sync while it is, and right after the start when the list is
+ * from last time. `loads` counts newer reads, which win. Says whether the folder
+ * was read.
  */
 const useRescan = (
 	workspace: Workspace,
 	loads: RefObject<number>,
 	remembered: boolean,
-	setTree: (nodes: TreeNode[]) => void
+	onFound: (nodes: TreeNode[]) => void
 ): boolean => {
 	const [read, setRead] = useState(!remembered);
 	useEffect(() => {
 		let scanning = false;
+		let again = false;
 		let closed = false;
 		const rescan = () => {
-			if (scanning || document.visibilityState !== "visible") {
+			again = scanning;
+			if (scanning || closed || document.visibilityState !== "visible") {
 				return;
 			}
 			scanning = true;
@@ -313,7 +324,7 @@ const useRescan = (
 				.then(
 					(nodes) => {
 						if (turn === loads.current) {
-							setTree(nodes);
+							onFound(nodes);
 						}
 					},
 					() => undefined
@@ -321,6 +332,9 @@ const useRescan = (
 				.finally(() => {
 					scanning = false;
 					setRead(true);
+					if (again) {
+						rescan();
+					}
 				});
 		};
 		if (remembered) {
@@ -330,14 +344,16 @@ const useRescan = (
 				}
 			});
 		}
+		const stop = onFolderChange(rescan);
 		window.addEventListener("focus", rescan);
 		document.addEventListener("visibilitychange", rescan);
 		return () => {
 			closed = true;
+			stop();
 			window.removeEventListener("focus", rescan);
 			document.removeEventListener("visibilitychange", rescan);
 		};
-	}, [workspace, loads, remembered, setTree]);
+	}, [workspace, loads, remembered, onFound]);
 	return read;
 };
 
@@ -441,7 +457,55 @@ export function WorkspaceView({
 		[workspace]
 	);
 
-	const read = useRescan(workspace, loads, pages.remembered, setTree);
+	// A page that another device renamed or moved stays open at its new place, and
+	// one that is gone makes room for the first page.
+	const openId = useRef<string | null>(null);
+	const shownNow = useRef({ currentPath, tree });
+	useEffect(() => {
+		shownNow.current = { currentPath, tree };
+	}, [currentPath, tree]);
+	const onFound = useCallback(
+		async (nodes: TreeNode[]) => {
+			const before = shownNow.current;
+			const from = before.currentPath;
+			if (!from || nodeAt(nodes, from)) {
+				setTree(nodes);
+				return;
+			}
+			const known = new Set(pagePaths(before.tree));
+			const added = pagePaths(nodes).filter((path) => !known.has(path));
+			const turn = loads.current;
+			const to = openId.current
+				? await changes
+						.load()
+						.then(({ pageWithId }) =>
+							pageWithId(workspace, added, openId.current ?? "")
+						)
+				: null;
+			if (turn !== loads.current) {
+				return;
+			}
+			if (!to) {
+				await load();
+				return;
+			}
+			noteRename(workspace.id, from, to);
+			setTree(nodes);
+			setExpanded(
+				(old) => new Set([...old].map((path) => movedPath(path, from, to)))
+			);
+			setCurrentPath(to);
+		},
+		[workspace, load]
+	);
+	const look = useCallback(
+		(nodes: TreeNode[]) => {
+			onFound(nodes).catch(() => setTree(nodes));
+			readTrash(workspace).then(setTrash, () => undefined);
+		},
+		[onFound, workspace]
+	);
+	const read = useRescan(workspace, loads, pages.remembered, look);
 	useEffect(() => {
 		if (!pages.remembered) {
 			return;
@@ -1220,6 +1284,7 @@ export function WorkspaceView({
 								childTitles={childTitles}
 								flushRef={flushPage}
 								focusTitle={newPath === currentPath}
+								idRef={openId}
 								key={pageEpoch}
 								linkPage={linkPage}
 								onIconChange={() => {

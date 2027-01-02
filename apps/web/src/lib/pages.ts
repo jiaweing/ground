@@ -283,16 +283,15 @@ export interface OpenedPage {
 }
 
 /**
- * Reads a page; `childTitles` turns links to its subpages into subpage
- * blocks, and a subpage the body does not link yet shows at its end (not
- * for a database, whose children are rows).
+ * A page from its file's text; `childTitles` turns links to its subpages into
+ * subpage blocks, and a subpage the body does not link yet shows at its end
+ * (not for a database, whose children are rows).
  */
-export const openPage = async (
-	workspace: Workspace,
+export const parsePage = (
+	text: string,
 	path: string,
 	childTitles: readonly string[]
-): Promise<OpenedPage> => {
-	const text = await readText(workspace.root, path);
+): OpenedPage => {
 	const children = new Set(childTitles);
 	const read = readPageFile(text, {
 		isChildPage: (title) => children.has(title),
@@ -303,6 +302,29 @@ export const openPage = async (
 			? { ...read, value: withSubpages(read.value, childTitles) }
 			: read;
 	return { file, path, text, title: file.title ?? stemOf(path) };
+};
+
+export const openPage = async (
+	workspace: Workspace,
+	path: string,
+	childTitles: readonly string[]
+): Promise<OpenedPage> =>
+	parsePage(await readText(workspace.root, path), path, childTitles);
+
+/** Where the page with this id is now, of the places given; null when it is in none. */
+export const pageWithId = async (
+	workspace: Workspace,
+	paths: readonly string[],
+	id: string
+): Promise<string | null> => {
+	const ids = await Promise.all(
+		paths.map(async (path) => {
+			const text = await readText(workspace.root, path).catch(() => "");
+			const { yaml } = splitFrontMatter(text.replaceAll("\r\n", "\n"));
+			return parseFrontMatter(yaml).meta.id;
+		})
+	);
+	return paths[ids.indexOf(id)] ?? null;
 };
 
 /** The file text for a page body, keeping its front matter and line endings. */

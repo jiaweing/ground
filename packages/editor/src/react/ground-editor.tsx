@@ -77,8 +77,8 @@ import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { type AIAction, type EditorAI, WRITE_ACTIONS } from "../lib/ai";
 import { BLOCK_ITEMS } from "../lib/blocks";
-import { type DictationHandle, dictationHandle } from "../lib/dictation";
 import { pageImages } from "../lib/page-images";
+import { type PageHandle, pageHandle } from "../lib/page-update";
 import {
 	AIPanel,
 	type AITarget,
@@ -439,8 +439,8 @@ export interface GroundEditorProps extends EditorLinks {
 	linkPage?: LinkPage;
 	/** Called with the new value after each edit. */
 	onChange: (value: Value) => void;
-	/** Called once the editor is ready, with what dictation needs; returns the cleanup. */
-	onEditor?: (handle: DictationHandle) => (() => void) | undefined;
+	/** Called once the editor is ready, with what the app does from outside; returns the cleanup. */
+	onEditor?: (handle: PageHandle) => (() => void) | undefined;
 	/** The page body, read once when the editor mounts. Remount (`key`) to load another page. */
 	value: Value;
 }
@@ -483,7 +483,7 @@ export function GroundEditor({
 		() => ({ openImage, openPage, openUrl, resolveFile }),
 		[openImage, openPage, openUrl, resolveFile]
 	);
-	useEffect(() => onEditor?.(dictationHandle(editor)), [editor, onEditor]);
+	useEffect(() => onEditor?.(pageHandle(editor)), [editor, onEditor]);
 	useEffect(() => {
 		editor.setOption(FilesPlugin, "add", addFile ?? null);
 	}, [editor, addFile]);
