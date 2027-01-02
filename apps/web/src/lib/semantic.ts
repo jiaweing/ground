@@ -14,6 +14,15 @@ import {
 	usedFirst,
 } from "@ground/core/text/index-plan";
 import { useSyncExternalStore } from "react";
+import {
+	deleteNative,
+	embedNative,
+	giveUpNative,
+	loadNative,
+	nativeBuild,
+	nativeFiles,
+	releaseNative,
+} from "@/lib/embed-native";
 import type { WorkerReply, WorkerRequest } from "@/lib/embed-worker";
 import { readRecent } from "@/lib/recent";
 import { scanNotes } from "@/lib/scan";
@@ -30,7 +39,9 @@ import { readText, type Workspace } from "@/lib/workspace";
 /**
  * Search by meaning (docs/design/app-ui.md, AI settings > Search model): a
  * model from search-models.ts runs in a worker, page passages become vectors
- * kept in IndexedDB, and a query ranks pages by their closest passage.
+ * kept in IndexedDB, and a query ranks pages by their closest passage. In the
+ * desktop app on a computer, llama.cpp runs the Default model outside the
+ * window instead (embed-native.ts), and the worker only when that fails.
  * A new model fills its own index while search keeps using the old one.
  * The model is in memory only while it reads or answers.
  */
@@ -62,7 +73,7 @@ const ROUND = 16;
 const PAUSE = { longest: 600_000, quiet: 60_000 };
 
 interface StoredPage {
-	/** The model's build that made the vectors (SearchPreset.build). */
+	/** The model's build that made the vectors (EmbedWorker.build). */
 	build?: string;
 	chunks: { text: string; vector: Float32Array }[];
 	hash: string;
@@ -97,13 +108,31 @@ export const useSearchModel = (): SearchModelState =>
 		() => state
 	);
 
+/** What `work` gives, or an error as soon as `signal` is aborted. */
+const unlessStopped = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> =>
+	new Promise((resolve, reject) => {
+		const stop = () => reject(new Error("Stopped"));
+		signal.addEventListener("abort", stop, { once: true });
+		if (signal.aborted) {
+			stop();
+		}
+		work
+			.then(resolve, reject)
+			.finally(() => signal.removeEventListener("abort", stop));
+	});
+
 /**
- * A model in a worker. Both start with the first `load` or `embed`, not
- * before, and end when unused for a while; the next use starts them again.
+ * A model in a worker, or in llama.cpp's server. Both start with the first
+ * `load` or `embed`, not before, and end when unused for a while; the next use
+ * starts them again.
  */
 class EmbedWorker {
 	private idle: ReturnType<typeof setTimeout> | undefined;
+	/** How many things llama.cpp's server does for this one now. */
+	private busy = 0;
 	private loading: Promise<unknown> | null = null;
+	/** The build that `loading` is for. */
+	private loadingBuild: string | undefined;
 	private next = 0;
 	private readonly onFail: ((error: unknown) => void) | undefined;
 	private readonly pending = new Map<
@@ -121,6 +150,14 @@ class EmbedWorker {
 	constructor(preset: SearchPreset, onFail?: (error: unknown) => void) {
 		this.preset = preset;
 		this.onFail = onFail;
+	}
+
+	/**
+	 * Which build of the model makes the vectors. It changes once, from
+	 * llama.cpp's to the worker's, when llama.cpp does not run on this computer.
+	 */
+	get build(): string | undefined {
+		return nativeBuild(this.preset)?.build ?? this.preset.build;
 	}
 
 	private start(): Worker {
@@ -175,38 +212,104 @@ class EmbedWorker {
 		});
 	}
 
-	/** Ends the worker, and the memory it holds. */
+	/** Ends the worker or the server, and the memory it holds. */
 	private end() {
 		clearTimeout(this.idle);
+		releaseNative(this);
 		this.worker?.terminate();
 		this.worker = null;
 		this.loading = null;
 	}
 
-	/** Ends the worker once nothing has asked for a while. */
+	/** Ends the model once nothing has asked for a while. */
 	private restSoon() {
 		clearTimeout(this.idle);
-		if (this.pending.size > 0) {
+		if (this.pending.size > 0 || this.busy > 0) {
 			return;
 		}
 		this.idle = setTimeout(() => this.end(), IDLE_UNLOAD);
 	}
 
-	load(progress?: (loaded: number, total: number) => void): Promise<unknown> {
-		if (!this.loading) {
-			const { dtype, fileName, model, pooling } = this.preset;
-			this.loading = this.send(
-				{ dtype, fileName, model, pooling, type: "load" },
-				progress
+	/**
+	 * Has llama.cpp do `work`, a second time when it fails. Null when it fails
+	 * again: then the worker runs the model from here on.
+	 */
+	private async outside<T>(work: () => Promise<T>): Promise<T | null> {
+		const { signal } = this.stopped;
+		clearTimeout(this.idle);
+		this.busy += 1;
+		try {
+			return await unlessStopped(
+				work().catch((error: unknown) => {
+					if (signal.aborted) {
+						throw error;
+					}
+					return work();
+				}),
+				signal
 			);
+		} catch (error) {
+			if (signal.aborted) {
+				throw error;
+			}
+			giveUpNative(error);
+			releaseNative(this);
+			// What the other build read has to be read again.
+			behind = true;
+			catchUpSoon();
+			return null;
+		} finally {
+			this.busy -= 1;
+			this.restSoon();
+		}
+	}
+
+	load(progress?: (loaded: number, total: number) => void): Promise<unknown> {
+		const { build } = this;
+		if (!this.loading || this.loadingBuild !== build) {
+			this.loadingBuild = build;
+			this.loading = this.begin(progress);
 			this.loading.catch((error: unknown) => this.onFail?.(error));
 		}
 		return this.loading;
 	}
 
+	private async begin(
+		progress?: (loaded: number, total: number) => void
+	): Promise<unknown> {
+		const native = nativeBuild(this.preset);
+		if (!native) {
+			const { dtype, fileName, model, pooling } = this.preset;
+			return this.send(
+				{ dtype, fileName, model, pooling, type: "load" },
+				progress
+			);
+		}
+		const ready = await this.outside(async () => {
+			await loadNative(this, native, progress);
+			return true;
+		});
+		if (!ready) {
+			return this.load(progress);
+		}
+		// It works here, so the copy for the worker can go.
+		deleteCached([this.preset]).catch(() => undefined);
+		return ready;
+	}
+
 	async embed(texts: string[]): Promise<Float32Array[]> {
 		await this.load();
-		const vectors = await this.send({ texts, type: "embed" });
+		const native = nativeBuild(this.preset);
+		if (!native && this.loadingBuild !== this.build) {
+			// Another use found out that llama.cpp does not run.
+			return this.embed(texts);
+		}
+		const vectors: readonly ArrayLike<number>[] | null = native
+			? await this.outside(() => embedNative(this, native, texts))
+			: await this.send({ texts, type: "embed" });
+		if (!vectors) {
+			return this.embed(texts);
+		}
 		return vectors.map((vector) => unit(vector, this.preset.dims));
 	}
 
@@ -412,7 +515,7 @@ const movedKey = (title: string, hash: string): string =>
  */
 const readPage = async (
 	workspace: Workspace,
-	{ build }: SearchPreset,
+	build: string | undefined,
 	{ path, stamp }: { path: string; stamp: string },
 	stored: StoredPage | undefined,
 	moved?: ReadonlyMap<string, StoredPage>
@@ -446,10 +549,14 @@ const readPage = async (
 	};
 };
 
-/** Fills in the missing vectors of `work`. A `signal` ends it early. */
+/**
+ * Fills in the missing vectors of `work`, all by one `build`: it fails when
+ * the worker goes over to another one. A `signal` ends it early.
+ */
 const embedMissing = async (
 	worker: EmbedWorker,
 	work: readonly PageWork[],
+	build: string | undefined,
 	signal?: AbortSignal
 ): Promise<void> => {
 	const { batch: most = 1, doc } = worker.preset;
@@ -464,6 +571,9 @@ const embedMissing = async (
 		const batch = places.map((place) => missing[place]);
 		// biome-ignore lint/performance/noAwaitInLoops: batches run one after another to bound memory
 		const vectors = await worker.embed(batch.map(({ input }) => input));
+		if (worker.build !== build) {
+			throw new Error("The search model changed while it read");
+		}
 		batch.forEach(({ page, place }, index) => {
 			page.vectors[place] = vectors[index];
 		});
@@ -490,25 +600,19 @@ const recordsOf = (
 		])
 	);
 
-/**
- * Brings `model`'s index of the workspace up to date: new and changed pages
- * are embedded, removed pages dropped, the pages used last first. Reports the
- * pages done. A `signal` ends it early, with what was done so far kept. The
- * model in use finds each page as soon as it is done.
- */
-const indexWorkspace = async (
+interface IndexOptions {
+	onProgress?: (done: number, total: number) => void;
+	signal?: AbortSignal;
+}
+
+/** One pass of `indexWorkspace`, with the build the worker has at the start. */
+const indexPass = async (
 	workspace: Workspace,
 	worker: EmbedWorker,
-	{
-		onProgress,
-		signal,
-	}: {
-		onProgress?: (done: number, total: number) => void;
-		signal?: AbortSignal;
-	}
+	{ onProgress, signal }: IndexOptions
 ): Promise<Map<string, StoredPage>> => {
 	const space = spaceOf(workspace);
-	const { preset } = worker;
+	const { build, preset } = worker;
 	const stored = await (state.active === preset.id
 		? indexFor(space, preset.id)
 		: readAll(space, preset.id));
@@ -521,7 +625,7 @@ const indexWorkspace = async (
 	const moved = new Map<string, StoredPage>();
 	for (const path of removed) {
 		const page = stored.get(path);
-		if (page && page.build === preset.build) {
+		if (page && page.build === build) {
 			moved.set(movedKey(stemOf(path), page.hash), page);
 		}
 		stored.delete(path);
@@ -533,8 +637,8 @@ const indexWorkspace = async (
 	let passages = 0;
 	let work: PageWork[] = [];
 	const finishRound = async () => {
-		await embedMissing(worker, work, signal);
-		const records = recordsOf(work, preset.build);
+		await embedMissing(worker, work, build, signal);
+		const records = recordsOf(work, build);
 		await writePages(space, preset.id, records, []);
 		for (const [path, page] of records) {
 			stored.set(path, page);
@@ -550,7 +654,7 @@ const indexWorkspace = async (
 		// biome-ignore lint/performance/noAwaitInLoops: one page at a time so progress counts up and memory stays flat
 		const page = await readPage(
 			workspace,
-			preset,
+			build,
 			note,
 			stored.get(note.path),
 			moved
@@ -572,15 +676,68 @@ const indexWorkspace = async (
 	return stored;
 };
 
-/** Looks for downloaded models in the browser cache. */
-export const refreshDownloaded = async (): Promise<void> => {
+/**
+ * Brings `model`'s index of the workspace up to date: new and changed pages
+ * are embedded, removed pages dropped, the pages used last first. Reports the
+ * pages done. A `signal` ends it early, with what was done so far kept. The
+ * model in use finds each page as soon as it is done.
+ */
+const indexWorkspace = async (
+	workspace: Workspace,
+	worker: EmbedWorker,
+	options: IndexOptions
+): Promise<Map<string, StoredPage>> => {
+	const { build } = worker;
+	try {
+		return await indexPass(workspace, worker, options);
+	} catch (error) {
+		if (worker.build === build) {
+			throw error;
+		}
+		// llama.cpp stopped on the way: the worker reads every page itself.
+		return indexPass(workspace, worker, options);
+	}
+};
+
+/** Deletes what the browser cache holds of these models. */
+const deleteCached = async (
+	presets: readonly SearchPreset[]
+): Promise<void> => {
 	if (typeof caches === "undefined") {
 		return;
 	}
 	const cache = await caches.open(MODEL_CACHE);
+	const prefixes = presets.map(
+		(preset) => `https://huggingface.co/${preset.model}/`
+	);
+	const keys = await cache.keys();
+	await Promise.all(
+		keys
+			.filter((request) =>
+				prefixes.some((prefix) => request.url.startsWith(prefix))
+			)
+			.map((request) => cache.delete(request))
+	);
+};
+
+/** Looks for downloaded models in the browser cache, and in the desktop app's folder. */
+export const refreshDownloaded = async (): Promise<void> => {
+	const files = await nativeFiles();
+	const cache =
+		typeof caches === "undefined" ? null : await caches.open(MODEL_CACHE);
 	const found = new Set<PresetId>();
 	await Promise.all(
 		PRESETS.map(async (preset) => {
+			const native = nativeBuild(preset);
+			if (native) {
+				if (files.has(native.file)) {
+					found.add(preset.id);
+				}
+				return;
+			}
+			if (!cache) {
+				return;
+			}
 			const hits = await Promise.all(
 				preset.files.map((file) => cache.match(fileUrl(preset, file)))
 			);
@@ -643,7 +800,7 @@ export const autoStartModel = async (workspace: Workspace): Promise<void> => {
 	}
 };
 
-/** Downloads a model into the browser cache. Cancel with `cancelJob`. */
+/** Downloads a model into the browser cache, or the desktop app's folder. Cancel with `cancelJob`. */
 export const downloadModel = async (id: PresetId): Promise<void> => {
 	const preset = presetById(id);
 	if (!preset || job) {
@@ -779,19 +936,9 @@ export const deleteOtherModels = async (): Promise<void> => {
 	if (job) {
 		return;
 	}
-	const cache = await caches.open(MODEL_CACHE);
 	const others = PRESETS.filter((preset) => preset.id !== state.active);
-	const prefixes = others.map(
-		(preset) => `https://huggingface.co/${preset.model}/`
-	);
-	const keys = await cache.keys();
-	await Promise.all(
-		keys
-			.filter((request) =>
-				prefixes.some((prefix) => request.url.startsWith(prefix))
-			)
-			.map((request) => cache.delete(request))
-	);
+	await deleteCached(others);
+	await deleteNative(others.flatMap(({ native }) => native ?? []));
 	await Promise.all(others.map((preset) => dropModel(preset.id)));
 	await refreshDownloaded();
 };
@@ -847,20 +994,20 @@ const syncSaved = async (): Promise<void> => {
 		if (!search) {
 			return;
 		}
-		const { preset } = search;
+		const { build, preset } = search;
 		const space = spaceOf(workspace);
 		try {
 			// biome-ignore lint/performance/noAwaitInLoops: one page at a time to bound memory
 			const index = await indexFor(space, preset.id);
 			const page = await readPage(
 				workspace,
-				preset,
+				build,
 				{ path, stamp: "" },
 				index.get(path)
 			);
 			if (page) {
-				await embedMissing(search, [page]);
-				const records = recordsOf([page], preset.build);
+				await embedMissing(search, [page], build);
+				const records = recordsOf([page], build);
 				await writePages(space, preset.id, records, []);
 				for (const [name, record] of records) {
 					index.set(name, record);
@@ -943,17 +1090,20 @@ export const searchByMeaning = async (
 	}
 	const { preset } = running;
 	catchUp();
-	const [vectors, pages] = await Promise.all([
-		running.embed([preset.query(query)]),
+	const [{ build, vector }, pages] = await Promise.all([
+		running
+			.embed([preset.query(query)])
+			.then(([first]) => ({ build: running.build, vector: first })),
 		indexFor(spaceOf(workspace), preset.id),
 	]);
-	const [vector] = vectors;
 	if (!vector) {
 		return [];
 	}
-	const indexed: IndexedPage[] = [...pages].map(([path, page]) => ({
-		chunks: page.chunks,
-		path,
-	}));
+	// Vectors by llama.cpp are compared only with its own. Pages that the other
+	// one read are read again in the background, and found after that.
+	const outside = preset.native?.build;
+	const indexed: IndexedPage[] = [...pages]
+		.filter(([, page]) => (page.build === outside) === (build === outside))
+		.map(([path, page]) => ({ chunks: page.chunks, path }));
 	return rankPages(vector, indexed, limit, preset.minScore);
 };

@@ -1,12 +1,24 @@
 /**
- * The search models the browser runs (docs/plan.md, Embedding presets): ONNX
- * builds of the same four models, run by transformers.js on WebAssembly.
+ * The search models (docs/plan.md, Embedding presets): ONNX builds of the same
+ * four models, run by transformers.js on WebAssembly. The desktop app on a
+ * computer runs the ones with a `native` build outside its window.
  */
 
 export type PresetId = "best" | "default" | "fastest" | "long";
 
 /** How a model turns token vectors into one vector per text. */
 export type Pooling = "cls" | "last_token" | "mean" | "sentence_embedding";
+
+/** The same model as a file for llama.cpp (lib/embed-native.ts, src-tauri/src/llm.rs). */
+export interface NativeBuild {
+	/** Like SearchPreset.build, and never the same: the two never share an index. */
+	build: string;
+	file: string;
+	/** Of one revision, so the file never changes under the same `build`. */
+	url: string;
+	/** How many numbers the model itself gives, before `dims`. */
+	width: number;
+}
 
 export interface SearchPreset {
 	/** Passages read at once. Left out: one, for models not measured with more. */
@@ -33,6 +45,8 @@ export interface SearchPreset {
 	/** Hugging Face model id. */
 	model: string;
 	name: string;
+	/** Left out: the desktop app runs the model in its window, as a browser does. */
+	native?: NativeBuild;
 	pooling: Pooling;
 	/** Text as the model wants a search query. */
 	query: (text: string) => string;
@@ -61,6 +75,14 @@ export const PRESETS: readonly SearchPreset[] = [
 		minScore: 0.3,
 		model: "onnx-community/embeddinggemma-300m-ONNX",
 		name: "Default",
+		// The same 8 bits, so search finds the same. This file has the model's last
+		// two layers in it: without them its numbers cannot be cut to `dims`.
+		native: {
+			build: "llama-q8",
+			file: "embeddinggemma-300M-Q8_0.gguf",
+			url: "https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/embeddinggemma-300M-Q8_0.gguf",
+			width: 768,
+		},
 		pooling: "sentence_embedding",
 		query: (text) => `task: search result | query: ${text}`,
 		replaced: [

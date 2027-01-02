@@ -192,8 +192,21 @@ const processes = (root: number) => {
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
-const ownMemory = (root: number) =>
-	mb(processes(root).reduce((sum, one) => sum + one.private, 0));
+const own = (list: Process[]) =>
+	mb(list.reduce((sum, one) => sum + one.private, 0));
+const withShared = (list: Process[]) =>
+	mb(list.reduce((sum, one) => sum + one.resident, 0));
+/** A file the program only looks into, like the model of llama-server, counts as shared. */
+const table = (list: Process[]) => {
+	say("");
+	say("| Process | Own memory | With shared parts |");
+	say("|---|---|---|");
+	for (const { job, name, private: bytes, resident } of list) {
+		say(`| ${name} ${job} | ${mb(bytes)} MB | ${mb(resident)} MB |`);
+	}
+	say(`| **Together** | ${own(list)} MB | ${withShared(list)} MB |`);
+	say("");
+};
 const median = (values: number[]) =>
 	[...values].sort((left, right) => left - right)[
 		Math.floor(values.length / 2)
@@ -211,18 +224,30 @@ const first = await start();
 row("First after the install", first.started);
 // The folder is read and put in the search index once; later starts find it done.
 const indexFrom = Date.now();
-let indexPeak = 0;
+let atPeak: Process[] = [];
+let sharedPeak = 0;
+/** When llama.cpp ran the model outside the window (embed-native.ts) for the first and the last time. */
+let outsideFrom = 0;
+let outsideTo = 0;
 let indexed = false;
 while (!indexed && Date.now() - indexFrom < INDEX_MS) {
 	await sleep(5000);
-	indexPeak = Math.max(indexPeak, ownMemory(first.app.pid));
+	const now = processes(first.app.pid);
+	if (own(now) > own(atPeak)) {
+		atPeak = now;
+	}
+	sharedPeak = Math.max(sharedPeak, withShared(now));
+	if (now.some(({ name }) => name.startsWith("llama-server"))) {
+		outsideTo = Math.round((Date.now() - indexFrom) / 1000);
+		outsideFrom ||= outsideTo;
+	}
 	indexed = Boolean(
 		await first.page.evaluate("localStorage.getItem('ground:search-model')")
 	);
 }
 const indexSeconds = Math.round((Date.now() - indexFrom) / 1000);
 await sleep(MODEL_REST_MS);
-const afterIndex = ownMemory(first.app.pid);
+const afterIndex = own(processes(first.app.pid));
 // Opens the page that the next starts find open.
 await first.page.evaluate(
 	`document.querySelector('[data-tree-path="Home.md"] [data-row-main]')?.click()`
@@ -247,8 +272,8 @@ const grows: string[] = [];
 for (let part = 1; part <= 3; part += 1) {
 	await sleep(IDLE_MS / 3);
 	const sizes = processes(idle.app.pid)
-		.filter(({ private: own }) => own > 50 * 1024 * 1024)
-		.map(({ job, private: own }) => `${job || "app"} ${mb(own)} MB`);
+		.filter(({ private: bytes }) => bytes > 50 * 1024 * 1024)
+		.map(({ job, private: bytes }) => `${job || "app"} ${mb(bytes)} MB`);
 	grows.push(`${(part * IDLE_MS) / 3000} s: ${sizes.join(", ")}`);
 }
 const heap = (await idle.page.send("Runtime.getHeapUsage")) as {
@@ -264,25 +289,16 @@ say("");
 say(
 	`Memory after ${IDLE_MS / 1000} s idle, ${PAGES} pages in the folder, ${title} characters on the open page:`
 );
-say("");
-say("| Process | Own memory | With shared parts |");
-say("|---|---|---|");
-for (const { job, name, private: own, resident } of family) {
-	say(`| ${name} ${job} | ${mb(own)} MB | ${mb(resident)} MB |`);
-}
-const memory = mb(family.reduce((sum, one) => sum + one.private, 0));
-say(
-	`| **Together** | ${memory} MB | ${mb(family.reduce((sum, one) => sum + one.resident, 0))} MB |`
-);
-say("");
+table(family);
+const memory = own(family);
 say(
 	`The page's scripts hold ${mb(heap.usedSize)} MB of ${mb(heap.totalSize)} MB. Over 50 MB after ${grows.join("; ")}.`
 );
 say("");
 say(
-	`Search by meaning on the first start: ${indexed ? "every page read" : "not done"} after ${indexSeconds} s, at most ${indexPeak} MB meanwhile, ${afterIndex} MB ${MODEL_REST_MS / 1000} s later.`
+	`Search by meaning on the first start: ${indexed ? "every page read" : "not done"} after ${indexSeconds} s, downloads included, at most ${own(atPeak)} MB meanwhile (${sharedPeak} MB with shared parts), ${afterIndex} MB ${MODEL_REST_MS / 1000} s later. ${outsideTo > 0 ? `llama.cpp ran the model outside the window from ${outsideFrom} s to ${outsideTo} s` : "The window ran the model"}. At its most:`
 );
-say("");
+table(atPeak);
 say(
 	`Start: ${middle.editor} ms, the budget is ${BUDGET.editor} ms. Own memory: ${memory} MB, the budget is ${BUDGET.memory} MB.`
 );

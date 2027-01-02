@@ -1,8 +1,9 @@
-//! The chat model on this computer (web: lib/local-chat.ts). Downloads a pinned
-//! llama.cpp release and a GGUF model from Hugging Face into the app's data
-//! folder, then runs llama-server on 127.0.0.1; the page talks to its
-//! OpenAI-style API. The server stops after a while without a question and
-//! when the app quits.
+//! The chat model (web: lib/local-chat.ts) and the search model (web:
+//! lib/embed-native.ts) on this computer. Downloads a pinned llama.cpp release
+//! and a GGUF model from Hugging Face into the app's data folder, then runs
+//! llama-server on 127.0.0.1; the page talks to its OpenAI-style API. Each job
+//! has its own server, which stops after a while without use and when the app
+//! quits.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -13,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, State};
 
@@ -64,11 +65,105 @@ const SERVER: &str = "llama-server";
 
 /// Tokens of conversation the server keeps: the question, the pages it reads and the answer.
 const CONTEXT: &str = "8192";
-/// The server leaves memory after this long without a question.
-const IDLE: Duration = Duration::from_secs(10 * 60);
-/// Loading a big model from a slow disk takes a while.
-const START_TIMEOUT: Duration = Duration::from_secs(300);
+/// Tokens of one text to search by, all read at once: what the search model takes.
+const SEARCH_CONTEXT: &str = "2048";
 const STOPPED: &str = "Stopped";
+
+/// llama.cpp is downloaded and unpacked once for both jobs.
+static UNPACKING: Mutex<()> = Mutex::new(());
+
+/// What a model is run for. The page leaves it out for the chat model.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Job {
+  #[default]
+  Chat,
+  Search,
+}
+
+impl Job {
+  /// The folder of its models. Settings offers every file in the chat model's
+  /// folder that is not in use for deletion, so the search model has its own.
+  fn models(self) -> &'static str {
+    match self {
+      Job::Chat => "models",
+      Job::Search => "search",
+    }
+  }
+
+  fn log(self) -> &'static str {
+    match self {
+      Job::Chat => "server.log",
+      Job::Search => "search.log",
+    }
+  }
+
+  fn pid(self) -> &'static str {
+    match self {
+      Job::Chat => "server.pid",
+      Job::Search => "search.pid",
+    }
+  }
+
+  /// The server leaves memory after this long without use. The page stops the
+  /// search model sooner; this is for a page that was closed or loaded again.
+  fn idle(self) -> Duration {
+    match self {
+      Job::Chat => Duration::from_secs(10 * 60),
+      Job::Search => Duration::from_secs(2 * 60),
+    }
+  }
+
+  /// Loading a big model from a slow disk takes a while. The search model is
+  /// small, and the page has another way to run it.
+  fn start_timeout(self) -> Duration {
+    match self {
+      Job::Chat => Duration::from_secs(300),
+      Job::Search => Duration::from_secs(60),
+    }
+  }
+
+  /// How llama-server is run, besides the model and the address.
+  fn arguments(self) -> Vec<&'static str> {
+    match self {
+      Job::Chat => vec!["--ctx-size", CONTEXT, "--no-webui", "--reasoning", "off"],
+      Job::Search => vec![
+        "--embedding",
+        "--no-webui",
+        // A text has to fit in one batch, and one is read at a time.
+        "--ctx-size",
+        SEARCH_CONTEXT,
+        "--batch-size",
+        SEARCH_CONTEXT,
+        "--ubatch-size",
+        SEARCH_CONTEXT,
+        "--parallel",
+        "1",
+        "--cache-ram",
+        "0",
+        // The weights stay a mapped file, which the system can drop from memory:
+        // no copy for the graphics card, and none laid out again for the processor.
+        "--device",
+        "none",
+        "--no-repack",
+        // Everything else on the computer goes first, and a waiting thread sleeps.
+        "--prio",
+        "-1",
+        "--poll",
+        "0",
+      ],
+    }
+  }
+
+  /// The search model does not use the graphics card, so its driver is not
+  /// loaded either (a setting of the Vulkan loader).
+  fn environment(self) -> Option<(&'static str, &'static str)> {
+    match self {
+      Job::Chat => None,
+      Job::Search => Some(("VK_LOADER_DRIVERS_DISABLE", "*")),
+    }
+  }
+}
 
 struct Server {
   child: Child,
@@ -76,9 +171,34 @@ struct Server {
   port: u16,
 }
 
-/// Downloads in progress and the running server.
-#[derive(Default)]
+/// The chat model and the search model, each with its own downloads and server.
 pub struct Llm {
+  chat: Engine,
+  search: Engine,
+}
+
+impl Default for Llm {
+  fn default() -> Self {
+    Self {
+      chat: Engine::new(Job::Chat),
+      search: Engine::new(Job::Search),
+    }
+  }
+}
+
+impl Llm {
+  fn of(&self, job: Option<Job>) -> &Engine {
+    match job.unwrap_or_default() {
+      Job::Chat => &self.chat,
+      Job::Search => &self.search,
+    }
+  }
+}
+
+/// Downloads in progress and the running server of one job.
+#[derive(Default)]
+struct Engine {
+  job: Job,
   loaded: AtomicU64,
   total: AtomicU64,
   active: AtomicBool,
@@ -88,7 +208,7 @@ pub struct Llm {
   /// One server start at a time.
   starting: Mutex<()>,
   server: Mutex<Option<Server>>,
-  /// Seconds since 1970 of the last question.
+  /// Seconds since 1970 of the last use.
   last_use: AtomicU64,
 }
 
@@ -116,13 +236,13 @@ fn text(error: impl std::fmt::Display) -> String {
   error.to_string()
 }
 
-/// The folder llama.cpp, the models and the server's log live in.
+/// The folder llama.cpp, the models and the servers' logs live in.
 fn root(app: &AppHandle) -> Result<PathBuf, String> {
   Ok(app.path().app_data_dir().map_err(text)?.join("llama"))
 }
 
-fn models_dir(home: &Path) -> Result<PathBuf, String> {
-  let dir = home.join("models");
+fn models_dir(home: &Path, job: Job) -> Result<PathBuf, String> {
+  let dir = home.join(job.models());
   fs::create_dir_all(&dir).map_err(text)?;
   Ok(dir)
 }
@@ -159,7 +279,14 @@ fn client(timeout: Option<Duration>) -> Result<reqwest::blocking::Client, String
     .map_err(text)
 }
 
-impl Llm {
+impl Engine {
+  fn new(job: Job) -> Self {
+    Self {
+      job,
+      ..Self::default()
+    }
+  }
+
   /// Downloads `url` to `dest`, through `dest.part` so a cut download never
   /// looks finished. A `.part` left by a failed download resumes. Returns the
   /// sha256 of the whole file when `hash` is set.
@@ -229,13 +356,14 @@ impl Llm {
 
   /// The llama-server program, downloading and checking llama.cpp first when missing.
   fn runtime(&self, home: &Path) -> Result<PathBuf, String> {
+    let _one = UNPACKING.lock().map_err(text)?;
     let dir = home.join(RELEASE);
     if let Some(found) = find(&dir, SERVER) {
       return Ok(found);
     }
     let (name, sha) = RUNTIME;
     if name.is_empty() {
-      return Err("The chat model on this device runs in the desktop app on a computer".into());
+      return Err("Models run with llama.cpp only in the desktop app on a computer".into());
     }
     let downloads = home.join("downloads");
     fs::create_dir_all(&downloads).map_err(text)?;
@@ -265,7 +393,7 @@ impl Llm {
     self.active.store(true, Ordering::Relaxed);
     let result = (|| {
       let server = self.runtime(home)?;
-      let model = models_dir(home)?.join(file);
+      let model = models_dir(home, self.job)?.join(file);
       if !model.exists() {
         self.fetch(url, &model, false)?;
       }
@@ -298,19 +426,20 @@ impl Llm {
     }
     let (program, model) = self.ensure(home, file, url)?;
     self.stop_server();
-    stop_orphan(home);
+    stop_orphan(home, self.job);
     let port = TcpListener::bind("127.0.0.1:0")
       .and_then(|listener| listener.local_addr())
       .map_err(text)?
       .port();
-    let log_path = home.join("server.log");
+    let log_path = home.join(self.job.log());
     let log = File::create(&log_path).map_err(text)?;
     let mut command = Command::new(&program);
     command
       .arg("--model")
       .arg(&model)
       .args(["--host", "127.0.0.1", "--port", &port.to_string()])
-      .args(["--ctx-size", CONTEXT, "--no-webui", "--reasoning", "off"])
+      .args(self.job.arguments())
+      .envs(self.job.environment())
       .current_dir(program.parent().unwrap_or(Path::new(".")))
       .stdin(Stdio::null())
       .stdout(log.try_clone().map_err(text)?)
@@ -322,7 +451,7 @@ impl Llm {
       command.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child = command.spawn().map_err(|error| format!("llama-server did not start: {error}"))?;
-    let _ = fs::write(home.join("server.pid"), child.id().to_string());
+    let _ = fs::write(home.join(self.job.pid()), child.id().to_string());
     let health = format!("http://127.0.0.1:{port}/health");
     let http = client(Some(Duration::from_secs(5)))?;
     let began = Instant::now();
@@ -340,12 +469,16 @@ impl Llm {
       {
         break;
       }
-      if began.elapsed() > START_TIMEOUT {
+      let cancelled = self.cancel.load(Ordering::Relaxed);
+      if cancelled || began.elapsed() > self.job.start_timeout() {
         let _ = child.kill();
         let _ = child.wait();
+        if cancelled {
+          return Err(STOPPED.into());
+        }
         return Err(format!("The model took too long to load: {}", tail(&log_path)));
       }
-      std::thread::sleep(Duration::from_millis(500));
+      std::thread::sleep(Duration::from_millis(100));
     }
     self.last_use.store(now(), Ordering::Relaxed);
     *self.server.lock().map_err(text)? = Some(Server {
@@ -354,6 +487,30 @@ impl Llm {
       port,
     });
     Ok(port)
+  }
+
+  /// Stops the current download. The search model stops altogether, also when
+  /// it is only just starting; the chat model that runs stays.
+  fn cancel(&self) {
+    match self.job {
+      Job::Chat => {
+        if self.active.load(Ordering::Relaxed) {
+          self.cancel.store(true, Ordering::Relaxed);
+        }
+      }
+      Job::Search => {
+        self.cancel.store(true, Ordering::Relaxed);
+        self.stop_server();
+      }
+    }
+  }
+
+  /// Stops the server once it was not used for a while.
+  fn rest(&self) {
+    let idle = now().saturating_sub(self.last_use.load(Ordering::Relaxed));
+    if idle > self.job.idle().as_secs() {
+      self.stop_server();
+    }
   }
 }
 
@@ -393,8 +550,8 @@ fn tail(path: &Path) -> String {
 }
 
 /// Stops a llama-server left running when the app last closed without quitting cleanly.
-fn stop_orphan(home: &Path) {
-  let pid_path = home.join("server.pid");
+fn stop_orphan(home: &Path, job: Job) {
+  let pid_path = home.join(job.pid());
   let Some(pid) = fs::read_to_string(&pid_path)
     .ok()
     .and_then(|pid| pid.trim().parse::<u32>().ok())
@@ -493,8 +650,8 @@ pub async fn llm_machine() -> Result<Machine, String> {
 
 /// The downloaded model files.
 #[tauri::command]
-pub fn llm_files(app: AppHandle) -> Result<Vec<String>, String> {
-  let mut files: Vec<String> = fs::read_dir(models_dir(&root(&app)?)?)
+pub fn llm_files(app: AppHandle, job: Option<Job>) -> Result<Vec<String>, String> {
+  let mut files: Vec<String> = fs::read_dir(models_dir(&root(&app)?, job.unwrap_or_default())?)
     .map_err(text)?
     .flatten()
     .filter_map(|entry| entry.file_name().into_string().ok())
@@ -506,9 +663,9 @@ pub fn llm_files(app: AppHandle) -> Result<Vec<String>, String> {
 
 /// Downloads llama.cpp and the model `file` from `url` when missing.
 #[tauri::command]
-pub async fn llm_download(app: AppHandle, file: String, url: String) -> Result<(), String> {
+pub async fn llm_download(app: AppHandle, file: String, url: String, job: Option<Job>) -> Result<(), String> {
   tauri::async_runtime::spawn_blocking(move || {
-    app.state::<Llm>().ensure(&root(&app)?, &file, &url).map(|_| ())
+    app.state::<Llm>().of(job).ensure(&root(&app)?, &file, &url).map(|_| ())
   })
   .await
   .map_err(text)?
@@ -516,39 +673,44 @@ pub async fn llm_download(app: AppHandle, file: String, url: String) -> Result<(
 
 /// How far the current download is, or nothing when none runs.
 #[tauri::command]
-pub fn llm_progress(llm: State<'_, Llm>) -> Option<Progress> {
-  llm.active.load(Ordering::Relaxed).then(|| Progress {
-    loaded: llm.loaded.load(Ordering::Relaxed),
-    total: llm.total.load(Ordering::Relaxed),
+pub fn llm_progress(llm: State<'_, Llm>, job: Option<Job>) -> Option<Progress> {
+  let engine = llm.of(job);
+  engine.active.load(Ordering::Relaxed).then(|| Progress {
+    loaded: engine.loaded.load(Ordering::Relaxed),
+    total: engine.total.load(Ordering::Relaxed),
   })
 }
 
-/// Stops the current download.
+/// Stops the current download, and the search model with it.
 #[tauri::command]
-pub fn llm_cancel(llm: State<'_, Llm>) {
-  if llm.active.load(Ordering::Relaxed) {
-    llm.cancel.store(true, Ordering::Relaxed);
-  }
+pub fn llm_cancel(llm: State<'_, Llm>, job: Option<Job>) {
+  llm.of(job).cancel();
 }
 
 /// Runs llama-server with the model `file`, downloading what is missing, and returns its port.
 #[tauri::command]
-pub async fn llm_start(app: AppHandle, file: String, url: String) -> Result<u16, String> {
-  tauri::async_runtime::spawn_blocking(move || app.state::<Llm>().start(&root(&app)?, &file, &url))
+pub async fn llm_start(app: AppHandle, file: String, url: String, job: Option<Job>) -> Result<u16, String> {
+  tauri::async_runtime::spawn_blocking(move || app.state::<Llm>().of(job).start(&root(&app)?, &file, &url))
     .await
     .map_err(text)?
 }
 
 /// Removes downloaded model files; the one running stays.
 #[tauri::command]
-pub fn llm_delete(app: AppHandle, llm: State<'_, Llm>, files: Vec<String>) -> Result<(), String> {
-  let running = llm
+pub fn llm_delete(
+  app: AppHandle,
+  llm: State<'_, Llm>,
+  files: Vec<String>,
+  job: Option<Job>,
+) -> Result<(), String> {
+  let engine = llm.of(job);
+  let running = engine
     .server
     .lock()
     .map_err(text)?
     .as_ref()
     .map(|server| server.file.clone());
-  let dir = models_dir(&root(&app)?)?;
+  let dir = models_dir(&root(&app)?, engine.job)?;
   for file in files {
     check_file(&file)?;
     if running.as_deref() == Some(file.as_str()) {
@@ -563,26 +725,27 @@ pub fn llm_delete(app: AppHandle, llm: State<'_, Llm>, files: Vec<String>) -> Re
   Ok(())
 }
 
-/// Stops the server once no question came for a while.
+/// Stops each server once it was not used for a while.
 pub fn watch_idle(app: AppHandle) {
   std::thread::spawn(move || {
     loop {
       std::thread::sleep(Duration::from_secs(30));
       let llm = app.state::<Llm>();
-      let idle = now().saturating_sub(llm.last_use.load(Ordering::Relaxed));
-      let running = llm.server.lock().is_ok_and(|server| server.is_some());
-      if running && idle > IDLE.as_secs() {
-        llm.stop_server();
-      }
+      llm.chat.rest();
+      llm.search.rest();
     }
   });
 }
 
-/// Stops the server when the app quits.
+/// Stops the servers when the app quits.
 pub fn shutdown(app: &AppHandle) {
-  app.state::<Llm>().stop_server();
-  if let Ok(dir) = root(app) {
-    let _ = fs::remove_file(dir.join("server.pid"));
+  let llm = app.state::<Llm>();
+  for engine in [&llm.chat, &llm.search] {
+    engine.stop_server();
+    // One that is still loading its model is known only by its number.
+    if let Ok(dir) = root(app) {
+      stop_orphan(&dir, engine.job);
+    }
   }
 }
 
@@ -601,15 +764,95 @@ mod tests {
     assert!(check_url("https://example.com/x.gguf", "x.gguf").is_err());
   }
 
+  #[test]
+  fn the_page_names_the_job() {
+    let job = |name: &str| serde_json::from_value::<Option<Job>>(serde_json::json!(name)).ok();
+    assert_eq!(job("search"), Some(Some(Job::Search)));
+    assert_eq!(job("chat"), Some(Some(Job::Chat)));
+    assert_eq!(job("other"), None);
+    let llm = Llm::default();
+    assert_eq!(llm.of(None).job, Job::Chat);
+    assert_eq!(llm.of(Some(Job::Search)).job, Job::Search);
+  }
+
+  #[test]
+  fn the_jobs_share_no_file() {
+    let (chat, search) = (Job::Chat, Job::Search);
+    assert_ne!(chat.models(), search.models());
+    assert_ne!(chat.log(), search.log());
+    assert_ne!(chat.pid(), search.pid());
+  }
+
+  #[test]
+  fn a_cancel_is_for_one_job() {
+    let llm = Llm::default();
+    llm.chat.active.store(true, Ordering::Relaxed);
+    llm.search.cancel();
+    assert!(!llm.chat.cancel.load(Ordering::Relaxed));
+    assert!(llm.search.cancel.load(Ordering::Relaxed));
+    llm.chat.cancel();
+    assert!(llm.chat.cancel.load(Ordering::Relaxed));
+  }
+
+  /// Downloads llama.cpp and the search model (334 MB) into `LLM_TEST_HOME` and
+  /// checks that a question is as close to three passages as in the original model
+  /// (the example on https://huggingface.co/google/embeddinggemma-300m):
+  /// `LLM_TEST_HOME=... cargo test --release finds_by_meaning -- --ignored --nocapture`.
+  #[test]
+  #[ignore]
+  fn finds_by_meaning() {
+    let home = PathBuf::from(std::env::var("LLM_TEST_HOME").expect("LLM_TEST_HOME"));
+    let file = "embeddinggemma-300M-Q8_0.gguf";
+    let url = format!(
+      "https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/{file}"
+    );
+    let llm = Llm::default();
+    let began = Instant::now();
+    let port = llm.search.start(&home, file, &url).expect("start");
+    println!("ready on port {port} after {:?}", began.elapsed());
+    let http = client(Some(Duration::from_secs(120))).unwrap();
+    let embed = |input: &str| -> Vec<f64> {
+      let answer: serde_json::Value = http
+        .post(format!("http://127.0.0.1:{port}/v1/embeddings"))
+        .json(&serde_json::json!({ "encoding_format": "float", "input": [input] }))
+        .send()
+        .expect("ask")
+        .json()
+        .expect("json");
+      serde_json::from_value(answer["data"][0]["embedding"].clone()).expect("a vector")
+    };
+    let passages = [
+      ("Venus is often called Earth's twin because of its similar size and proximity.", 0.301),
+      ("Mars, known for its reddish appearance, is often referred to as the Red Planet.", 0.636),
+      ("Saturn, famous for its rings, is sometimes mistaken for the Red Planet.", 0.489),
+    ];
+    let query = embed("task: search result | query: Which planet is known as the Red Planet?");
+    assert_eq!(query.len(), 768);
+    // The vectors have length 1, so this is how close they are.
+    for (passage, original) in passages {
+      let vector = embed(&format!("title: none | text: {passage}"));
+      let close: f64 = vector.iter().zip(&query).map(|(a, b)| a * b).sum();
+      println!("closeness {close:.3}, in the original model {original}: {passage}");
+      assert!((close - original).abs() < 0.05);
+    }
+    let began = Instant::now();
+    let long = format!("title: Note | text: {}", "A line of text in the note. ".repeat(20));
+    for _ in 0..20 {
+      embed(&long);
+    }
+    println!("{:.1} passages a second", 20.0 / began.elapsed().as_secs_f64());
+    llm.search.stop_server();
+  }
+
   /// Downloads llama.cpp and Gemma 4 E2B (3 GB) into `LLM_TEST_HOME` and asks one
-  /// question: `LLM_TEST_HOME=... cargo test --release -- --ignored --nocapture`.
+  /// question: `LLM_TEST_HOME=... cargo test --release downloads_starts -- --ignored --nocapture`.
   #[test]
   #[ignore]
   fn downloads_starts_and_answers() {
     let home = PathBuf::from(std::env::var("LLM_TEST_HOME").expect("LLM_TEST_HOME"));
     let file = "gemma-4-E2B-it-Q4_K_M.gguf";
     let url = format!("https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/{file}");
-    let llm = Llm::default();
+    let llm = Llm::default().chat;
     let began = Instant::now();
     let port = llm.start(&home, file, &url).expect("start");
     println!("ready on port {port} after {:?}", began.elapsed());
