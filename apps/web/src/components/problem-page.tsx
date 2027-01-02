@@ -1,12 +1,16 @@
 "use client";
 
 import { type ComponentType, lazy, Suspense, useEffect, useState } from "react";
-import { reloadMissing } from "@/lib/reload-missing";
 import { reloadApp } from "@/lib/test-problem";
 
 interface ProblemPageProps {
 	error: Error;
 	onReport?: () => void;
+}
+
+interface ReloadWindow extends Window {
+	/** Loads the app again in a moment, unless it did so often (lib/reload-missing.ts). */
+	groundReload?: () => boolean;
 }
 
 /** For when the error screen cannot be fetched. It needs no other file. */
@@ -40,7 +44,10 @@ export function ProblemPage(props: ProblemPageProps) {
 	const { error } = props;
 	/** Null until it is known whether the app loads again by itself. */
 	const [reloads, setReloads] = useState<boolean | null>(null);
-	useEffect(() => setReloads(reloadMissing(error)), [error]);
+	useEffect(() => {
+		const missing = error.name === "ChunkLoadError";
+		setReloads(missing && (window as ReloadWindow).groundReload?.() === true);
+	}, [error]);
 	if (reloads !== false) {
 		return (
 			<main className="flex min-h-dvh items-center justify-center bg-background text-muted-foreground text-sm">

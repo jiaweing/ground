@@ -27,6 +27,8 @@ const notionImportDialog = part(() =>
 		(file) => file.NotionImportDialog
 	)
 );
+/** Back in the Android app. Fetching it is enough. */
+const androidBack = part(() => import("@/lib/android-back"));
 /** What moves a drawer on phones. The drawer itself opens without it. */
 const phoneDrawer = part(() => import("@ground/ui/lib/phone-drawer"));
 /** Fetched here so the error screen also shows without a connection. */
@@ -87,6 +89,7 @@ export const TrashDialog = later(trashDialog);
 export const loadParts = (): Promise<void> =>
 	loadAll([
 		phoneDrawer,
+		androidBack,
 		changes,
 		commandPalette,
 		settingsDialog,

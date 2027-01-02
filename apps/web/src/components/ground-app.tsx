@@ -7,7 +7,6 @@ import { OpeningWorkspace } from "@/components/opening-workspace";
 import { WorkspaceView } from "@/components/workspace-view";
 import { entryInUrl, pageInUrl, workspaceInUrl } from "@/lib/address";
 import { afterStart, pageShown } from "@/lib/after-start";
-import { watchBack } from "@/lib/android-back";
 import { useUpdateWatch } from "@/lib/app-update";
 import type { ScanOptions } from "@/lib/desktop-folder";
 import { openPages, type Pages } from "@/lib/open-pages";
@@ -249,8 +248,6 @@ export function GroundApp() {
 			setProblem("This browser does not let Ground keep files.")
 		);
 	}, [start]);
-
-	useEffect(watchBack, []);
 
 	useEffect(() => {
 		if (problem) {

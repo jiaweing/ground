@@ -11,14 +11,9 @@ const WAITS = [2000, 10_000, 40_000];
 /** After this long, in ms, a missing file counts as a new problem. */
 const FORGET = 300_000;
 
-interface ReloadWindow extends Window {
-	/** Plans the next try. False when there is none left, or no connection. */
-	groundReload?: () => boolean;
-}
-
 /**
  * Runs in <head>, before the files it is about. It watches the scripts and
- * styles of the page itself; `reloadMissing` is for what is fetched later.
+ * styles of the page itself; problem-page.tsx asks for what is fetched later.
  * Without session storage it cannot count, so it does not try.
  */
 export const WATCH_MISSING = `(() => {
@@ -42,8 +37,3 @@ export const WATCH_MISSING = `(() => {
 	addEventListener("error", missed, true);
 	addEventListener("load", () => removeEventListener("error", missed, true));
 })()`;
-
-/** Whether the app failed on a missing file and now loads again by itself. */
-export const reloadMissing = (error: Error): boolean =>
-	error.name === "ChunkLoadError" &&
-	(window as ReloadWindow).groundReload?.() === true;

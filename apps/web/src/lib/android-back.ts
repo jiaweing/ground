@@ -29,14 +29,12 @@ const onBack = ({ canGoBack }: { canGoBack: boolean }) => {
  * time. It is taken over only while something is open: otherwise Android goes
  * to the previous page, or leaves the app when there is none.
  */
-export const watchBack = (): (() => void) => {
-	const app = (window as TauriWindow).__TAURI__?.app;
-	if (!(app?.onBackButtonPress && ANDROID.test(navigator.userAgent))) {
-		return () => undefined;
-	}
-	const { onBackButtonPress } = app;
+const onBackButtonPress =
+	ANDROID.test(navigator.userAgent) &&
+	(window as TauriWindow).__TAURI__?.app?.onBackButtonPress;
+if (onBackButtonPress) {
 	let listening: Promise<Listener | undefined> | undefined;
-	return watchLayers((open) => {
+	watchLayers((open) => {
 		if (open) {
 			listening = onBackButtonPress(onBack).catch(() => undefined);
 			return;
@@ -46,4 +44,4 @@ export const watchBack = (): (() => void) => {
 			.catch(() => undefined);
 		listening = undefined;
 	});
-};
+}
