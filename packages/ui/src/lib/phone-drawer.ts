@@ -1,5 +1,5 @@
 import { drawerRest } from "@ground/ui/lib/drawer-rest";
-import { watchKeyboard } from "@ground/ui/lib/keyboard";
+import { keepKeyboardAway, watchKeyboard } from "@ground/ui/lib/keyboard";
 import { isPhone } from "@ground/ui/lib/phone";
 import { SWIPE_SLOP } from "@ground/ui/lib/swipe";
 
@@ -216,12 +216,14 @@ export const attachPhoneDrawer = (
 
 	/**
 	 * A tap on the handle, answered before the browser makes a click of it. That
-	 * click would bring back a keyboard that was put away, as the field behind it
-	 * still has the focus. An open keyboard stays, as the focus does not move.
+	 * click, and on Android the touch itself, would bring back a keyboard that was
+	 * put away, as the field behind it still has the focus. An open keyboard
+	 * stays, as the focus does not move.
 	 */
 	const onHandleTap = (event: TouchEvent) => {
 		if (drag && !drag.taken && event.cancelable) {
 			event.preventDefault();
+			keepKeyboardAway();
 			onHandle();
 		}
 	};

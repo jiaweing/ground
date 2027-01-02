@@ -5,6 +5,54 @@ export const keyboardInset = (
 ): number =>
 	Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop));
 
+/** A window this much shorter than the screen has a keyboard under it. */
+const KEYBOARD_SHARE = 0.7;
+
+/**
+ * Whether the keyboard is up. Most browsers leave the window its height and
+ * only shrink what is visible; the Android app makes the window itself shorter.
+ */
+export const keyboardIsUp = (
+	innerHeight: number,
+	screenHeight: number,
+	viewport: { height: number; offsetTop: number } | null
+): boolean =>
+	(viewport !== null && keyboardInset(innerHeight, viewport) > 0) ||
+	innerHeight < screenHeight * KEYBOARD_SHARE;
+
+/** Long enough for Android to ask the field for its keyboard after a touch. */
+const AWAY_MS = 200;
+
+let giveBack: (() => void) | undefined;
+
+/**
+ * Keeps a keyboard that was put away from coming back with this touch. Android
+ * opens it after every handled touch while a field has the focus, so for that
+ * moment the field says it wants none. An open keyboard is left alone.
+ */
+export const keepKeyboardAway = (): void => {
+	const field = document.activeElement;
+	giveBack?.();
+	if (
+		!(field instanceof HTMLElement) ||
+		keyboardIsUp(window.innerHeight, window.screen.height, window.visualViewport)
+	) {
+		return;
+	}
+	const before = field.getAttribute("inputmode");
+	field.setAttribute("inputmode", "none");
+	const timer = window.setTimeout(() => giveBack?.(), AWAY_MS);
+	giveBack = () => {
+		window.clearTimeout(timer);
+		giveBack = undefined;
+		if (before === null) {
+			field.removeAttribute("inputmode");
+		} else {
+			field.setAttribute("inputmode", before);
+		}
+	};
+};
+
 let watchers = 0;
 let stopWatching: (() => void) | undefined;
 

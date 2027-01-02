@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { keyboardInset } from "@ground/ui/lib/keyboard";
+import { keyboardInset, keyboardIsUp } from "@ground/ui/lib/keyboard";
 import { KEYS, type Path, type TElement, type Value } from "platejs";
 import { createPlateEditor, type PlateEditor } from "platejs/react";
 import { addBlockBelow } from "../src/react/block-gutter";
@@ -38,6 +38,21 @@ describe("keyboard inset", () => {
 
 	test("never below zero", () => {
 		expect(keyboardInset(500, { height: 508, offsetTop: 0 })).toBe(0);
+	});
+});
+
+describe("keyboard is up", () => {
+	test("the visible area is shorter than the window", () => {
+		expect(keyboardIsUp(844, 844, { height: 508, offsetTop: 0 })).toBe(true);
+	});
+
+	test("the Android app's window is shorter than the screen", () => {
+		expect(keyboardIsUp(526, 914, { height: 526, offsetTop: 0 })).toBe(true);
+	});
+
+	test("not for the bars of the system or the browser", () => {
+		expect(keyboardIsUp(838, 914, { height: 838, offsetTop: 0 })).toBe(false);
+		expect(keyboardIsUp(664, 844, { height: 664, offsetTop: 0 })).toBe(false);
 	});
 });
 
