@@ -5,6 +5,7 @@ import { defineDocs } from "fumadocs-mdx/macro";
 
 import { downloadsAsMarkdown } from "./release";
 import { docsRoute } from "./shared";
+import { shotsAsMarkdown } from "./shots";
 
 const docs = defineDocs({
 	dir: "content/docs",
@@ -29,5 +30,5 @@ export const source = loader({
 export const docsLlms = llms(source, {
 	renderPage: async (page) => `# ${page.data.title} (${page.url})
 
-${downloadsAsMarkdown(await page.data.getText("processed"))}`,
+${shotsAsMarkdown(downloadsAsMarkdown(await page.data.getText("processed")))}`,
 });

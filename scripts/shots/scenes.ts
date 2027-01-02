@@ -15,6 +15,7 @@ import {
 import { DATABASE_VIEW_SCENES } from "./database-views";
 import { DRAWER_SCENES } from "./drawers";
 import { FLOW_SCENES } from "./flows";
+import { PLUGIN_SCENES } from "./plugins";
 import { sampleFiles, zip } from "./samples";
 import { SLIDE_SCENES } from "./tab-slide";
 
@@ -123,7 +124,7 @@ async function newChildPage(page: Page, variant: Variant): Promise<void> {
 }
 
 /** Create three pages through the app, the way a user would, and end on the first. */
-async function writePages(page: Page, variant: Variant): Promise<void> {
+export async function writePages(page: Page, variant: Variant): Promise<void> {
 	await guideOpen(page);
 	await newTopPage(page, variant);
 	await nameAndWrite(page, PARENT, [
@@ -2266,6 +2267,7 @@ export const SCENES: Scene[] = [
 	...DATABASE_VIEW_SCENES,
 	...DRAWER_SCENES,
 	...FLOW_SCENES,
+	...PLUGIN_SCENES,
 	...SLIDE_SCENES,
 	{
 		act: (page) => guideOpen(page),

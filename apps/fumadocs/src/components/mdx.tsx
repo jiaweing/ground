@@ -2,6 +2,7 @@ import Link, { type LinkProps } from "fumadocs-core/link";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import { AppDownloads, CliDownloads } from "@/components/downloads";
+import { Shot } from "@/components/shot";
 import { isOwnSite } from "@/lib/shared";
 
 /** Links to our own sites (the app) open in the same tab, not a new one. */
@@ -17,6 +18,7 @@ export function getMDXComponents(components?: MDXComponents) {
 		AppDownloads,
 		a: DocsLink,
 		CliDownloads,
+		Shot,
 		...components,
 	} satisfies MDXComponents;
 }
