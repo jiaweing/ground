@@ -1,13 +1,13 @@
 # Two copies of the installed Windows app pair in Settings > Sync and edit the same page
-# (scripts/sync/two-apps.ts, jiaweing/ground#34). Run it by hand with the number of a Release trial
-# run. The times are in the summary, and pictures of every step in the desktop-sync artifact.
+# (scripts/sync/two-apps.ts, jiaweing/ground#34). Run it by hand with a release, such as v0.2.17, or with the
+# number of a Release trial run. The times are in the summary, and pictures of every step in the desktop-sync artifact.
 name: Desktop sync
 
 on:
   workflow_dispatch:
     inputs:
       run:
-        description: The run number of a Release trial.
+        description: A release, such as v0.2.17, or the run number of a Release trial.
         required: true
 
 permissions:
@@ -33,7 +33,11 @@ jobs:
         # with one folder of data share their settings. The policies hold for a program's name.
         run: |
           $folder = "$env:RUNNER_TEMP/setup"
-          gh run download $env:RUN --pattern "ground-*-windows*" --dir $folder
+          if ($env:RUN.StartsWith("v")) {
+            gh release download $env:RUN --pattern "*x64-setup.exe" --pattern "*windows-x64.gz" --dir $folder
+          } else {
+            gh run download $env:RUN --pattern "ground-*-windows*" --dir $folder
+          }
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $setup = Get-ChildItem $folder -Recurse -Filter "Ground_*_x64-setup.exe" | Select-Object -First 1
           if (-not $setup) { Write-Output "No setup found"; exit 1 }
