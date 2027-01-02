@@ -63,13 +63,13 @@ const files: WorkspaceFile[] = [
 ];
 
 interface Slide {
+	/** Inline styles a slide must not leave behind. */
+	left: string[];
+	mark: { height: number; left: number; seen: boolean; width: number };
 	/** Running animations of the content. */
 	moving: number;
 	/** The open tab's place in the bar. */
 	open: { left: number; name: string; width: number };
-	/** Inline styles a slide must not leave behind. */
-	left: string[];
-	mark: { height: number; left: number; seen: boolean; width: number };
 	panes: string[];
 	/** Panes beside the open one that a reader or a key could still reach. */
 	reachable: number;
@@ -314,13 +314,19 @@ const views: Scene["act"] = async (page, { shot }) => {
 	await expectRest(page, "back to the list");
 	await scrollTop(page, 0);
 	const before = await scrollTop(page);
-	await glide(page, AT, { x: AT.x - 20, y: AT.y - 300 }, { ms: 300, rest: 150 });
+	await glide(
+		page,
+		AT,
+		{ x: AT.x - 20, y: AT.y - 300 },
+		{ ms: 300, rest: 150 }
+	);
 	await page.waitForTimeout(300);
 	const down = await scrollTop(page);
 	check("a finger still scrolls the page", down > before + 150, down);
 	await expectView(page, "List");
 	await scrollTop(page, 10_000);
-	await flick(page, AT, { across: -160 });
+	// The list ends above AT then; below it is the page's own text.
+	await flick(page, { x: AT.x, y: 300 }, { across: -160 });
 	await expectRest(page, "from a scrolled list");
 	await expectView(page, "Gallery");
 	const tops = await page.evaluate(() => {
@@ -357,11 +363,7 @@ const views: Scene["act"] = async (page, { shot }) => {
 
 /** Whether the pane of a view has rows in it. */
 const shows = (page: Page, id: string): Promise<boolean> =>
-	page
-		.locator(`[data-pane="${id}"]`)
-		.getByText("Chore 01")
-		.first()
-		.isVisible();
+	page.locator(`[data-pane="${id}"]`).getByText("Chore 01").first().isVisible();
 
 /** The last view: it gives way at its end, and a held card moves, not the view. */
 async function board(

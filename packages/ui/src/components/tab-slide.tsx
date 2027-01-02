@@ -1,8 +1,8 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
 import type { useTabSlide } from "@ground/ui/hooks/use-tab-slide";
 import { cn } from "@ground/ui/lib/utils";
+import type { ReactNode, RefObject } from "react";
 
 /**
  * The two parts of tabs that slide on a phone (docs/design/app-ui.md, Touch).

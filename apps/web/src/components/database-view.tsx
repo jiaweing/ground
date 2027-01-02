@@ -549,8 +549,8 @@ export function DatabaseView({
 	});
 
 	// A map that slides in is fetched before a finger gets to it.
-	const at = views.indexOf(view);
-	const mapBeside = [views[at - 1], views[at + 1]].some(
+	const place = views.indexOf(view);
+	const mapBeside = [views[place - 1], views[place + 1]].some(
 		(item) => item?.type === "map"
 	);
 	useEffect(() => {

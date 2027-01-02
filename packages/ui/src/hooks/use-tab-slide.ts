@@ -1,9 +1,8 @@
 "use client";
 
+import { createTabSlide } from "@ground/ui/lib/tab-slide";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-
-import { createTabSlide } from "@ground/ui/lib/tab-slide";
 
 /**
  * Tabs that slide on a phone (tab-slide.ts says what markup they need).

@@ -50,6 +50,32 @@ interface Place {
 	width: number;
 }
 
+/** Where the finger was, and when. */
+interface Seen {
+	at: number;
+	x: number;
+}
+
+/** One finger on the content, from its first touch until it lets go. */
+interface Drag {
+	/** The height of the frame before the content moved. */
+	base: number;
+	held: { left: boolean; right: boolean };
+	identifier: number;
+	/** How far the content is moved. */
+	moved: number;
+	moving: boolean;
+	/** The frame's own padding, which a pane's height does not have. */
+	pad: number;
+	recent: Seen[];
+	/** How far the bar was scrolled before the finger moved it. */
+	scrolled: number | null;
+	start: number;
+	target: Element;
+	x: number;
+	y: number;
+}
+
 export interface TabSlideParts {
 	/**
 	 * A list that scrolls to the side under the finger keeps the finger only
@@ -111,6 +137,52 @@ function heldBy(from: Element, frame: Element, atEdge: boolean) {
 		}
 	}
 	return held;
+}
+
+/** The finger that began, not one that came later. */
+const fingerOf = (e: TouchEvent, { identifier }: Drag) =>
+	[...e.touches].find((each) => each.identifier === identifier);
+
+/** Whether the tabs get this finger; null while its direction is not clear. */
+function isOurs(drag: Drag, { clientX, clientY }: Touch, e: TouchEvent) {
+	const alone = e.touches.length === 1;
+	const across = Math.abs(clientX - drag.x);
+	const down = Math.abs(clientY - drag.y);
+	if (alone && Math.max(across, down) < SLOP) {
+		return null;
+	}
+	const kept = clientX < drag.x ? drag.held.left : drag.held.right;
+	return (
+		alone &&
+		across >= down &&
+		!kept &&
+		// Held first and then moved: its own code drags it.
+		!drag.target.closest("[data-dragging]")
+	);
+}
+
+/** How far a finger at `x` moves the content. */
+function wayOf({ held, start }: Drag, x: number) {
+	// The list under the finger still has more on a side it holds.
+	const least = held.left ? 0 : Number.NEGATIVE_INFINITY;
+	const most = held.right ? 0 : Number.POSITIVE_INFINITY;
+	return Math.max(least, Math.min(most, x - start));
+}
+
+/** Keeps the last moves of the finger, which its speed is measured over. */
+function note(drag: Drag, now: Seen) {
+	const late = drag.recent.filter((seen) => now.at - seen.at < RECENT);
+	drag.recent = [...(late.length > 0 ? late : drag.recent.slice(-1)), now];
+}
+
+/** The speed of a finger that let go at `time`, in px per ms. */
+function speedOf({ recent }: Drag, time: number) {
+	const [first] = recent;
+	const last = recent.at(-1);
+	if (!(first && last) || time - last.at > PAUSE) {
+		return 0;
+	}
+	return (last.x - first.x) / Math.max(1, last.at - first.at);
 }
 
 export function createTabSlide(parts: TabSlideParts) {
@@ -312,15 +384,15 @@ export function createTabSlide(parts: TabSlideParts) {
 		frame.style.removeProperty("height");
 		dropMark();
 		const end = frame.offsetHeight;
-		const to = placeOf(parts.tab());
+		const there = placeOf(parts.tab());
 		const main = track().animate(
 			[{ transform: `translateX(${px(x)})` }, { transform: "translateX(0)" }],
 			timing
 		);
 		running = [main];
-		if (mark && from && to) {
+		if (mark && from && there) {
 			running.push(
-				mark.animate([markStyle(mark, from), markStyle(mark, to)], timing)
+				mark.animate([markStyle(mark, from), markStyle(mark, there)], timing)
 			);
 		}
 		if (Math.abs(end - height) > 1) {
@@ -331,7 +403,7 @@ export function createTabSlide(parts: TabSlideParts) {
 		// Measured without its height the page was shorter for a moment, which can
 		// move it up. It is long again now.
 		box.scrollTo({ behavior: "instant", top: scroll });
-		const view = inView(to);
+		const view = inView(there);
 		view?.box.scrollTo({ behavior: "smooth", left: view.left });
 		main.onfinish = () => {
 			if (running[0] === main) {
@@ -386,17 +458,98 @@ export function createTabSlide(parts: TabSlideParts) {
 		settle(step * width() + x, from, height);
 	}
 
+	/** The finger moves across: from here on it moves the content. */
+	function begin(drag: Drag, x: number) {
+		drag.moving = true;
+		taken = true;
+		// From where its direction was clear: a busy page gets few moves, and
+		// the first may already be a whole flick.
+		drag.start = drag.x + Math.sign(x - drag.x) * SLOP;
+		if (frame && !still()) {
+			tidy();
+			drag.base = frame.offsetHeight;
+			drag.pad = drag.base - track().offsetHeight;
+			lift();
+		}
+	}
+
+	/** Puts the pane the finger goes to on the page, and takes the other off. */
+	function bring(side: string | null) {
+		if (side !== next) {
+			next = side;
+			parts.beside(side);
+		}
+	}
+
+	/** Moves the content, and with it the height, the mark and the bar. */
+	function follow(drag: Drag, way: number) {
+		if (!frame) {
+			return;
+		}
+		const side = way ? (toward(way) ?? null) : next;
+		bring(side);
+		// At the first and the last tab it gives way a little.
+		const moved = side ? way : way / GIVE;
+		const share = Math.min(1, Math.abs(moved) / width());
+		drag.moved = moved;
+		if (side && way) {
+			const { box, top } = onTop();
+			park(side, -Math.sign(way) * width(), Math.max(0, box.scrollTop - top));
+		}
+		track().style.transform = `translateX(${px(moved)})`;
+		// A longer pane makes room for itself on the way in.
+		const other = side ? pane(side) : undefined;
+		const needs = other ? other.offsetTop + other.offsetHeight + drag.pad : 0;
+		frame.style.height = px(Math.max(drag.base, mix(drag.base, needs, share)));
+		followInBar(drag, side, share);
+	}
+
+	function followInBar(drag: Drag, side: string | null, share: number) {
+		const mark = parts.mark();
+		const place = markAt(drag.moved);
+		if (mark && place) {
+			Object.assign(mark.style, markStyle(mark, place), { transition: "none" });
+		}
+		const view = inView(placeOf(side ?? undefined));
+		if (view) {
+			drag.scrolled ??= view.box.scrollLeft;
+			view.box.scrollTo({
+				behavior: "instant",
+				left: mix(drag.scrolled, view.left, share),
+			});
+		}
+	}
+
+	/** The finger let go (`done`), or the browser took it for something else. */
+	function letGo(drag: Drag, time: number, done: boolean) {
+		const { moved } = drag;
+		const way = Math.sign(moved);
+		const goal = way ? toward(moved) : undefined;
+		const speed = speedOf(drag, time);
+		const turns =
+			Math.abs(speed) > FLICK
+				? Math.sign(speed) === way
+				: Math.abs(moved) > width() / 2;
+		if (done && goal !== undefined && turns) {
+			to(goal, still() ? 0 : moved);
+		} else if (frame && !still()) {
+			settle(moved, markAt(moved), frame.offsetHeight);
+		}
+	}
+
+	/** Whether a slide may begin with this touch. */
+	const mayBegin = (touch: Touch, e: TouchEvent) =>
+		parts.enabled() &&
+		parts.drag?.() !== false &&
+		e.touches.length === 1 &&
+		touch.clientX > EDGE &&
+		touch.clientX < innerWidth - EDGE;
+
 	function onTouchStart(event: TouchEvent) {
 		const [touch] = event.touches;
-		const target = event.target as Element;
+		const target = event.target as HTMLElement;
 		taken = false;
-		if (
-			!(frame && touch && parts.enabled()) ||
-			parts.drag?.() === false ||
-			event.touches.length > 1 ||
-			touch.clientX <= EDGE ||
-			touch.clientX >= innerWidth - EDGE
-		) {
+		if (!(frame && touch && mayBegin(touch, event))) {
 			return;
 		}
 		const held = heldBy(target, frame, parts.atEdge === true);
@@ -404,135 +557,60 @@ export function createTabSlide(parts: TabSlideParts) {
 			return;
 		}
 		const { clientX: x, clientY: y, identifier } = touch;
-		let start = x;
-		let moving = false;
-		let moved = 0;
-		let base = 0;
-		/** The frame's own padding, which a pane's height does not have. */
-		let pad = 0;
-		let recent = [{ at: event.timeStamp, x }];
-		let scrolled: number | null = null;
+		const drag: Drag = {
+			base: 0,
+			held,
+			identifier,
+			moved: 0,
+			moving: false,
+			pad: 0,
+			recent: [{ at: event.timeStamp, x }],
+			scrolled: null,
+			start: x,
+			target,
+			x,
+			y,
+		};
 		const stop = new AbortController();
 		const quiet = { passive: true, signal: stop.signal };
 
-		const ours = (e: TouchEvent) =>
-			[...e.touches].find((each) => each.identifier === identifier);
-
 		const move = (e: TouchEvent) => {
-			const finger = ours(e);
-			if (!(frame && finger)) {
+			const finger = fingerOf(e, drag);
+			const ours = drag.moving || (finger ? isOurs(drag, finger, e) : false);
+			if (!(frame && finger) || ours === false) {
 				stop.abort();
 				return;
 			}
-			const { clientX, clientY } = finger;
-			if (!moving) {
-				const across = Math.abs(clientX - x);
-				const down = Math.abs(clientY - y);
-				if (e.touches.length === 1 && Math.max(across, down) < SLOP) {
-					return;
-				}
-				if (
-					e.touches.length > 1 ||
-					down > across ||
-					(clientX < x ? held.left : held.right) ||
-					// Held first and then moved: its own code drags it.
-					target.closest("[data-dragging]")
-				) {
-					stop.abort();
-					return;
-				}
-				moving = true;
-				taken = true;
-				// From where its direction was clear: a busy page gets few moves, and
-				// the first may already be a whole flick.
-				start = x + Math.sign(clientX - x) * SLOP;
-				if (!still()) {
-					tidy();
-					base = frame.offsetHeight;
-					pad = base - track().offsetHeight;
-					lift();
-				}
-			}
-			const late = recent.filter(({ at }) => e.timeStamp - at < RECENT);
-			recent = [
-				...(late.length > 0 ? late : recent.slice(-1)),
-				{ at: e.timeStamp, x: clientX },
-			];
-			// The list under the finger still has more on a side it holds.
-			const way = Math.max(
-				held.left ? 0 : Number.NEGATIVE_INFINITY,
-				Math.min(held.right ? 0 : Number.POSITIVE_INFINITY, clientX - start)
-			);
-			if (still()) {
-				moved = way;
+			if (ours === null) {
 				return;
 			}
-			const side = way ? (toward(way) ?? null) : next;
-			if (side !== next) {
-				next = side;
-				parts.beside(side);
+			if (!drag.moving) {
+				begin(drag, finger.clientX);
 			}
-			// At the first and the last tab it gives way a little.
-			moved = side ? way : way / GIVE;
-			const share = Math.min(1, Math.abs(moved) / width());
-			if (side && way) {
-				const { box, top } = onTop();
-				park(side, -Math.sign(way) * width(), Math.max(0, box.scrollTop - top));
-			}
-			track().style.transform = `translateX(${px(moved)})`;
-			// A longer pane makes room for itself on the way in.
-			const other = side ? pane(side) : undefined;
-			const needs = other ? other.offsetTop + other.offsetHeight + pad : 0;
-			frame.style.height = px(Math.max(base, mix(base, needs, share)));
-
-			const mark = parts.mark();
-			const at = markAt(moved);
-			if (mark && at) {
-				Object.assign(mark.style, markStyle(mark, at), { transition: "none" });
-			}
-			const view = inView(placeOf(side ?? undefined));
-			if (view) {
-				scrolled ??= view.box.scrollLeft;
-				view.box.scrollTo({
-					behavior: "instant",
-					left: mix(scrolled, view.left, share),
-				});
+			note(drag, { at: e.timeStamp, x: finger.clientX });
+			const way = wayOf(drag, finger.clientX);
+			if (still()) {
+				drag.moved = way;
+			} else {
+				follow(drag, way);
 			}
 		};
 
 		const end = (e: TouchEvent, done: boolean) => {
 			// Another finger that lets go ends nothing.
-			if (done && ours(e)) {
+			if (done && fingerOf(e, drag)) {
 				return;
 			}
 			stop.abort();
-			if (!(moving && frame)) {
-				return;
-			}
-			const first = recent[0];
-			const last = recent[recent.length - 1];
-			const speed =
-				e.timeStamp - last.at > PAUSE
-					? 0
-					: (last.x - first.x) / Math.max(1, last.at - first.at);
-			const way = Math.sign(moved);
-			const goal = way ? toward(moved) : undefined;
-			const turns =
-				Math.abs(speed) > FLICK
-					? Math.sign(speed) === way
-					: Math.abs(moved) > width() / 2;
-			if (done && goal !== undefined && turns) {
-				to(goal, still() ? 0 : moved);
-			} else if (!still()) {
-				settle(moved, markAt(moved), frame.offsetHeight);
+			if (drag.moving && frame) {
+				letGo(drag, e.timeStamp, done);
 			}
 		};
 
 		// On the touched element: it still gets its events when it is replaced.
-		const on = target as HTMLElement;
-		on.addEventListener("touchmove", move, quiet);
-		on.addEventListener("touchend", (e) => end(e, true), quiet);
-		on.addEventListener("touchcancel", (e) => end(e, false), quiet);
+		target.addEventListener("touchmove", move, quiet);
+		target.addEventListener("touchend", (e) => end(e, true), quiet);
+		target.addEventListener("touchcancel", (e) => end(e, false), quiet);
 		// A row that opens its menu on a hold takes the finger over this way.
 		frame.addEventListener("touchcancel", (e) => end(e, false), quiet);
 	}
