@@ -1,6 +1,6 @@
 ---
-title: AI agents and the CLI
-description: Let Claude, Cursor or any MCP client read, search and edit your workspace, or script it with the ground command.
+title: Connect an AI agent
+description: Let Claude, Cursor or any MCP client read, search and edit your workspace.
 ---
 
 `ground` is one program that works two ways: as a command in your terminal, and as an MCP server that AI agents connect to. Both read and write the Markdown files in your workspace folder directly, so they work whether or not the app is open. The app picks up their changes when you switch back to it.
@@ -43,33 +43,4 @@ claude mcp add ground -- ground mcp --dir "/path/to/your/workspace"
 
 If the client cannot find `ground`, use its full path as `command`.
 
-## Use it from the terminal
-
-```sh
-ground pages                              # every page, in sidebar order
-ground read "Launch plan"                 # a page as Markdown
-ground search coffee                      # titles first, then text
-echo "- [ ] Tag v0.2.0" | ground new "Release checklist" --parent Projects
-ground append Inbox "Call the printer"
-ground write "Projects/Launch plan.md" < plan.md
-ground trash "Old notes"                  # moves it into .trash
-```
-
-A page is its path (`Projects/Launch plan.md`, `.md` optional) or its title when only one page has it. The workspace is `--dir`, else `$GROUND_WORKSPACE`, else the current folder.
-
-Writes keep each page's front matter (icon, id, properties) and line endings, and go through a temporary file, so a crash never leaves half a page. Paths outside the workspace and hidden folders such as `.obsidian` and `.git` are refused.
-
-## Sync from the terminal
-
-The command syncs a folder on its own, for a computer without the app such as a server. It uses the same pairing as [sync in the app](/docs/sync), so either side can be the app.
-
-```sh
-ground pair --dir ~/Notes              # shows a code for the other device
-ground pair 7KQ2M-X9D4R --dir ~/Notes  # or takes the code it shows
-ground sync --dir ~/Notes              # syncs until you stop it with Ctrl+C
-ground unpair "Work laptop" --dir ~/Notes
-```
-
-`pair` goes on syncing once the devices are paired. One program syncs a folder at a time: while Ground has it open with sync on, the command says so and stops.
-
-A folder that is a copy of one that syncs needs `--new` with `pair`. It starts as a new device.
+The commands for the terminal are in [The ground command](/docs/cli).

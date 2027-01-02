@@ -1,0 +1,60 @@
+---
+title: Write a plugin
+description: Make your first plugin in one JavaScript file.
+---
+
+A plugin is a folder with up to three files:
+
+| File | What it holds | Largest size |
+| --- | --- | --- |
+| `manifest.json` | Name, version, permissions and settings | 64 KB |
+| `main.js` | The code | 5 MB |
+| `styles.css` | How its panels look. You can leave it out | 512 KB |
+
+Nothing else in the folder is read.
+
+## Your first plugin
+
+This one makes a page for today:
+
+```json
+{
+  "id": "today",
+  "name": "Today",
+  "version": "1.0.0",
+  "permissions": { "read": true, "write": true }
+}
+```
+
+```js
+const { commands, pages, ui } = ground;
+
+commands.add({
+  id: "make",
+  name: "Make a page for today",
+  run: async () => {
+    const title = new Date().toLocaleDateString("en-CA");
+    const page = await pages.create({ text: "- [ ] First task", title });
+    await ui.openPage(page.path);
+  },
+});
+```
+
+Put both in a folder, add it from Settings and turn it on. Then open the command palette and type "today".
+
+## Change it
+
+After you change a file, add the folder again. To keep the plugin's settings while you work on it, edit the files in `.ground/plugins/today/` instead, open **Settings**, then **Plugins**, and turn it on again.
+
+The example [Page stats](https://github.com/jiaweing/ground/tree/main/examples/plugins/page-stats) has a command, a panel, a setting and styles.
+
+## When something goes wrong
+
+What went wrong last shows under the plugin in Settings. Ground turns a plugin off when it does not answer for about 20 seconds or sends more than 500 messages in a second. Turn it on again after you fix it.
+
+## Next
+
+- [Manifest and settings](/docs/plugin-manifest): every field, and a form for settings.
+- [Plugin API](/docs/plugin-api): what the code can call.
+- [Plugin panels](/docs/plugin-panels): show your own view beside the page.
+- [Publish a plugin](/docs/plugin-publish): share it from GitHub or as a zip.

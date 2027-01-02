@@ -1,0 +1,43 @@
+---
+title: Use your own AI model
+description: Connect OpenAI, Anthropic, or a model on your own computer with Ollama or llama.cpp.
+---
+
+## Connect a provider
+
+Open **Settings > AI > Chat model**, pick a provider, fill in the fields and press **Test**.
+
+| Provider | Base URL | Key | Model, for example |
+|---|---|---|---|
+| OpenAI-compatible | `https://api.openai.com/v1`, or any server with the same API (OpenRouter, Groq, LM Studio, vLLM) | Yes | `gpt-4.1-mini` |
+| Anthropic | Fixed | Yes | `claude-sonnet-5-6` |
+| Ollama | `http://localhost:11434/v1` | No | `qwen2.5:7b` |
+| llama.cpp | `http://localhost:8080/v1` (`llama-server`) | No | The loaded model |
+
+The Model field lists the models the provider offers once the address answers.
+
+## Run it on your own computer
+
+With Ollama or llama.cpp nothing leaves your machine.
+
+### Ollama
+
+```sh
+ollama pull qwen2.5:7b
+```
+
+If **Test** says it could not reach Ollama, Ollama is refusing Ground's address. Allow the web app and the desktop app when you start it:
+
+```sh
+OLLAMA_ORIGINS="https://app.ground.jiaweing.com,http://tauri.localhost,tauri://localhost" ollama serve
+```
+
+On Windows, add `OLLAMA_ORIGINS` with that value under **Environment Variables** in the system settings, then restart Ollama. The browser may ask to let the page reach devices on your network; allow it.
+
+### llama.cpp
+
+```sh
+llama-server -m model.gguf --port 8080
+```
+
+Small models (1 to 3 billion parameters) answer, but often skip the citation numbers. Ground then lists the pages whose lines match the answer under **Sources**. Models from 7 billion parameters cite reliably.

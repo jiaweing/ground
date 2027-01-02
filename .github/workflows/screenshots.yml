@@ -11,6 +11,11 @@ on:
       scenes:
         description: Scene names with commas between them, or all
         default: all
+      site:
+        description: The app or the docs site
+        type: choice
+        options: [app, docs]
+        default: app
       desktop:
         description: Desktop size
         default: 1440x900
@@ -35,11 +40,11 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bun run build
-        working-directory: apps/web
+        working-directory: ${{ inputs.site == 'docs' && 'apps/fumadocs' || 'apps/web' }}
       - uses: actions/upload-artifact@v4
         with:
           name: out
-          path: apps/web/out
+          path: ${{ inputs.site == 'docs' && 'apps/fumadocs' || 'apps/web' }}/out
           include-hidden-files: true
           retention-days: 3
 
@@ -62,7 +67,7 @@ jobs:
         if: ${{ !inputs.base }}
         with:
           name: out
-          path: apps/web/out
+          path: ${{ inputs.site == 'docs' && 'apps/fumadocs' || 'apps/web' }}/out
       - name: Browser libraries
         run: bunx playwright install-deps chromium
       - name: Shoot
@@ -72,6 +77,7 @@ jobs:
           SHOTS_BUILT: "1"
           SHOTS_DESKTOP: ${{ inputs.desktop }}
           SHOTS_PART: ${{ matrix.part }}/4
+          SHOTS_SITE: ${{ inputs.site }}
         run: |
           set -o pipefail
           bash scripts/shots/run.sh "$SCENES" > "$RUNNER_TEMP/shots.log" 2>&1 || failed=1

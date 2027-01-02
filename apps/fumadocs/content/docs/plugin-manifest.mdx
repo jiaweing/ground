@@ -1,0 +1,40 @@
+---
+title: Manifest and settings
+description: The fields of manifest.json, and the settings form Ground makes from it.
+---
+
+| Field | Needed | What it is |
+| --- | --- | --- |
+| `id` | Yes | 2 to 50 lower-case letters, digits and hyphens. Also the name of its folder |
+| `name` | Yes | Up to 40 characters |
+| `version` | Yes | Such as `1.2.0` or `1.2.0-beta` |
+| `author` | No | Up to 60 characters |
+| `description` | No | Up to 200 characters |
+| `minAppVersion` | No | The oldest version of Ground it works with |
+| `permissions` | No | `read`, `write` and `ai` are `true` or `false`. `network` is a list of up to 20 hosts |
+| `settings` | No | Up to 30 settings |
+
+A host is a full public name, such as `api.example.com`. Patterns, ports, IP addresses and names like `localhost` are refused, and a subdomain needs its own entry.
+
+## Settings
+
+Ground makes the form. Each setting has a `key`, a `label`, a `type` and, if you like, a `default`:
+
+```json
+"settings": [
+  { "key": "folder", "label": "Parent page", "type": "text" },
+  { "key": "goal", "label": "Words a day", "type": "number", "min": 0, "default": 500 },
+  { "key": "bell", "label": "Say when it is reached", "type": "toggle", "default": true },
+  {
+    "key": "week",
+    "label": "Week starts on",
+    "type": "select",
+    "options": [
+      { "label": "Monday", "value": "mon" },
+      { "label": "Sunday", "value": "sun" }
+    ]
+  }
+]
+```
+
+`await ground.settings.get()` gives the values by key.

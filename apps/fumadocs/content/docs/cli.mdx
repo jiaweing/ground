@@ -1,0 +1,37 @@
+---
+title: The ground command
+description: Read, search, change and sync a workspace from the terminal or a script.
+---
+
+`ground` works on the Markdown files in your workspace folder, whether or not the app is open. [Install it](/docs/agents#install) first.
+
+## Work with pages
+
+```sh
+ground pages                              # every page, in sidebar order
+ground read "Launch plan"                 # a page as Markdown
+ground search coffee                      # titles first, then text
+echo "- [ ] Tag v0.2.0" | ground new "Release checklist" --parent Projects
+ground append Inbox "Call the printer"
+ground write "Projects/Launch plan.md" < plan.md
+ground trash "Old notes"                  # moves it into .trash
+```
+
+A page is its path (`Projects/Launch plan.md`, `.md` optional) or its title when only one page has it. The workspace is `--dir`, else `$GROUND_WORKSPACE`, else the current folder.
+
+Writes keep each page's front matter (icon, id, properties) and line endings, and go through a temporary file, so a crash never leaves half a page. Paths outside the workspace and hidden folders such as `.obsidian` and `.git` are refused.
+
+## Sync from the terminal
+
+The command syncs a folder on its own, for a computer without the app such as a server. It uses the same pairing as [sync in the app](/docs/sync), so either side can be the app.
+
+```sh
+ground pair --dir ~/Notes              # shows a code for the other device
+ground pair 7KQ2M-X9D4R --dir ~/Notes  # or takes the code it shows
+ground sync --dir ~/Notes              # syncs until you stop it with Ctrl+C
+ground unpair "Work laptop" --dir ~/Notes
+```
+
+`pair` goes on syncing once the devices are paired. One program syncs a folder at a time: while Ground has it open with sync on, the command says so and stops.
+
+A folder that is a copy of one that syncs needs `--new` with `pair`. It starts as a new device.

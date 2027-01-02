@@ -1,6 +1,6 @@
 // An example plugin: a command that counts the words of the open page, and a
 // panel that shows its numbers and headings. It asks for one permission, to
-// read pages. See https://docs-ground.amajor.ai/docs/plugins.
+// read pages. See https://docs-ground.amajor.ai/docs/plugin-build.
 
 const { commands, events, pages, panels, settings, ui } = globalThis.ground;
 

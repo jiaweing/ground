@@ -2504,6 +2504,18 @@ export const DOCS_SCENES: Scene[] = [
 	{ fresh: true, name: "docs-home", path: () => "/docs" },
 	{ fresh: true, name: "docs-format", path: () => "/docs/format" },
 	{
+		// An old link to a section that now has a page of its own.
+		act: (page) => page.waitForURL("**/docs/ai-writing"),
+		fresh: true,
+		name: "docs-moved",
+		path: () => "/docs/ask-ai#write-with-ai",
+	},
+	{
+		fresh: true,
+		name: "docs-plugin",
+		path: () => "/docs/plugin-build",
+	},
+	{
 		act: (page) => scrollToHeading(page, "front-matter"),
 		fresh: true,
 		name: "docs-table",

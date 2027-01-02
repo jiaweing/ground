@@ -1,0 +1,29 @@
+---
+title: Plugin panels
+description: Draw a panel with HTML, react to buttons and forms, and match light and dark.
+---
+
+`render` returns HTML as text. Ground draws it when the panel opens, after each action and after `panels.refresh`:
+
+```js
+let count = 0;
+
+ground.panels.add({
+  id: "counter",
+  title: "Counter",
+  render: () => `
+    <p>${count}</p>
+    <button data-action="add" data-value="1">Add one</button>
+  `,
+  onAction: ({ action, value }) => {
+    if (action === "add") {
+      count += Number(value);
+    }
+  },
+});
+```
+
+- A button with `data-action` calls `onAction` when it is pressed, and a form control with `data-action` when it changes. You get `action`, `value` and `fields`, which holds every form control that has a `name`.
+- Scripts, event attributes such as `onclick`, links, frames and images from the web are taken out. Inline SVG and `data:` images work.
+- Put text from a page through an escape function first, or its `<` and `&` are read as HTML.
+- `styles.css` is for the panels only. Use the app's colours so a panel fits light and dark: `--background`, `--foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--primary`, `--primary-foreground` and `--destructive`.

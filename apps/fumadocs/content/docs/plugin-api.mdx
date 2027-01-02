@@ -1,0 +1,57 @@
+---
+title: Plugin API
+description: The calls, events and network access a plugin has.
+---
+
+`main.js` is one plain script, not a module: bundle it into one file, as an IIFE, if you use packages or TypeScript. `await` works at the top. It runs in a web worker, so there is no `document` or `window`, and `fetch`, `importScripts`, `eval` and WebAssembly are not available. Everything goes through the global `ground`:
+
+| Call | Needs | What it does |
+| --- | --- | --- |
+| `commands.add({ id, name, run })` | | Adds a command to the command palette |
+| `panels.add({ id, title, render, onAction })` | | Adds a panel |
+| `panels.open(id)`, `panels.refresh(id)` | | Opens a panel, once after each command or action of the user, or draws it again if it is open |
+| `events.on(name, listener)` | | Listens until you call the function it returns |
+| `settings.get()` | | The settings by key |
+| `storage.get(key)`, `storage.set(key, value)`, `storage.remove(key)` | | JSON values kept on this device for this workspace, 64 KB in all |
+| `ui.toast(message)` | | Shows a short message |
+| `ui.openPage(path)` | `read` | Opens a page |
+| `pages.current()` | `read` | The open page, or `null` |
+| `pages.list()` | `read` | The path and title of every page |
+| `pages.read(path)` | `read` | The page with its Markdown in `text` |
+| `pages.write(path, text)` | `write` | Replaces the Markdown and keeps the properties |
+| `pages.create({ title, text, parent })` | `write` | Makes a page. `parent` is the path of another page |
+| `net.fetch(address, options)` | `network` | Gives `ok`, `status`, `headers` and `text` |
+| `ai.ask(question, { system })` | `ai` | Gives the answer as text |
+
+Each call returns a promise, apart from `events.on`. A call without its permission fails with an error that names what is missing.
+
+## Events
+
+The events are `page-opened`, `pages-changed` and `settings-changed`. The first two need `read`.
+
+## Types
+
+The [types](https://github.com/jiaweing/ground/blob/main/packages/plugin-api/src/api.ts) say what every call takes and gives. They are not on npm: copy `api.ts` next to your code and start with this to get them in your editor:
+
+```js
+/** @type {import("./api").Ground} */
+const ground = globalThis.ground;
+```
+
+## The network
+
+```js
+const reply = await ground.net.fetch("https://api.example.com/items", {
+  body: JSON.stringify({ name: "Tea" }),
+  headers: { "Content-Type": "application/json" },
+  method: "POST",
+});
+const items = reply.ok ? JSON.parse(reply.text) : [];
+```
+
+- Only `https` addresses on a host in the manifest work. A reply that redirects is an error.
+- Cookies are never sent.
+- The server has to allow requests from other sites (CORS), as the request comes from Ground.
+- A request can take 30 seconds and a reply can be 10 MB.
+
+Ground loads the images in a page by itself, so a web address in a page could carry data out. A plugin can keep the addresses a page already has, but adding one needs the permission to connect to its host.
