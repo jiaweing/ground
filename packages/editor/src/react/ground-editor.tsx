@@ -42,12 +42,6 @@ import {
 	TaskListRules,
 } from "@platejs/list";
 import { ListPlugin } from "@platejs/list/react";
-import {
-	AudioPlugin,
-	FilePlugin,
-	ImagePlugin,
-	VideoPlugin,
-} from "@platejs/media/react";
 import { MentionPlugin } from "@platejs/mention/react";
 import { BlockSelectionPlugin } from "@platejs/selection/react";
 import { SlashInputPlugin, SlashPlugin } from "@platejs/slash-command/react";
@@ -130,6 +124,12 @@ import {
 import { type AddFile, dropFiles, FilesPlugin, pickFiles } from "./files";
 import { KeyboardBar } from "./keyboard-bar";
 import { LeaveBlockPlugin } from "./leave-block";
+import {
+	AudioPlugin,
+	FilePlugin,
+	ImagePlugin,
+	VideoPlugin,
+} from "./media-plugins";
 import { CHUNK_SIZE, PageChunksPlugin, usePageChunks } from "./page-chunks";
 import { type LinkPage, PageDropPlugin, watchBlockDrags } from "./page-drag";
 import { PageLightbox } from "./page-lightbox";

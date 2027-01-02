@@ -27,7 +27,7 @@ const PAGES = [
     taps: ["[data-menu-open]", "#menu [data-theme-toggle]", "Escape"],
   },
   { name: "Web app", url: "https://app.ground.jiaweing.com/", taps: ["button"] },
-  { name: "Docs", url: "https://docs-ground.amajor.ai/docs", taps: [] },
+  { name: "Docs", url: "https://docs-ground.amajor.ai/docs", taps: ["[data-search]", "Escape"] },
 ].filter(({ name }) => !process.env.PAGE || name === process.env.PAGE);
 
 // Read-only routes. The downloads answer with a redirect that is not followed.

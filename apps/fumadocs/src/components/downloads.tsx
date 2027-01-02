@@ -1,7 +1,7 @@
 "use client";
 
-import { DownloadButton } from "@ground/ui/components/download-button";
 import { type ReactNode, useEffect, useState } from "react";
+import { DownloadButton } from "@/components/quick-download-button";
 import {
 	CLI_FILES,
 	cliUrl,

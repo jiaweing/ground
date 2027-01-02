@@ -34,6 +34,7 @@ html {
 /* The download button comes from the app's kit (@ground/ui) and reads the
    app's colour names: ink for primary, the brand green for progress. */
 @source "../../../../packages/ui/src/components/download-button.tsx";
+@source "../../../../packages/ui/src/components/download-button-still.tsx";
 @source "../../../../packages/ui/src/components/text-morph.tsx";
 
 :root {

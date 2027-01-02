@@ -36,6 +36,11 @@
  */
 
 import {
+	BUTTON,
+	LOOK,
+	WIDE,
+} from "@ground/ui/components/download-button-still";
+import {
 	EASE_IN,
 	EASE_OUT,
 	SPRING_GLIDE,
@@ -108,7 +113,6 @@ export type DownloadButtonProps = Omit<
 
 // The badge the pill folds into when a measured download is done.
 const ROUND = 36;
-const WIDE = 192;
 // The badge holds this long before it opens back into the button.
 const DONE_MS = 1300;
 // "Download started" stays this long.
@@ -133,13 +137,6 @@ const DRIFT = {
 	repeat: Number.POSITIVE_INFINITY,
 } as const;
 const INSTANT = { duration: 0 };
-
-const LOOK = {
-	primary:
-		"bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:bg-primary/90",
-	secondary:
-		"bg-foreground/5 text-foreground hover:bg-foreground/10 focus-visible:bg-foreground/10",
-} as const;
 
 /** Hands a file to the browser's own download, which keeps its progress. */
 const handOff = (url: string) => {
@@ -454,12 +451,7 @@ export function DownloadButton({
 				animate={{ width: done ? ROUND : width }}
 				aria-busy={working || finding || undefined}
 				aria-label={done ? text.downloaded : undefined}
-				className={cn(
-					"tap-h relative isolate inline-flex h-9 shrink-0 items-center justify-center overflow-hidden rounded-full font-medium text-sm outline-none transition-colors duration-200",
-					"disabled:pointer-events-none disabled:opacity-50",
-					LOOK[variant],
-					className
-				)}
+				className={cn(BUTTON, LOOK[variant], className)}
 				initial={false}
 				onClick={() => {
 					if (phase === "idle" && !finding) {
