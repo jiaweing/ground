@@ -318,9 +318,10 @@ export function IconPicker({
 					{TONE_HANDS[tone] ?? HAND}
 				</button>
 			</div>
-			<div>
+			{/* The undo line takes its room from the list: taller, a phone would hide it. */}
+			<div className="flex h-[300px] flex-col">
 				<div
-					className="-mx-1 h-[300px] overflow-y-auto overscroll-contain px-1"
+					className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1"
 					ref={grids}
 				>
 					{failed ? (
@@ -371,7 +372,7 @@ export function IconPicker({
 											>
 												{emoji}
 												{editing ? (
-													<span className="absolute top-0 right-0 flex size-4 items-center justify-center rounded-full bg-foreground text-background">
+													<span className="absolute top-0.5 pointer-coarse:top-1 right-0 flex size-4 items-center justify-center rounded-full bg-foreground text-background">
 														<XIcon className="size-3" />
 													</span>
 												) : null}

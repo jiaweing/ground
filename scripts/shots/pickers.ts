@@ -166,6 +166,12 @@ const icon: Scene["act"] = async (page, { shot, variant }) => {
 	await note(page, "Removed 🚀").waitFor();
 	await undo(page);
 	await rocket.waitFor();
+	const scrolled = await page
+		.locator('[data-slot="popover-content"]')
+		.evaluate((panel) => panel.scrollTop);
+	if (scrolled > 0) {
+		throw new Error(`Undo was below the edge: scrolled ${scrolled}px`);
+	}
 	await page.getByRole("button", { exact: true, name: "Done" }).click();
 
 	if (!variant.mobile) {
