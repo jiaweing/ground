@@ -2107,9 +2107,14 @@ const ASK_ANSWER = [
  * MOCKED answer: no provider, no key and no model run in the shots. The chat
  * model is set to an OpenAI-compatible one at this origin, and Playwright
  * answers its `/chat/completions` call with a short stream that cites the
- * Coast weekend page by the number the app gave it in the prompt.
+ * Coast weekend page by the number the app gave it in the prompt. `answers`
+ * are given in turn instead, one for each question.
  */
-async function mockChatModel(page: Page): Promise<void> {
+export async function mockChatModel(
+	page: Page,
+	answers: string[] = []
+): Promise<void> {
+	const next = [...answers];
 	await page.route(`**${MOCK_AI}/chat/completions`, async (route) => {
 		const body = route.request().postDataJSON() as {
 			messages?: { content: string; role: string }[];
@@ -2118,7 +2123,9 @@ async function mockChatModel(page: Page): Promise<void> {
 			body.messages?.find((message) => message.role === "system")?.content ??
 			"";
 		const n = COAST_SOURCE.exec(system)?.[1] ?? "1";
-		const pieces = ASK_ANSWER.replaceAll("[n]", `[${n}]`).match(WORDS);
+		const pieces = (next.shift() ?? ASK_ANSWER)
+			.replaceAll("[n]", `[${n}]`)
+			.match(WORDS);
 		const stream = (pieces ?? [])
 			.map(
 				(piece) =>
@@ -2148,7 +2155,7 @@ const notionId = (n: number): string =>
 const inLink = (path: string): string => path.replaceAll(" ", "%20");
 
 /** A small Notion "Markdown & CSV" export: pages, subpages and a database. */
-const notionExport = (): Record<string, string> => {
+export const notionExport = (): Record<string, string> => {
 	const roadmap = `Product roadmap ${notionId(1)}`;
 	const board = `${roadmap}/Roadmap ${notionId(2)}`;
 	const meetings = `Meeting notes ${notionId(3)}`;

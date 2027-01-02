@@ -10,8 +10,14 @@ import {
 	type WorkspaceFile,
 	writeFiles,
 } from "./database";
-import { sampleFiles } from "./samples";
-import { openWorkspaceMenu, type Scene, type Variant } from "./scenes";
+import { sampleFiles, zip } from "./samples";
+import {
+	mockChatModel,
+	notionExport,
+	openWorkspaceMenu,
+	type Scene,
+	type Variant,
+} from "./scenes";
 
 /**
  * The flows the docs describe that no other scene walks (#5): each does what a
@@ -392,6 +398,90 @@ const moveOut = async (page: Page, variant: Variant): Promise<void> => {
 		.waitFor();
 };
 
+/** A Notion export, one page left out: the files, a grid with its rows, and a row's page. */
+const notion = async (page: Page, variant: Variant): Promise<void> => {
+	await guideOpen(page);
+	await openWorkspaceMenu(page, variant);
+	await menuItem(page, "Import from Notion").click();
+	await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
+		buffer: zip(notionExport()),
+		mimeType: "application/zip",
+		name: "Notion export.zip",
+	});
+	const dialog = page.getByRole("dialog");
+	await dialog.getByText("Trip to Lisbon").click();
+	await dialog.getByRole("button", { exact: true, name: "Import" }).click();
+	await dialog.getByRole("button", { name: "Open imported pages" }).click();
+	await dialog.waitFor({ state: "hidden" });
+	await expectNoFile(page, "Trip to Lisbon.md");
+	await expectInFile(page, "Product roadmap.md", "> [!note]");
+	await expectInFile(
+		page,
+		"Product roadmap/Launch checklist.md",
+		"- [x] Release notes"
+	);
+	await expectInFile(
+		page,
+		"Product roadmap/Roadmap/Offline sync.md",
+		"In progress"
+	);
+	await expectInFile(page, "Meeting notes/Weekly sync.md", "Offline sync");
+	await page.goto(
+		new URL(
+			`/?page=${encodeURIComponent("Product roadmap/Roadmap.md")}`,
+			page.url()
+		).href
+	);
+	const grid = page.locator("main article");
+	for (const text of ["Shared workspaces", "Maya", "Quarter"]) {
+		// biome-ignore lint/performance/noAwaitInLoops: the grid fills in once
+		await grid.getByText(text).first().waitFor();
+	}
+};
+
+/** AI writing on selected text and from the slash menu. The answers are MOCKED. */
+const writingHelp = async (page: Page): Promise<void> => {
+	const better = "Everybody on the call said yes.";
+	const shorter = "All said yes.";
+	const summary = "- The call ended in a yes";
+	await mockChatModel(page, [better, shorter, summary, "Not wanted"]);
+	await openFiles(page);
+	await openPage(page, "Notes.md", "Everybody agreed");
+	const panel = page.getByRole("dialog", { name: "AI writing" });
+	const select = async (text: string) => {
+		await body(page).getByText(text).click({ clickCount: 3 });
+		await page.locator('[data-slot="ask-ai-selection"]').click();
+	};
+	await select("Everybody agreed.");
+	await panel.getByRole("option", { name: "Improve writing" }).click();
+	await panel.getByText(better).waitFor();
+	await panel.getByRole("textbox", { name: "Ask for changes" }).fill("Shorter");
+	await page.keyboard.press("Enter");
+	await panel.getByText(shorter).waitFor();
+	await panel.getByRole("button", { name: "Replace selection" }).click();
+	await panel.waitFor({ state: "hidden" });
+	await expectInFile(page, "Notes.md", shorter);
+	const text = (await readFile(page, "Notes.md")) ?? "";
+	expect(!text.includes("Everybody agreed"), "The old text stayed");
+
+	await body(page).getByText(shorter).click();
+	await page.keyboard.press("End");
+	await page.keyboard.press("Enter");
+	await page.keyboard.type("/summ", { delay: 30 });
+	await page.getByRole("option", { name: "Summarize page" }).click();
+	await panel.getByRole("button", { exact: true, name: "Insert" }).click();
+	await expectInFile(page, "Notes.md", summary);
+
+	await select(shorter);
+	await panel.getByRole("option", { name: "Make longer" }).click();
+	await panel.getByText("Not wanted").waitFor();
+	await panel.getByRole("button", { name: "Discard" }).click();
+	await panel.waitFor({ state: "hidden" });
+	await saved(page);
+	const after = (await readFile(page, "Notes.md")) ?? "";
+	expect(!after.includes("Not wanted"), "Discard kept the answer");
+};
+
 const flow = (
 	name: string,
 	act: (page: Page, variant: Variant) => Promise<void>
@@ -410,4 +500,6 @@ export const FLOW_SCENES: Scene[] = [
 	flow("look", look),
 	flow("shortcuts", shortcuts),
 	flow("export", moveOut),
+	flow("notion", notion),
+	flow("ai", writingHelp),
 ];
